@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { Track, TrackType, TrackConfig } from "@/app/lib/types";
+import type { Track, TrackConfig, CaptureMode, ReflectionLevel } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 
@@ -17,6 +17,38 @@ const PRESET_COLORS = [
 
 const PRESET_ICONS = ["🎸", "💪", "📚", "🏃", "🎨", "🎯", "📖", "🧘", "💻", "🎵", "🏋️", "🌱"];
 
+type TrackTypePreset = "task-simple" | "task-gym" | "session-guitar";
+
+const TRACK_PRESETS: Record<TrackTypePreset, { name: string; config: TrackConfig }> = {
+  "task-simple": {
+    name: "Simple Checklist",
+    config: {
+      kind: "task-based",
+      reflectionLevel: "none",
+      reflectionFields: {},
+      taskMode: { mustHaveItems: false },
+    },
+  },
+  "task-gym": {
+    name: "Gym Session",
+    config: {
+      kind: "task-based",
+      reflectionLevel: "optional",
+      reflectionFields: { hasRating: true, hasNotes: true },
+      taskMode: { mustHaveItems: true },
+    },
+  },
+  "session-guitar": {
+    name: "Practice Session",
+    config: {
+      kind: "session-based",
+      reflectionLevel: "optional",
+      reflectionFields: { hasRating: true, hasMetric: true, metricLabel: "BPM" },
+      sessionMode: { hasTimer: true, minDuration: 300 },
+    },
+  },
+};
+
 interface TrackFormProps {
   existing?: Track;
 }
@@ -26,39 +58,72 @@ export function TrackForm({ existing }: TrackFormProps) {
   const { closeModal } = useUIStore();
 
   const [name, setName] = useState(existing?.name ?? "");
-  const [type, setType] = useState<TrackType>(existing?.type ?? "habit");
+  const [preset, setPreset] = useState<TrackTypePreset>("task-simple");
   const [color, setColor] = useState(existing?.color ?? PRESET_COLORS[0]);
   const [icon, setIcon] = useState(existing?.icon ?? "🎯");
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 5);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Effort-specific
-  const [totalSquares, setTotalSquares] = useState(
-    existing?.config.kind === "effort" ? existing.config.totalSquares : 5
+  // Advanced config for session-based
+  const [minDurationMinutes, setMinDurationMinutes] = useState(
+    existing?.config.kind === "session-based" && existing.config.sessionMode?.minDuration
+      ? Math.floor(existing.config.sessionMode.minDuration / 60)
+      : 5
   );
-  const [subject, setSubject] = useState(
-    existing?.config.kind === "effort" ? (existing.config.subject ?? "") : ""
+  const [metricLabel, setMetricLabel] = useState(
+    existing?.config.kind === "session-based" && existing.config.reflectionFields.hasMetric
+      ? existing.config.reflectionFields.metricLabel ?? ""
+      : "BPM"
   );
 
-  // Practice-specific
-  const [metricLabel, setMetricLabel] = useState(
-    existing?.config.kind === "practice" ? existing.config.metricLabel : ""
+  // Advanced config for task-based
+  const [mustHaveItems, setMustHaveItems] = useState(
+    existing?.config.kind === "task-based" ? existing.config.taskMode?.mustHaveItems ?? false : false
   );
-  const [metricUnit, setMetricUnit] = useState(
-    existing?.config.kind === "practice" ? existing.config.metricUnit : ""
+  const [includeRating, setIncludeRating] = useState(
+    existing?.config.reflectionFields.hasRating ?? false
+  );
+  const [includeNotes, setIncludeNotes] = useState(
+    existing?.config.reflectionFields.hasNotes ?? false
   );
 
   const buildConfig = (): TrackConfig => {
-    if (type === "effort") return { kind: "effort", totalSquares, subject };
-    if (type === "practice") return { kind: "practice", metricLabel, metricUnit, hasTimer: true, hasNotes: true };
-    return { kind: "habit" };
+    const presetConfig = TRACK_PRESETS[preset];
+    const baseConfig = { ...presetConfig.config };
+
+    if (preset === "task-gym") {
+      return {
+        ...baseConfig,
+        reflectionFields: {
+          hasRating: includeRating,
+          hasNotes: includeNotes,
+        },
+        taskMode: { mustHaveItems },
+      };
+    }
+
+    if (preset === "session-guitar") {
+      return {
+        ...baseConfig,
+        reflectionFields: {
+          hasRating: true,
+          hasMetric: true,
+          metricLabel,
+        },
+        sessionMode: {
+          hasTimer: true,
+          minDuration: minDurationMinutes * 60,
+        },
+      };
+    }
+
+    return baseConfig;
   };
 
   const handleSave = async () => {
     if (!name.trim()) return;
     const data = {
       name: name.trim(),
-      type,
       color,
       icon,
       weeklyTarget,
@@ -86,7 +151,6 @@ export function TrackForm({ existing }: TrackFormProps) {
           <button className="w-10 h-10 flex items-center justify-center text-xl bg-bg-elevated border border-border rounded-md">
             {icon}
           </button>
-          {/* Icon picker on click would be v2 — use emoji input for now */}
           <input
             type="text"
             value={icon}
@@ -121,21 +185,21 @@ export function TrackForm({ existing }: TrackFormProps) {
         </div>
       </div>
 
-      {/* Type */}
+      {/* Track type presets */}
       <div>
         <p className="text-xs text-text-muted mb-1.5">Type</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {(["habit", "effort", "practice"] as TrackType[]).map((t) => (
+        <div className="flex flex-col gap-2">
+          {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, any][]).map(([key, { name: presetName }]) => (
             <button
-              key={t}
-              onClick={() => setType(t)}
-              className={`py-1.5 rounded-md text-xs font-medium capitalize transition-colors ${
-                type === t
+              key={key}
+              onClick={() => setPreset(key)}
+              className={`py-2 px-3 rounded-md text-xs font-medium text-left transition-colors ${
+                preset === key
                   ? "bg-white/12 text-text-primary"
                   : "bg-white/4 text-text-muted hover:bg-white/8"
               }`}
             >
-              {t}
+              {presetName}
             </button>
           ))}
         </div>
@@ -177,52 +241,66 @@ export function TrackForm({ existing }: TrackFormProps) {
         />
       </div>
 
-      {/* Type-specific config */}
-      {type === "effort" && (
-        <div className="flex gap-2">
-          <div className="flex flex-col gap-1 flex-1">
-            <label className="text-xs text-text-muted">Effort squares</label>
+      {/* Advanced task-based config */}
+      {preset === "task-gym" && (
+        <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
+          <p className="text-xs text-text-muted font-medium">Capture settings</p>
+          
+          <label className="flex items-center gap-2 cursor-pointer">
             <input
-              type="number"
-              value={totalSquares}
-              min={1}
-              max={21}
-              onChange={(e) => setTotalSquares(Number(e.target.value))}
-              className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary outline-none focus:border-white/20"
+              type="checkbox"
+              checked={mustHaveItems}
+              onChange={(e) => setMustHaveItems(e.target.checked)}
+              className="w-4 h-4"
             />
-          </div>
-          <div className="flex flex-col gap-1 flex-1">
-            <label className="text-xs text-text-muted">Subject</label>
+            <span className="text-xs text-text-muted">Require at least one item</span>
+          </label>
+
+          <p className="text-xs text-text-muted font-medium">Reflection settings</p>
+          <label className="flex items-center gap-2 cursor-pointer">
             <input
-              type="text"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Math, Physics…"
-              className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20"
+              type="checkbox"
+              checked={includeRating}
+              onChange={(e) => setIncludeRating(e.target.checked)}
+              className="w-4 h-4"
             />
-          </div>
+            <span className="text-xs text-text-muted">Ask for feeling (Rough/Solid/Flow)</span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeNotes}
+              onChange={(e) => setIncludeNotes(e.target.checked)}
+              className="w-4 h-4"
+            />
+            <span className="text-xs text-text-muted">Allow notes</span>
+          </label>
         </div>
       )}
 
-      {type === "practice" && (
-        <div className="flex gap-2">
-          <div className="flex flex-col gap-1 flex-1">
-            <label className="text-xs text-text-muted">Metric label</label>
+      {/* Advanced session-based config */}
+      {preset === "session-guitar" && (
+        <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-muted">Minimum session (minutes)</label>
+            <input
+              type="number"
+              value={minDurationMinutes}
+              min={1}
+              max={120}
+              onChange={(e) => setMinDurationMinutes(Number(e.target.value))}
+              className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary outline-none focus:border-white/20"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-text-muted">Metric label (e.g., BPM, pages, km)</label>
             <input
               type="text"
               value={metricLabel}
               onChange={(e) => setMetricLabel(e.target.value)}
-              placeholder="BPM, words, km…"
-              className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20"
-            />
-          </div>
-          <div className="flex flex-col gap-1 flex-1">
-            <label className="text-xs text-text-muted">Unit</label>
-            <input
-              type="text"
-              value={metricUnit}
-              onChange={(e) => setMetricUnit(e.target.value)}
-              placeholder="bpm, wpm…"
+              placeholder="BPM…"
               className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20"
             />
           </div>

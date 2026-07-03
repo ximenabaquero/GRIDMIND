@@ -16,8 +16,8 @@ export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellPro
   const isGhost = cell.status === "ghost";
   const dimmed = isBonus && !isDone && !isGhost;
 
-  const metricValue = isDone && cell.session?.metricEnd ? String(cell.session.metricEnd) : null;
-  const metricUnit: string = (track.config as any)?.metricUnit ?? "";
+  const metricValue = isDone && cell.reflection?.metric ? String(cell.reflection.metric) : null;
+  const metricUnit: string = track.config.reflectionFields?.metricLabel ?? "";
 
   const [tipVisible, setTipVisible] = useState(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,13 +110,13 @@ export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellPro
             transition={{ type: "spring", stiffness: 500, damping: 28 }}
             className="absolute inset-0 flex items-center justify-center"
           >
-            {/* If practice with metric, show the value; else show check */}
-            {cell.session?.metricEnd ? (
+            {/* If metric available, show the value; else show check */}
+            {cell.reflection?.metric ? (
               <span
                 className="text-[9px] font-bold leading-none"
                 style={{ color: "rgba(255,255,255,0.85)" }}
               >
-                {cell.session.metricEnd}
+                {cell.reflection.metric}
               </span>
             ) : (
               <motion.svg
@@ -140,16 +140,16 @@ export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellPro
         )}
       </AnimatePresence>
 
-      {/* Task progress dots */}
-      {!isDone && !isGhost && cell.tasks && cell.tasks.length > 0 && (
+      {/* Item progress dots */}
+      {!isDone && !isGhost && cell.items && cell.items.length > 0 && (
         <div className="absolute bottom-1 left-0 right-0 flex justify-center gap-1">
-          {cell.tasks.slice(0, 5).map((task) => (
+          {cell.items.slice(0, 5).map((item) => (
             <div
-              key={task.id}
+              key={item.id}
               className="w-1.5 h-1.5 rounded-full transition-all"
               style={{
-                backgroundColor: task.done ? track.color : `${track.color}44`,
-                boxShadow: task.done ? `0 0 4px ${track.color}88` : "none",
+                backgroundColor: item.done ? track.color : `${track.color}44`,
+                boxShadow: item.done ? `0 0 4px ${track.color}88` : "none",
               }}
             />
           ))}

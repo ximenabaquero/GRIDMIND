@@ -1,0 +1,764 @@
+"use client";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import type { Track, Cell, TrackConfig, Item, Session, Reflection } from "@/app/lib/types";
+import { useGridStore } from "@/app/store/gridStore";
+import { useUIStore } from "@/app/store/uiStore";
+import { nanoid } from "@/app/lib/nanoid";
+
+interface ActivityModalProps {
+  track: Track;
+  cell: Cell;
+}
+
+type Phase = "prepare" | "capture" | "reflect" | "saved" | "error";
+type Feeling = "rough" | "solid" | "flow";
+
+const FEELINGS: { key: Feeling; label: string; rating: 1 | 3 | 5 }[] = [
+  { key: "rough", label: "Rough", rating: 1 },
+  { key: "solid", label: "Solid", rating: 3 },
+  { key: "flow", label: "Flow", rating: 5 },
+];
+
+function formatTime(s: number): string {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+function formatDuration(s: number): string {
+  if (s < 60) return `${s}s`;
+  return `${Math.floor(s / 60)}m`;
+}
+
+export function ActivityModal({ track, cell }: ActivityModalProps) {
+  const rawConfig = track.config as TrackConfig | any;
+  const config = {
+    ...rawConfig,
+    kind:
+      rawConfig.kind === "practice"
+        ? "session-based"
+        : rawConfig.kind === "habit" || rawConfig.kind === "effort"
+        ? "task-based"
+        : rawConfig.kind,
+    reflectionLevel: rawConfig.reflectionLevel ?? "optional",
+    taskMode:
+      rawConfig.kind === "habit" || rawConfig.kind === "effort"
+        ? { mustHaveItems: rawConfig.mustHaveItems ?? false }
+        : rawConfig.taskMode,
+    sessionMode:
+      rawConfig.kind === "practice"
+        ? {
+            hasTimer: rawConfig.hasTimer ?? true,
+            minDuration: rawConfig.minDuration,
+          }
+        : rawConfig.sessionMode,
+    reflectionFields:
+      rawConfig.reflectionFields ?? {
+        hasRating: rawConfig.hasRating ?? false,
+        hasMetric: rawConfig.hasMetric ?? false,
+        hasNotes: rawConfig.hasNotes ?? false,
+        metricLabel: rawConfig.metricLabel,
+      },
+  } as TrackConfig;
+  const isTaskBased = config.kind === "task-based";
+  const hasReflection = config.reflectionLevel !== "none";
+
+  const { toggleCell, saveTasks } = useGridStore();
+  const { closeModal } = useUIStore();
+
+  // ─── State ────────────────────────────────────────────────────────────────
+
+  const [phase, setPhase] = useState<Phase>("prepare");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Task-based state
+  const [items, setItems] = useState<Item[]>(cell.items ?? []);
+  const [newItemText, setNewItemText] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+
+  // Session-based state
+  const [sessionElapsed, setSessionElapsed] = useState(0);
+  const [isRunning, setIsRunning] = useState(false);
+
+  // Reflection state
+  const [feeling, setFeeling] = useState<Feeling | null>(null);
+  const [reflectionNotes, setReflectionNotes] = useState("");
+  const [metricValue, setMetricValue] = useState("");
+
+  // Refs
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const dismissRef = useRef<NodeJS.Timeout | null>(null);
+  const itemInputRef = useRef<HTMLInputElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
+
+  // ─── Validation ───────────────────────────────────────────────────────────
+
+  const canComplete = useCallback((): boolean => {
+    if (isTaskBased) {
+      // Check if mustHaveItems constraint is met
+      if (config.taskMode?.mustHaveItems && items.length === 0) {
+        return false;
+      }
+      return true;
+    } else {
+      // Session-based: check minDuration if set
+      if (config.sessionMode?.minDuration && sessionElapsed < config.sessionMode.minDuration) {
+        return false;
+      }
+      return true;
+    }
+  }, [isTaskBased, items, sessionElapsed, config]);
+
+  const getErrorMessage = (): string => {
+    if (isTaskBased && config.taskMode?.mustHaveItems && items.length === 0) {
+      return "Add at least one item to continue";
+    }
+    if (!isTaskBased && config.sessionMode?.minDuration) {
+      const minMins = Math.floor(config.sessionMode.minDuration / 60);
+      const elapsed = Math.floor(sessionElapsed / 60);
+      return `Need ${minMins}m, have ${elapsed}m`;
+    }
+    return "";
+  };
+
+  // ─── Timer effect ─────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (!isTaskBased && isRunning) {
+      intervalRef.current = setInterval(() => setSessionElapsed((e) => e + 1), 1000);
+    } else {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    }
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [isRunning, isTaskBased]);
+
+  // ─── Auto-dismiss after save ──────────────────────────────────────────────
+
+  useEffect(() => {
+    if (phase === "saved") {
+      dismissRef.current = setTimeout(() => closeModal(), 3000);
+    }
+    return () => {
+      if (dismissRef.current) clearTimeout(dismissRef.current);
+    };
+  }, [phase, closeModal]);
+
+  // ─── Task item handlers ───────────────────────────────────────────────────
+
+  const addItem = async () => {
+    const text = newItemText.trim();
+    if (!text) return;
+    const updated = [...items, { id: nanoid(), text, done: false }];
+    setItems(updated);
+    setNewItemText("");
+    itemInputRef.current?.focus();
+  };
+
+  const toggleItem = async (id: string) => {
+    const updated = items.map((item) =>
+      item.id === id
+        ? { ...item, done: !item.done, completedAt: !item.done ? Date.now() : undefined }
+        : item
+    );
+    setItems(updated);
+  };
+
+  const removeItem = async (id: string) => {
+    const updated = items.filter((item) => item.id !== id);
+    setItems(updated);
+  };
+
+  const startEdit = (item: Item) => {
+    setEditingId(item.id);
+    setEditText(item.text);
+    setTimeout(() => editInputRef.current?.focus(), 0);
+  };
+
+  const saveEdit = () => {
+    const text = editText.trim();
+    if (!text) return;
+    const updated = items.map((item) =>
+      item.id === editingId ? { ...item, text } : item
+    );
+    setItems(updated);
+    setEditingId(null);
+    setEditText("");
+  };
+
+  // ─── Session handlers ─────────────────────────────────────────────────────
+
+  const startSession = () => {
+    setPhase("capture");
+    if (config.sessionMode?.hasTimer) {
+      setIsRunning(true);
+    }
+  };
+
+  const stopSession = () => {
+    setIsRunning(false);
+  };
+
+  // ─── Build reflection data ───────────────────────────────────────────────
+
+  const buildReflection = (): Reflection | undefined => {
+    if (!hasReflection) return undefined;
+
+    const reflection: Reflection = {};
+
+    if (config.reflectionFields.hasRating) {
+      reflection.rating = feeling ? FEELINGS.find((f) => f.key === feeling)!.rating : 3;
+      if (feeling) reflection.feeling = feeling;
+    }
+
+    if (config.reflectionFields.hasNotes) {
+      reflection.notes = reflectionNotes.trim() || undefined;
+    }
+
+    if (config.reflectionFields.hasMetric && metricValue) {
+      const parsed = Number(metricValue);
+      if (Number.isFinite(parsed)) reflection.metric = parsed;
+    }
+
+    return Object.keys(reflection).length > 0 ? reflection : undefined;
+  };
+
+  // ─── Complete activity ───────────────────────────────────────────────────
+
+  const completeActivity = async () => {
+    setErrorMsg("");
+
+    if (!canComplete()) {
+      setErrorMsg(getErrorMessage());
+      return;
+    }
+
+    try {
+      if (isTaskBased) {
+        // Persist tasks and mark as done
+        await saveTasks(track.id, cell.dayIndex, items);
+        await toggleCell(track.id, cell.dayIndex, {
+          reflection: buildReflection(),
+        });
+      } else {
+        // Persist session and mark as done
+        const session: Session = {
+          duration: sessionElapsed,
+          startedAt: Date.now() - sessionElapsed * 1000,
+        };
+        await toggleCell(track.id, cell.dayIndex, {
+          session,
+          reflection: buildReflection(),
+        });
+      }
+
+      if ("vibrate" in navigator) navigator.vibrate(50);
+      setPhase("saved");
+    } catch (err: unknown) {
+      const details =
+        err && typeof err === "object"
+          ? JSON.stringify(err, Object.getOwnPropertyNames(err))
+          : String(err);
+      console.error("Activity save failed", err, details);
+      setErrorMsg(
+        details && details !== "{}"
+          ? `Failed to save. ${details}`
+          : "Failed to save. Try again."
+      );
+      setPhase("error");
+    }
+  };
+
+  // ─── Undo ───────────────────────────────────────────────────────────────
+
+  const handleUndo = () => {
+    setSessionElapsed(0);
+    setIsRunning(false);
+    setItems(cell.items ?? []);
+    setFeeling(null);
+    setReflectionNotes("");
+    setMetricValue("");
+    setPhase("prepare");
+    if (dismissRef.current) clearTimeout(dismissRef.current);
+  };
+
+  // ─── Render ──────────────────────────────────────────────────────────────
+
+  const doneItems = items.filter((item) => item.done).length;
+  const itemProgress = items.length > 0 ? `${doneItems}/${items.length}` : "0 items";
+
+  return (
+    <div className="flex flex-col gap-4 w-full max-w-md">
+      {/* ─── HEADER ─────────────────────────────────────────────────────── */}
+      <div className="flex items-center justify-between pb-2 border-b border-white/10">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">{track.icon}</span>
+          <div className="flex flex-col">
+            <span className="text-xs text-text-muted">
+              {isTaskBased ? itemProgress : formatDuration(sessionElapsed)}
+            </span>
+          </div>
+        </div>
+        {phase === "saved" && <span className="text-xs text-emerald-400">✓ Saved</span>}
+      </div>
+
+      {/* ─── PREPARE PHASE ──────────────────────────────────────────────── */}
+      <AnimatePresence mode="wait">
+        {phase === "prepare" && (
+          <motion.div
+            key="prepare"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex flex-col gap-3"
+          >
+            {isTaskBased ? (
+              <>
+                <div className="text-sm text-text-muted">
+                  {config.taskMode?.mustHaveItems
+                    ? "Create at least one task and press Start when ready"
+                    : "Create tasks with +, then press Start to complete"}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    ref={itemInputRef}
+                    type="text"
+                    value={newItemText}
+                    onChange={(e) => setNewItemText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addItem();
+                    }}
+                    placeholder="Add a task..."
+                    className="flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
+                  />
+                  <button
+                    onClick={addItem}
+                    aria-label="Add task"
+                    className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+                  >
+                    +
+                  </button>
+                </div>
+                {items.length > 0 && (
+                  <ul className="flex flex-col gap-2">
+                    {items.map((item) => (
+                      <li key={item.id} className="flex items-center gap-2">
+                        <button
+                          onClick={() => toggleItem(item.id)}
+                          aria-label={item.done ? "Mark item not done" : "Mark item done"}
+                          className="shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors"
+                          style={{
+                            backgroundColor: item.done ? track.color : "transparent",
+                            borderColor: item.done ? track.color : "rgba(255,255,255,0.2)",
+                          }}
+                        >
+                          {item.done && (
+                            <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
+                              <path
+                                d="M2 5.5L4 7.5L8 3"
+                                stroke="white"
+                                strokeWidth="1.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                        <span
+                          className={`flex-1 text-sm transition-colors ${
+                            item.done ? "line-through text-text-muted" : "text-text-primary"
+                          }`}
+                        >
+                          {item.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <div className="text-sm text-text-muted">
+                {config.sessionMode?.minDuration
+                  ? `Session must be at least ${Math.floor(config.sessionMode.minDuration / 60)}m`
+                  : "Ready to start your session"}
+              </div>
+            )}
+          </motion.div>
+        )}
+
+        {/* ─── CAPTURE PHASE (TASK-BASED) ─────────────────────────────── */}
+        {phase === "capture" && isTaskBased && (
+          <motion.div
+            key="capture-task"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex flex-col gap-3"
+          >
+            {/* Item input */}
+            <div className="flex gap-2">
+              <input
+                ref={itemInputRef}
+                type="text"
+                value={newItemText}
+                onChange={(e) => setNewItemText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addItem();
+                }}
+                placeholder="Add an item..."
+                className="flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
+              />
+              <button
+                onClick={addItem}
+                aria-label="Add item"
+                className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+              >
+                +
+              </button>
+            </div>
+
+            {/* Item list */}
+            {items.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {items.map((item) => (
+                  <li key={item.id} className="flex items-center gap-2">
+                    {editingId === item.id ? (
+                      <>
+                        <div className="shrink-0 w-4" />
+                        <input
+                          ref={editInputRef}
+                          type="text"
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveEdit();
+                            if (e.key === "Escape") {
+                              setEditingId(null);
+                              setEditText("");
+                            }
+                          }}
+                          className="flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1 text-sm text-text-primary outline-none focus:border-violet-500 transition-colors"
+                        />
+                        <button
+                          onClick={saveEdit}
+                          aria-label="Save edit"
+                          className="text-xs px-2 py-1 rounded transition-colors text-emerald-400 hover:bg-emerald-400/10"
+                        >
+                          ✓
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => toggleItem(item.id)}
+                          aria-label={item.done ? "Mark item not done" : "Mark item done"}
+                          className="shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors"
+                          style={{
+                            backgroundColor: item.done ? track.color : "transparent",
+                            borderColor: item.done ? track.color : "rgba(255,255,255,0.2)",
+                          }}
+                        >
+                          {item.done && (
+                            <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
+                              <path
+                                d="M2 5.5L4 7.5L8 3"
+                                stroke="white"
+                                strokeWidth="1.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                        <span
+                          className={`flex-1 text-sm transition-colors ${
+                            item.done ? "line-through text-text-muted" : "text-text-primary"
+                          }`}
+                        >
+                          {item.text}
+                        </span>
+                        <button
+                          onClick={() => startEdit(item)}
+                          aria-label="Edit item"
+                          className="text-xs px-2 py-1 rounded transition-colors text-text-muted hover:text-text-secondary"
+                        >
+                          ✎
+                        </button>
+                        <button
+                          onClick={() => removeItem(item.id)}
+                          aria-label="Delete item"
+                          className="text-xs px-2 py-1 rounded transition-colors text-text-muted hover:text-red-400"
+                        >
+                          ✕
+                        </button>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </motion.div>
+        )}
+
+        {/* ─── CAPTURE PHASE (SESSION-BASED) ──────────────────────────── */}
+        {phase === "capture" && !isTaskBased && (
+          <motion.div
+            key="capture-session"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex flex-col gap-4"
+          >
+            {/* Timer */}
+            {config.sessionMode?.hasTimer && (
+              <div className="flex flex-col items-center gap-3">
+                <div className="text-5xl font-bold text-violet-400 font-mono">
+                  {formatTime(sessionElapsed)}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setIsRunning(!isRunning)}
+                    className="px-4 py-2 rounded-md font-medium text-sm transition-colors"
+                    style={{
+                      backgroundColor: isRunning ? "rgb(239, 68, 68)" : "rgb(34, 197, 94)",
+                      color: "white",
+                    }}
+                  >
+                    {isRunning ? "⏸ Pause" : "▶ Resume"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Metric input (during session) */}
+            {config.reflectionFields.hasMetric && (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium text-text-muted">
+                  {config.reflectionFields.metricLabel || "Metric"}
+                </label>
+                <input
+                  type="number"
+                  value={metricValue}
+                  onChange={(e) => setMetricValue(e.target.value)}
+                  placeholder="Enter value"
+                  className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
+            )}
+          </motion.div>
+        )}
+
+        {/* ─── REFLECT PHASE ──────────────────────────────────────────── */}
+        {phase === "reflect" && hasReflection && (
+          <motion.div
+            key="reflect"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="flex flex-col gap-3"
+          >
+            {/* Rating */}
+            {config.reflectionFields.hasRating && (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium text-text-muted">How did it feel?</label>
+                <div className="flex gap-2">
+                  {FEELINGS.map((f) => (
+                    <button
+                      key={f.key}
+                      onClick={() => setFeeling(f.key)}
+                      className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                        feeling === f.key
+                          ? "bg-violet-500 text-white"
+                          : "bg-white/5 text-text-muted hover:bg-white/10"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Metric input (in reflection) */}
+            {config.reflectionFields.hasMetric && !config.sessionMode && (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium text-text-muted">
+                  {config.reflectionFields.metricLabel || "Metric"}
+                </label>
+                <input
+                  type="number"
+                  value={metricValue}
+                  onChange={(e) => setMetricValue(e.target.value)}
+                  placeholder="Enter value"
+                  className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
+                />
+              </div>
+            )}
+
+            {/* Notes */}
+            {config.reflectionFields.hasNotes && (
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium text-text-muted">Notes (optional)</label>
+                <textarea
+                  value={reflectionNotes}
+                  onChange={(e) => setReflectionNotes(e.target.value)}
+                  placeholder="Any thoughts or details?"
+                  className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors resize-none h-20"
+                />
+              </div>
+            )}
+          </motion.div>
+        )}
+
+        {/* ─── ERROR STATE ──────────────────────────────────────────────── */}
+        {errorMsg && (
+          <motion.div
+            key="error"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-md px-3 py-2 text-center"
+          >
+            {errorMsg}
+          </motion.div>
+        )}
+
+        {/* ─── SAVED STATE ──────────────────────────────────────────────── */}
+        {phase === "saved" && (
+          <motion.div
+            key="saved"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="text-sm text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 rounded-md px-3 py-2 text-center"
+          >
+            ✓ Activity saved!
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ─── ACTION BUTTONS ────── */}
+
+      {/* PREPARE PHASE */}
+      {phase === "prepare" && (
+        <div className="flex gap-2">
+          <button
+            onClick={isTaskBased ? () => setPhase("capture") : startSession}
+            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors"
+          >
+            {isTaskBased ? "Start" : config.sessionMode?.hasTimer ? "Start Timer" : "Begin"}
+          </button>
+          <button
+            onClick={closeModal}
+            className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
+          >
+            Skip
+          </button>
+        </div>
+      )}
+
+      {/* CAPTURE PHASE - TASK BASED */}
+      {phase === "capture" && isTaskBased && (
+        <div className="flex gap-2">
+          <button
+            onClick={() =>
+              hasReflection ? setPhase("reflect") : completeActivity()
+            }
+            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={!canComplete()}
+          >
+            Done
+          </button>
+          {items.length > 0 && (
+            <button
+              onClick={() => setPhase("prepare")}
+              className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
+            >
+              Back
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* CAPTURE PHASE - SESSION BASED */}
+      {phase === "capture" && !isTaskBased && (
+        <>
+          {config.sessionMode?.minDuration && sessionElapsed < config.sessionMode.minDuration && (
+            <div className="text-xs text-red-400 bg-red-400/10 border border-red-400/20 rounded-md px-3 py-2 text-center">
+              Need {Math.floor(config.sessionMode.minDuration / 60)}m minimum
+            </div>
+          )}
+          <div className="flex gap-2">
+            <button
+              onClick={() =>
+                hasReflection ? setPhase("reflect") : completeActivity()
+              }
+              className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={
+                config.sessionMode?.minDuration
+                  ? sessionElapsed < config.sessionMode.minDuration
+                  : false
+              }
+            >
+              Done
+            </button>
+            {config.reflectionLevel === "optional" && (
+              <button
+                onClick={completeActivity}
+                className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
+              >
+                Skip
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* REFLECT PHASE */}
+      {phase === "reflect" && (
+        <div className="flex gap-2">
+          <button
+            onClick={completeActivity}
+            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors"
+          >
+            Save
+          </button>
+          <button
+            onClick={() => setPhase("capture")}
+            className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
+          >
+            Back
+          </button>
+        </div>
+      )}
+
+      {/* SAVED PHASE */}
+      {phase === "saved" && (
+        <div className="flex gap-2">
+          <button
+            onClick={closeModal}
+            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors"
+          >
+            Done
+          </button>
+          <button
+            onClick={() => {
+              setPhase("prepare");
+              setItems([]);
+              setSessionElapsed(0);
+              setFeeling(null);
+              setReflectionNotes("");
+              setMetricValue("");
+            }}
+            className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
+          >
+            Add more
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,8 +1,8 @@
 "use client";
 import { create } from "zustand";
-import type { Cell, PracticeSession, Task } from "@/app/lib/types";
+import type { Cell, Session, Item, Reflection } from "@/app/lib/types";
 import { getWeekId, offsetWeek } from "@/app/lib/types";
-import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellTasks, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
+import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { getBossForWeek } from "@/app/features/boss/bosses";
@@ -22,10 +22,10 @@ interface GridState {
   // Cell actions
   loadWeek: (weekId: string) => Promise<void>;
   ghostifyPast: (weekId: string) => Promise<void>;
-  toggleCell: (trackId: string, dayIndex: number, session?: PracticeSession) => Promise<void>;
+  toggleCell: (trackId: string, dayIndex: number, options?: { session?: Session; reflection?: Reflection }) => Promise<void>;
   ensureCell: (trackId: string, dayIndex: number) => Cell;
-  saveTasks: (trackId: string, dayIndex: number, tasks: Task[]) => Promise<Cell>;
-  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, tasks: Task[]) => Promise<Cell>;
+  saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
+  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
 }
 
 export const useGridStore = create<GridState>((set, get) => ({
@@ -121,23 +121,23 @@ export const useGridStore = create<GridState>((set, get) => ({
     };
   },
 
-  saveTasks: async (trackId, dayIndex, tasks) => {
+  saveTasks: async (trackId, dayIndex, items) => {
     let cell = get().ensureCell(trackId, dayIndex);
     if (!get().cells[cell.id]) {
       await upsertCell(cell);
     }
-    const updated = await updateCellTasks(cell, tasks);
+    const updated = await updateCellItems(cell, items);
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
-  saveTasksForWeek: async (trackId, weekId, dayIndex, tasks) => {
+  saveTasksForWeek: async (trackId, weekId, dayIndex, items) => {
     const cellId = `${trackId}_${weekId}_${dayIndex}`;
     const cell: Cell = get().cells[cellId] ?? { id: cellId, trackId, weekId, dayIndex, status: "empty" };
     if (!get().cells[cellId]) {
       await upsertCell(cell);
     }
-    const updated = await updateCellTasks(cell, tasks);
+    const updated = await updateCellItems(cell, items);
     set((s) => ({
       cells: { ...s.cells, [updated.id]: updated },
       changedWeekId: weekId,
@@ -145,7 +145,7 @@ export const useGridStore = create<GridState>((set, get) => ({
     return updated;
   },
 
-  toggleCell: async (trackId, dayIndex, session) => {
+  toggleCell: async (trackId, dayIndex, options) => {
     const cell = get().ensureCell(trackId, dayIndex);
 
     let updated: Cell;
@@ -155,7 +155,7 @@ export const useGridStore = create<GridState>((set, get) => ({
       if (!get().cells[cell.id]) {
         await upsertCell(cell);
       }
-      updated = await markCellDone(cell, session);
+      updated = await markCellDone(cell, options);
     }
 
     set((s) => ({

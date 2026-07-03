@@ -23,7 +23,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
 
   const getTasksForDay = (dayIndex: number): Task[] => {
     const id = `${track.id}_${weekId}_${dayIndex}`;
-    return cells[id]?.tasks ?? [];
+    return cells[id]?.items ?? [];
   };
 
   const toggleTask = async (dayIndex: number, taskId: string) => {

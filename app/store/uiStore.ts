@@ -3,35 +3,31 @@ import { create } from "zustand";
 import type { Track, Cell, BossResultData } from "@/app/lib/types";
 
 type ActiveModal =
-  | { kind: "practice"; track: Track; cell: Cell }
-  | { kind: "tasks"; track: Track; cell: Cell }
-  | { kind: "trackTasks"; track: Track; weekId: string }
+  | { kind: "activity"; track: Track; cell: Cell }
   | { kind: "addTrack" }
   | { kind: "editTrack"; track: Track }
+  | { kind: "trackTasks"; track: Track; weekId: string }
   | { kind: "bossResult"; data: BossResultData }
   | null;
 
 interface UIState {
   modal: ActiveModal;
-  openPracticeModal: (track: Track, cell: Cell) => void;
-  openTasksModal: (track: Track, cell: Cell) => void;
-  openTrackTasksModal: (track: Track, weekId: string) => void;
+  openActivityModal: (track: Track, cell: Cell) => void;
   openAddTrackModal: () => void;
   openEditTrackModal: (track: Track) => void;
+  openTrackTasksModal: (track: Track, weekId: string) => void;
   openBossResultModal: (data: BossResultData) => void;
   closeModal: () => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
   modal: null,
-  openPracticeModal: (track, cell) =>
-    set({ modal: { kind: "practice", track, cell } }),
-  openTasksModal: (track, cell) =>
-    set({ modal: { kind: "tasks", track, cell } }),
-  openTrackTasksModal: (track, weekId) =>
-    set({ modal: { kind: "trackTasks", track, weekId } }),
+  openActivityModal: (track, cell) =>
+    set({ modal: { kind: "activity", track, cell } }),
   openAddTrackModal: () => set({ modal: { kind: "addTrack" } }),
   openEditTrackModal: (track) => set({ modal: { kind: "editTrack", track } }),
+  openTrackTasksModal: (track, weekId) =>
+    set({ modal: { kind: "trackTasks", track, weekId } }),
   openBossResultModal: (data) => set({ modal: { kind: "bossResult", data } }),
   closeModal: () => set({ modal: null }),
 }));

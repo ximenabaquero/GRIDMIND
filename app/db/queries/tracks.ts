@@ -1,4 +1,5 @@
 import { supabase } from "@/app/lib/supabase";
+import { getUserId } from "./_auth";
 import type { Track } from "@/app/lib/types";
 import { nanoid } from "@/app/lib/nanoid";
 
@@ -17,11 +18,6 @@ function rowToTrack(row: Record<string, unknown>): Track {
     archivedAt: row.archived_at as number | undefined ?? undefined,
     order: row.order as number,
   };
-}
-
-async function getUserId(): Promise<string> {
-  const { data: { user } } = await supabase.auth.getUser();
-  return user!.id;
 }
 
 // ─── Queries ────────────────────────────────────────────────────────────────
@@ -116,7 +112,12 @@ export async function seedDefaultTracks(): Promise<void> {
       color: "#8B5CF6",
       icon: "🎸",
       weeklyTarget: 7,
-      config: { kind: "practice", metricLabel: "BPM", metricUnit: "bpm", hasTimer: true, hasNotes: true },
+      config: {
+        kind: "session-based",
+        sessionMode: { hasTimer: true },
+        reflectionLevel: "optional",
+        reflectionFields: { hasMetric: true, hasNotes: true, hasRating: false, metricLabel: "BPM" },
+      },
     },
     {
       name: "Gym",
@@ -124,7 +125,11 @@ export async function seedDefaultTracks(): Promise<void> {
       color: "#10B981",
       icon: "💪",
       weeklyTarget: 5,
-      config: { kind: "habit" },
+      config: {
+        kind: "task-based",
+        reflectionLevel: "none",
+        reflectionFields: { hasRating: false, hasMetric: false, hasNotes: false },
+      },
     },
     {
       name: "University",
@@ -132,7 +137,12 @@ export async function seedDefaultTracks(): Promise<void> {
       color: "#3B82F6",
       icon: "📚",
       weeklyTarget: 5,
-      config: { kind: "effort", totalSquares: 5, subject: "General" },
+      config: {
+        kind: "task-based",
+        taskMode: { mustHaveItems: false },
+        reflectionLevel: "none",
+        reflectionFields: { hasRating: false, hasMetric: false, hasNotes: false },
+      },
     },
   ];
 

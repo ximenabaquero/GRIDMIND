@@ -1,10 +1,9 @@
 "use client";
 import { useUIStore } from "@/app/store/uiStore";
 import { Modal } from "./Modal";
-import { PracticeModal } from "@/app/features/practice/PracticeModal";
-import { TasksModal } from "@/app/features/tasks/TasksModal";
-import { TrackTasksModal } from "@/app/features/tasks/TrackTasksModal";
+import { ActivityModal } from "@/app/features/activity/ActivityModal";
 import { TrackForm } from "@/app/features/tracks/TrackForm";
+import { TrackTasksModal } from "@/app/features/tasks/TrackTasksModal";
 import { BossResultModal } from "@/app/features/boss/BossResultModal";
 
 export function ModalController() {
@@ -12,36 +11,14 @@ export function ModalController() {
 
   return (
     <>
-      {/* Practice modal */}
+      {/* Activity modal (unified for all track types) */}
       <Modal
-        open={modal?.kind === "practice"}
+        open={modal?.kind === "activity"}
         onClose={closeModal}
-        title={modal?.kind === "practice" ? modal.track.name : undefined}
+        title={modal?.kind === "activity" ? `${modal.track.icon} ${modal.track.name}` : undefined}
       >
-        {modal?.kind === "practice" && (
-          <PracticeModal track={modal.track} cell={modal.cell} />
-        )}
-      </Modal>
-
-      {/* Tasks modal */}
-      <Modal
-        open={modal?.kind === "tasks"}
-        onClose={closeModal}
-        title={modal?.kind === "tasks" ? modal.track.name : undefined}
-      >
-        {modal?.kind === "tasks" && (
-          <TasksModal track={modal.track} cell={modal.cell} />
-        )}
-      </Modal>
-
-      {/* Track tasks overview modal */}
-      <Modal
-        open={modal?.kind === "trackTasks"}
-        onClose={closeModal}
-        title={modal?.kind === "trackTasks" ? `${modal.track.icon} ${modal.track.name}` : undefined}
-      >
-        {modal?.kind === "trackTasks" && (
-          <TrackTasksModal track={modal.track} weekId={modal.weekId} />
+        {modal?.kind === "activity" && (
+          <ActivityModal track={modal.track} cell={modal.cell} />
         )}
       </Modal>
 
@@ -57,6 +34,17 @@ export function ModalController() {
         title="Edit track"
       >
         {modal?.kind === "editTrack" && <TrackForm existing={modal.track} />}
+      </Modal>
+
+      {/* Per-track weekly tasks modal */}
+      <Modal
+        open={modal?.kind === "trackTasks"}
+        onClose={closeModal}
+        title={modal?.kind === "trackTasks" ? `${modal.track.icon} ${modal.track.name}` : undefined}
+      >
+        {modal?.kind === "trackTasks" && (
+          <TrackTasksModal track={modal.track} weekId={modal.weekId} />
+        )}
       </Modal>
 
       {/* Boss result modal */}

@@ -85,9 +85,9 @@ export function useCalendarCells(year: number, month: number) {
             statusMap[dateKey].push({ track, status: cell.status });
           }
 
-          if (cell.tasks?.length) {
+          if (cell.items?.length) {
             if (!taskMap[dateKey]) taskMap[dateKey] = [];
-            for (const task of cell.tasks) {
+            for (const task of cell.items) {
               taskMap[dateKey].push({ task, cell, track });
             }
           }

@@ -1,5 +1,6 @@
 import { supabase } from "@/app/lib/supabase";
-import type { Cell, CellStatus, PracticeSession, Task } from "@/app/lib/types";
+import { getUserId } from "./_auth";
+import type { Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 
 // ─── Mappers ────────────────────────────────────────────────────────────────
 
@@ -10,15 +11,14 @@ function rowToCell(row: Record<string, unknown>): Cell {
     weekId: row.week_id as string,
     dayIndex: row.day_index as number,
     status: row.status as CellStatus,
-    completedAt: row.completed_at as number | undefined ?? undefined,
-    session: row.session as PracticeSession | undefined ?? undefined,
-    tasks: row.tasks as Task[] | undefined ?? undefined,
+    completedAt: (row.completed_at as number) ?? undefined,
+    session: (row.session as Session) ?? undefined,
+    items:
+      (row.items as Item[] | undefined) ??
+      (row.tasks as Item[] | undefined) ??
+      undefined,
+    reflection: (row.reflection as Reflection) ?? undefined,
   };
-}
-
-async function getUserId(): Promise<string> {
-  const { data: { user } } = await supabase.auth.getUser();
-  return user!.id;
 }
 
 // ─── Queries ────────────────────────────────────────────────────────────────
@@ -57,9 +57,25 @@ export async function getCellsForTrack(trackId: string): Promise<Cell[]> {
   return (data ?? []).map(rowToCell);
 }
 
+async function upsertCellRow(data: Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.from("cells").upsert(data);
+  if (!error) return;
+
+  const message = String(error.message ?? "");
+  if (message.includes("Could not find the 'items' column") || error.code === "PGRST204") {
+    const fallback = { ...data };
+    delete fallback.items;
+    const { error: fallbackError } = await supabase.from("cells").upsert(fallback);
+    if (fallbackError) throw fallbackError;
+    return;
+  }
+
+  throw error;
+}
+
 export async function upsertCell(cell: Cell): Promise<void> {
   const userId = await getUserId();
-  const { error } = await supabase.from("cells").upsert({
+  await upsertCellRow({
     id: cell.id,
     user_id: userId,
     track_id: cell.trackId,
@@ -68,23 +84,25 @@ export async function upsertCell(cell: Cell): Promise<void> {
     status: cell.status,
     completed_at: cell.completedAt ?? null,
     session: cell.session ?? null,
-    tasks: cell.tasks ?? null,
+    items: cell.items ?? null,
+    tasks: cell.items ?? null,
+    reflection: cell.reflection ?? null,
   });
-  if (error) throw error;
 }
 
 export async function markCellDone(
   cell: Cell,
-  session?: PracticeSession
+  options?: { session?: Session; reflection?: Reflection }
 ): Promise<Cell> {
   const userId = await getUserId();
   const updated: Cell = {
     ...cell,
     status: "done",
     completedAt: Date.now(),
-    ...(session ? { session } : {}),
+    ...(options?.session ? { session: options.session } : {}),
+    ...(options?.reflection ? { reflection: options.reflection } : {}),
   };
-  const { error } = await supabase.from("cells").upsert({
+  await upsertCellRow({
     id: updated.id,
     user_id: userId,
     track_id: updated.trackId,
@@ -93,9 +111,10 @@ export async function markCellDone(
     status: updated.status,
     completed_at: updated.completedAt ?? null,
     session: updated.session ?? null,
-    tasks: updated.tasks ?? null,
+    items: updated.items ?? null,
+    tasks: updated.items ?? null,
+    reflection: updated.reflection ?? null,
   });
-  if (error) throw error;
   return updated;
 }
 
@@ -106,8 +125,9 @@ export async function markCellEmpty(cell: Cell): Promise<Cell> {
     status: "empty",
     completedAt: undefined,
     session: undefined,
+    reflection: undefined,
   };
-  const { error } = await supabase.from("cells").upsert({
+  await upsertCellRow({
     id: updated.id,
     user_id: userId,
     track_id: updated.trackId,
@@ -116,9 +136,10 @@ export async function markCellEmpty(cell: Cell): Promise<Cell> {
     status: "empty",
     completed_at: null,
     session: null,
-    tasks: updated.tasks ?? null,
+    items: updated.items ?? null,
+    tasks: updated.items ?? null,
+    reflection: null,
   });
-  if (error) throw error;
   return updated;
 }
 
@@ -144,10 +165,10 @@ export async function ghostifyAllPastWeeks(currentWeekId: string): Promise<void>
   if (error) throw error;
 }
 
-export async function updateCellTasks(cell: Cell, tasks: Task[]): Promise<Cell> {
+export async function updateCellItems(cell: Cell, items: Item[]): Promise<Cell> {
   const userId = await getUserId();
-  const updated: Cell = { ...cell, tasks };
-  const { error } = await supabase.from("cells").upsert({
+  const updated: Cell = { ...cell, items };
+  await upsertCellRow({
     id: updated.id,
     user_id: userId,
     track_id: updated.trackId,
@@ -156,8 +177,9 @@ export async function updateCellTasks(cell: Cell, tasks: Task[]): Promise<Cell> 
     status: updated.status,
     completed_at: updated.completedAt ?? null,
     session: updated.session ?? null,
-    tasks: tasks,
+    items: items,
+    tasks: items,
+    reflection: updated.reflection ?? null,
   });
-  if (error) throw error;
   return updated;
 }

@@ -53,7 +53,7 @@ export function WeeklyGrid() {
   const { tracks, loaded, load, reorder } = useTrackStore();
   const { weekId, cells, loading, loadWeek, nextWeek, prevWeek, goToWeek, toggleCell, ensureCell } =
     useGridStore();
-  const { openPracticeModal, openTasksModal, openTrackTasksModal, openAddTrackModal } = useUIStore();
+  const { openActivityModal, openAddTrackModal, openTrackTasksModal } = useUIStore();
 
   const [orderedTracks, setOrderedTracks] = useState<Track[]>(tracks);
   const [isReordering, setIsReordering] = useState(false);
@@ -90,17 +90,10 @@ export function WeeklyGrid() {
 
   const handleCellClick = useCallback(
     (track: Track, dayIndex: number, existingCell: Cell | null) => {
-      if (track.type === "practice" && existingCell?.status !== "done") {
-        const cell = ensureCell(track.id, dayIndex);
-        openPracticeModal(track, cell);
-      } else if (track.type === "effort" || track.type === "habit") {
-        const cell = ensureCell(track.id, dayIndex);
-        openTasksModal(track, cell);
-      } else {
-        toggleCell(track.id, dayIndex);
-      }
+      const cell = ensureCell(track.id, dayIndex);
+      openActivityModal(track, cell);
     },
-    [ensureCell, openPracticeModal, openTasksModal, toggleCell]
+    [ensureCell, openActivityModal]
   );
 
   const handleDragEnd = useCallback(() => {

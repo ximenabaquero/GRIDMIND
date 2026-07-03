@@ -1,32 +1,38 @@
 // ─── Track types ────────────────────────────────────────────────────────────
 
-export type TrackType = "habit" | "effort" | "practice";
+export type CaptureMode = "task-based" | "session-based";
+export type ReflectionLevel = "none" | "optional" | "required";
 
-export interface HabitConfig {
-  kind: "habit";
+export interface ReflectionFields {
+  hasRating?: boolean;
+  hasMetric?: boolean;
+  metricLabel?: string;  // e.g. "BPM", "pages", "reps", "km"
+  hasNotes?: boolean;
 }
 
-export interface EffortConfig {
-  kind: "effort";
-  totalSquares: number; // how many effort blocks the task needs
-  deadline?: string;    // ISO date string
-  subject?: string;
+export interface TaskModeConfig {
+  mustHaveItems: boolean;  // Can't complete until ≥1 item?
 }
 
-export interface PracticeConfig {
-  kind: "practice";
-  metricLabel: string;  // e.g. "BPM", "words", "km"
-  metricUnit: string;
+export interface SessionModeConfig {
   hasTimer: boolean;
-  hasNotes: boolean;
+  minDuration?: number;    // seconds (optional minimum)
 }
 
-export type TrackConfig = HabitConfig | EffortConfig | PracticeConfig;
+export interface TrackConfig {
+  kind: "task-based" | "session-based";
+  reflectionLevel: ReflectionLevel;  // "none", "optional", or "required"
+  reflectionFields: ReflectionFields;
+  taskMode?: TaskModeConfig;
+  sessionMode?: SessionModeConfig;
+}
+
+export type TrackType = "practice" | "habit" | "effort";
 
 export interface Track {
   id: string;
   name: string;
-  type: TrackType;
+  type?: TrackType;     // optional: only seeded tracks carry one (see Dashboard practice filter)
   color: string;        // hex color
   icon: string;         // emoji
   weeklyTarget: number; // how many cells appear per week
@@ -38,20 +44,28 @@ export interface Track {
 
 // ─── Cell types ──────────────────────────────────────────────────────────────
 
-export type CellStatus = "empty" | "done" | "ghost";
+export type CellStatus = "empty" | "in-progress" | "done" | "ghost";
 
-export interface Task {
+export interface Item {
   id: string;
   text: string;
   done: boolean;
+  completedAt?: number;
 }
 
-export interface PracticeSession {
-  duration: number;        // seconds
-  metricStart?: number;
-  metricEnd?: number;
-  note?: string;
-  rating: 1 | 2 | 3 | 4 | 5;
+/** Back-compat alias: older code refers to checklist items as "Task". */
+export type Task = Item;
+
+export interface Session {
+  duration: number;     // seconds
+  startedAt: number;    // timestamp
+}
+
+export interface Reflection {
+  rating?: 1 | 2 | 3 | 4 | 5;
+  feeling?: "rough" | "solid" | "flow";
+  notes?: string;
+  metric?: number;      // BPM, pages, km, etc.
 }
 
 export interface Cell {
@@ -61,8 +75,9 @@ export interface Cell {
   dayIndex: number;        // 0=Mon … 6=Sun
   status: CellStatus;
   completedAt?: number;    // timestamp
-  session?: PracticeSession;
-  tasks?: Task[];
+  items?: Item[];          // for task-based tracks
+  session?: Session;       // for session-based tracks
+  reflection?: Reflection; // optional captured data from REFLECT phase
 }
 
 // ─── DayMood ─────────────────────────────────────────────────────────────────
