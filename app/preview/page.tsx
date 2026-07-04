@@ -1,0 +1,208 @@
+"use client";
+// Dev-only QA harness. Renders real GridMind components with mock data (no Supabase),
+// so the main flows can be screenshotted without authenticating. Excluded from prod by AuthGate.
+import { useEffect, useState } from "react";
+import type { Track, Cell } from "@/app/lib/types";
+import { getWeekId } from "@/app/lib/types";
+import { useTrackStore } from "@/app/store/trackStore";
+import { useGridStore } from "@/app/store/gridStore";
+import { useUIStore } from "@/app/store/uiStore";
+import { GridRow } from "@/app/features/grid/GridRow";
+import { ModalController } from "@/app/components/ModalController";
+import { DayModal } from "@/app/features/calendar/DayModal";
+import type { DayTask, DayStatus } from "@/app/features/calendar/useCalendarCells";
+
+const WEEK_ID = getWeekId(new Date());
+
+const trackTask: Track = {
+  id: "t-task",
+  name: "Gym",
+  color: "#10B981",
+  icon: "💪",
+  weeklyTarget: 5,
+  config: {
+    kind: "task-based",
+    reflectionLevel: "optional",
+    reflectionFields: { hasRating: true, hasNotes: true },
+    taskMode: { mustHaveItems: false },
+  },
+  createdAt: 0,
+  order: 0,
+};
+
+const trackSession: Track = {
+  id: "t-sess",
+  name: "Guitar",
+  color: "#8B5CF6",
+  icon: "🎸",
+  weeklyTarget: 7,
+  config: {
+    kind: "session-based",
+    reflectionLevel: "optional",
+    reflectionFields: { hasRating: true, hasMetric: true, metricLabel: "BPM" },
+    sessionMode: { hasTimer: true },
+  },
+  createdAt: 0,
+  order: 1,
+};
+
+const trackUni: Track = {
+  id: "t-uni",
+  name: "University",
+  color: "#3B82F6",
+  icon: "📚",
+  weeklyTarget: 5,
+  config: { kind: "task-based", reflectionLevel: "none", reflectionFields: {} },
+  createdAt: 0,
+  order: 2,
+};
+
+const TRACKS = [trackTask, trackSession, trackUni];
+
+function cell(track: Track, day: number, status: Cell["status"], items?: Cell["items"]): Cell {
+  return {
+    id: `${track.id}_${WEEK_ID}_${day}`,
+    trackId: track.id,
+    weekId: WEEK_ID,
+    dayIndex: day,
+    status,
+    items,
+    ...(status === "done" ? { completedAt: 1 } : {}),
+  };
+}
+
+// Gym row: done / in-progress / empty / done / empty (+ 2 bonus days)
+const gymCells: (Cell | null)[] = [
+  cell(trackTask, 0, "done", [{ id: "a", text: "Bench", done: true }, { id: "b", text: "Squat", done: true }]),
+  cell(trackTask, 1, "in-progress", [{ id: "c", text: "Run 5k", done: true }, { id: "d", text: "Abs", done: false }]),
+  cell(trackTask, 2, "empty"),
+  cell(trackTask, 3, "done"),
+  cell(trackTask, 4, "empty"),
+  cell(trackTask, 5, "empty"),
+  cell(trackTask, 6, "empty"),
+];
+
+// Guitar row: session done (with metric) + ghosts
+const guitarCells: (Cell | null)[] = [
+  { ...cell(trackSession, 0, "done"), reflection: { metric: 92, rating: 5 }, session: { duration: 1800, startedAt: 0 } },
+  cell(trackSession, 1, "ghost"),
+  cell(trackSession, 2, "done"),
+  cell(trackSession, 3, "empty"),
+  cell(trackSession, 4, "ghost"),
+  cell(trackSession, 5, "empty"),
+  cell(trackSession, 6, "empty"),
+];
+
+const CELLS_MAP: Record<string, Cell> = {};
+for (const c of [...gymCells, ...guitarCells]) if (c) CELLS_MAP[c.id] = c;
+// Seed a few tasks for the TrackTasksModal (Gym) across days
+CELLS_MAP[`t-task_${WEEK_ID}_0`] = cell(trackTask, 0, "done", [
+  { id: "a", text: "Bench press", done: true },
+  { id: "b", text: "Squats", done: true },
+]);
+CELLS_MAP[`t-task_${WEEK_ID}_2`] = cell(trackTask, 2, "in-progress", [
+  { id: "e", text: "Deadlift", done: false },
+  { id: "f", text: "Pull-ups", done: true },
+]);
+
+const dayTasks: DayTask[] = [
+  { task: { id: "a", text: "Bench press", done: true }, cell: gymCells[0]!, track: trackTask },
+  { task: { id: "b", text: "Squats", done: false }, cell: gymCells[0]!, track: trackTask },
+];
+const dayStatuses: DayStatus[] = [{ track: trackTask, status: "done" }];
+
+const bossVictory = { won: true, pct: 100, doneCells: 24, totalTarget: 24, weekId: WEEK_ID, boss: { name: "La Procrastinación", emoji: "😈", flavor: "" } };
+const bossWounded = { won: false, pct: 78, doneCells: 18, totalTarget: 24, weekId: WEEK_ID, boss: { name: "La Distracción", emoji: "😵‍💫", flavor: "" } };
+const bossDefeat = { won: false, pct: 45, doneCells: 10, totalTarget: 24, weekId: WEEK_ID, boss: { name: "El Cansancio", emoji: "💀", flavor: "" } };
+
+export default function PreviewPage() {
+  const [seeded, setSeeded] = useState(false);
+  const [showDay, setShowDay] = useState(false);
+  const { openActivityModal, openTrackTasksModal, openBossResultModal } = useUIStore();
+
+  useEffect(() => {
+    useTrackStore.setState({ tracks: TRACKS, loaded: true });
+    useGridStore.setState({ cells: CELLS_MAP, weekId: WEEK_ID, loading: false });
+    setSeeded(true);
+  }, []);
+
+  if (!seeded) return null;
+
+  const noop = () => {};
+  const rows: { track: Track; cells: (Cell | null)[] }[] = [
+    { track: trackTask, cells: gymCells },
+    { track: trackSession, cells: guitarCells },
+  ];
+
+  const Btn = ({ id, onClick, children }: { id: string; onClick: () => void; children: React.ReactNode }) => (
+    <button
+      data-testid={id}
+      onClick={onClick}
+      className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+    >
+      {children}
+    </button>
+  );
+
+  return (
+    <div className="min-h-screen bg-bg-base text-text-primary">
+      <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-8">
+        <h1 className="text-xl font-bold">GridMind — Preview harness</h1>
+
+        {/* Grid rows (cell states: done / in-progress / empty / ghost / bonus) */}
+        <section data-testid="grid-gallery" className="flex flex-col gap-3">
+          <h2 className="text-sm text-text-muted">Grid rows</h2>
+          <div className="flex flex-col gap-2">
+            {rows.map(({ track, cells }) => (
+              <GridRow
+                key={track.id}
+                track={track}
+                cells={cells}
+                todayIndex={0}
+                streak={3}
+                onCellClick={noop}
+                onTrackClick={noop}
+                onDragHandlePointerDown={noop}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* Modal launchers */}
+        <section className="flex flex-wrap gap-2">
+          <Btn id="open-activity-task" onClick={() => openActivityModal(trackTask, cell(trackTask, 4, "empty"))}>
+            Activity (task)
+          </Btn>
+          <Btn id="open-activity-session" onClick={() => openActivityModal(trackSession, cell(trackSession, 5, "empty"))}>
+            Activity (session)
+          </Btn>
+          <Btn id="open-track-tasks" onClick={() => openTrackTasksModal(trackTask, WEEK_ID)}>
+            Track tasks
+          </Btn>
+          <Btn id="open-day" onClick={() => setShowDay(true)}>
+            Day modal
+          </Btn>
+          <Btn id="open-boss-victory" onClick={() => openBossResultModal(bossVictory)}>
+            Boss: victory
+          </Btn>
+          <Btn id="open-boss-wounded" onClick={() => openBossResultModal(bossWounded)}>
+            Boss: wounded
+          </Btn>
+          <Btn id="open-boss-defeat" onClick={() => openBossResultModal(bossDefeat)}>
+            Boss: defeat
+          </Btn>
+        </section>
+      </div>
+
+      <ModalController />
+      {showDay && (
+        <DayModal
+          dateKey="2026-07-03"
+          dayTasks={dayTasks}
+          dayStatuses={dayStatuses}
+          onClose={() => setShowDay(false)}
+        />
+      )}
+    </div>
+  );
+}

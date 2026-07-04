@@ -34,7 +34,7 @@ export function Dashboard() {
     const totalTarget = tracks.reduce((a, t) => a + t.weeklyTarget, 0);
     const pct = totalTarget > 0 ? Math.round((doneCells.length / totalTarget) * 100) : 0;
 
-    const practiceTracks = tracks.filter((t) => t.type === "practice");
+    const practiceTracks = tracks.filter((t) => t.config.kind === "session-based");
     const practiceMinutes = doneCells
       .filter((c) => practiceTracks.some((t) => t.id === c.trackId))
       .reduce((acc, c) => acc + Math.floor((c.session?.duration ?? 0) / 60), 0);

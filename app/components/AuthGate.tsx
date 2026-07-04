@@ -1,9 +1,11 @@
 "use client";
 import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/app/lib/supabase";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
@@ -13,6 +15,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  // Dev-only QA harness: /preview renders components with mock data, no auth.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    pathname?.startsWith("/preview")
+  ) {
+    return <>{children}</>;
+  }
 
   if (session === undefined) {
     return (

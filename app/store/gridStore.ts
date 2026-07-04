@@ -26,6 +26,7 @@ interface GridState {
   ensureCell: (trackId: string, dayIndex: number) => Cell;
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
   saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
+  completeTaskCell: (trackId: string, dayIndex: number, items: Item[], reflection?: Reflection) => Promise<Cell>;
 }
 
 export const useGridStore = create<GridState>((set, get) => ({
@@ -141,6 +142,24 @@ export const useGridStore = create<GridState>((set, get) => ({
     set((s) => ({
       cells: { ...s.cells, [updated.id]: updated },
       changedWeekId: weekId,
+    }));
+    return updated;
+  },
+
+  // Persists items and forces the cell to "done" with an optional reflection,
+  // in a single write. Used by ActivityModal's task-based "Done" (which means
+  // "complete this activity" regardless of how many items are checked) — unlike
+  // saveTasks, which derives status from the item check state.
+  completeTaskCell: async (trackId, dayIndex, items, reflection) => {
+    const base = get().ensureCell(trackId, dayIndex);
+    if (!get().cells[base.id]) {
+      await upsertCell(base);
+    }
+    const withItems: Cell = { ...base, items };
+    const updated = await markCellDone(withItems, { reflection });
+    set((s) => ({
+      cells: { ...s.cells, [updated.id]: updated },
+      changedWeekId: get().weekId,
     }));
     return updated;
   },

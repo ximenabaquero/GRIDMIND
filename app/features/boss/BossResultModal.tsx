@@ -57,7 +57,8 @@ export function BossResultModal({ data }: Props) {
               ? { scale: [0.5, 1.15, 1], opacity: 1, x: [0, -4, 4, -4, 0] }
               : { scale: [0.5, 1.1, 1], opacity: 1 }
           }
-          transition={{ type: "spring", stiffness: 300, damping: 18 }}
+          // Multi-keyframe arrays (3+) require a tween; spring only supports two keyframes.
+          transition={{ duration: 0.45, ease: "easeOut" }}
         >
           {tier.emoji}
         </motion.div>

@@ -2,6 +2,18 @@ import { supabase } from "@/app/lib/supabase";
 import { getUserId } from "./_auth";
 import type { Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+/** Derives a cell status from its checklist items:
+ *  all done → "done", some done → "in-progress", none/empty → "empty"
+ *  (a "ghost" cell with no items stays "ghost"). */
+export function deriveItemStatus(items: Item[], prevStatus: CellStatus): CellStatus {
+  if (items.length === 0) return prevStatus === "ghost" ? "ghost" : "empty";
+  if (items.every((i) => i.done)) return "done";
+  if (items.some((i) => i.done)) return "in-progress";
+  return "empty";
+}
+
 // ─── Mappers ────────────────────────────────────────────────────────────────
 
 function rowToCell(row: Record<string, unknown>): Cell {
@@ -167,7 +179,10 @@ export async function ghostifyAllPastWeeks(currentWeekId: string): Promise<void>
 
 export async function updateCellItems(cell: Cell, items: Item[]): Promise<Cell> {
   const userId = await getUserId();
-  const updated: Cell = { ...cell, items };
+  const status = deriveItemStatus(items, cell.status);
+  const completedAt =
+    status === "done" ? cell.completedAt ?? Date.now() : undefined;
+  const updated: Cell = { ...cell, items, status, completedAt };
   await upsertCellRow({
     id: updated.id,
     user_id: userId,

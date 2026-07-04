@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Track, Cell, TrackConfig, Item, Session, Reflection } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
@@ -32,39 +32,42 @@ function formatDuration(s: number): string {
 }
 
 export function ActivityModal({ track, cell }: ActivityModalProps) {
-  const rawConfig = track.config as TrackConfig | any;
-  const config = {
-    ...rawConfig,
-    kind:
-      rawConfig.kind === "practice"
-        ? "session-based"
-        : rawConfig.kind === "habit" || rawConfig.kind === "effort"
-        ? "task-based"
-        : rawConfig.kind,
-    reflectionLevel: rawConfig.reflectionLevel ?? "optional",
-    taskMode:
-      rawConfig.kind === "habit" || rawConfig.kind === "effort"
-        ? { mustHaveItems: rawConfig.mustHaveItems ?? false }
-        : rawConfig.taskMode,
-    sessionMode:
-      rawConfig.kind === "practice"
-        ? {
-            hasTimer: rawConfig.hasTimer ?? true,
-            minDuration: rawConfig.minDuration,
-          }
-        : rawConfig.sessionMode,
-    reflectionFields:
-      rawConfig.reflectionFields ?? {
-        hasRating: rawConfig.hasRating ?? false,
-        hasMetric: rawConfig.hasMetric ?? false,
-        hasNotes: rawConfig.hasNotes ?? false,
-        metricLabel: rawConfig.metricLabel,
-      },
-  } as TrackConfig;
+  // Normalize legacy/flat config shapes into the current TrackConfig once per track.config.
+  const config = useMemo<TrackConfig>(() => {
+    const rawConfig = track.config as TrackConfig | any;
+    return {
+      ...rawConfig,
+      kind:
+        rawConfig.kind === "practice"
+          ? "session-based"
+          : rawConfig.kind === "habit" || rawConfig.kind === "effort"
+          ? "task-based"
+          : rawConfig.kind,
+      reflectionLevel: rawConfig.reflectionLevel ?? "optional",
+      taskMode:
+        rawConfig.kind === "habit" || rawConfig.kind === "effort"
+          ? { mustHaveItems: rawConfig.mustHaveItems ?? false }
+          : rawConfig.taskMode,
+      sessionMode:
+        rawConfig.kind === "practice"
+          ? {
+              hasTimer: rawConfig.hasTimer ?? true,
+              minDuration: rawConfig.minDuration,
+            }
+          : rawConfig.sessionMode,
+      reflectionFields:
+        rawConfig.reflectionFields ?? {
+          hasRating: rawConfig.hasRating ?? false,
+          hasMetric: rawConfig.hasMetric ?? false,
+          hasNotes: rawConfig.hasNotes ?? false,
+          metricLabel: rawConfig.metricLabel,
+        },
+    } as TrackConfig;
+  }, [track.config]);
   const isTaskBased = config.kind === "task-based";
   const hasReflection = config.reflectionLevel !== "none";
 
-  const { toggleCell, saveTasks } = useGridStore();
+  const { toggleCell, completeTaskCell } = useGridStore();
   const { closeModal } = useUIStore();
 
   // ─── State ────────────────────────────────────────────────────────────────
@@ -238,11 +241,8 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
 
     try {
       if (isTaskBased) {
-        // Persist tasks and mark as done
-        await saveTasks(track.id, cell.dayIndex, items);
-        await toggleCell(track.id, cell.dayIndex, {
-          reflection: buildReflection(),
-        });
+        // Persist items and force the cell done + reflection in one write.
+        await completeTaskCell(track.id, cell.dayIndex, items, buildReflection());
       } else {
         // Persist session and mark as done
         const session: Session = {
@@ -672,6 +672,15 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           >
             Done
           </button>
+          {hasReflection && config.reflectionLevel === "optional" && (
+            <button
+              onClick={completeActivity}
+              disabled={!canComplete()}
+              className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Skip
+            </button>
+          )}
           {items.length > 0 && (
             <button
               onClick={() => setPhase("prepare")}
@@ -746,8 +755,8 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           </button>
           <button
             onClick={() => {
+              // Keep already-saved items; only reset session/reflection scratch state.
               setPhase("prepare");
-              setItems([]);
               setSessionElapsed(0);
               setFeeling(null);
               setReflectionNotes("");
