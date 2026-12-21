@@ -1,5 +1,5 @@
 "use client";
-import { useId, type Ref } from "react";
+import { useId, useLayoutEffect, useRef, type Ref, type RefObject } from "react";
 
 interface CloseSessionConfirmProps {
   /** Recorded time, already formatted (e.g. "05:12"). */
@@ -15,8 +15,14 @@ interface CloseSessionConfirmProps {
   onBack: () => void;
 }
 
+const buttonClass = "w-full px-4 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-colors";
+
 /** Asked before closing ActivityModal while a session has time recorded
- *  (see uiStore.requestCloseModal). Rendered in place of the modal actions. */
+ *  (see uiStore.requestCloseModal). Rendered in place of the modal actions.
+ *  Buttons by weight: keeping the session first and widest; below it,
+ *  discarding and going back. On a phone they stack in that order; from
+ *  `sm` the last two share a row. (The three don't fit in one row at the
+ *  modal's width without cutting the labels.) */
 export function CloseSessionConfirm({
   elapsedLabel,
   isRunning,
@@ -44,27 +50,48 @@ export function CloseSessionConfirm({
             : "Puede quedar en pausa para después, o puedes descartarla."}
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           ref={keepRef}
           onClick={onKeep}
-          className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors whitespace-nowrap"
+          className={`${buttonClass} sm:col-span-2 bg-violet-500 text-white hover:bg-violet-600`}
         >
           {isRunning ? "Seguir en segundo plano" : "Dejar en pausa"}
         </button>
-        <button
-          onClick={onDiscard}
-          className="px-4 py-2 rounded-md font-medium text-sm bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
-        >
+        <button onClick={onDiscard} className={`${buttonClass} bg-red-500/10 text-red-400 hover:bg-red-500/20`}>
           Descartar sesión
         </button>
-        <button
-          onClick={onBack}
-          className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
-        >
+        <button onClick={onBack} className={`${buttonClass} bg-white/5 text-text-muted hover:bg-white/10`}>
           Cancelar
         </button>
       </div>
     </div>
   );
+}
+
+/** Focus while the close confirmation is shown: it moves to the confirmation
+ *  (the rest of the content is inert), and backing out of it returns focus to
+ *  where it was, or to the first control of `contentRef`. Layout effect: runs
+ *  before the browser drops focus from the now-inert content. */
+export function useCloseConfirmFocus(
+  open: boolean,
+  keepRef: RefObject<HTMLButtonElement | null>,
+  contentRef: RefObject<HTMLElement | null>
+) {
+  const focusBeforeRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (open && !wasOpenRef.current) {
+      const active = document.activeElement;
+      focusBeforeRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      keepRef.current?.focus();
+    } else if (!open && wasOpenRef.current) {
+      const previous = focusBeforeRef.current;
+      if (previous?.isConnected) previous.focus();
+      else contentRef.current?.querySelector<HTMLElement>("button:not([disabled]), input, textarea")?.focus();
+      focusBeforeRef.current = null;
+    }
+    wasOpenRef.current = open;
+  }, [open, keepRef, contentRef]);
 }
