@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { Track, TrackConfig, CaptureMode, ReflectionLevel } from "@/app/lib/types";
+import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 
@@ -49,6 +49,17 @@ const TRACK_PRESETS: Record<TrackTypePreset, { name: string; config: TrackConfig
   },
 };
 
+/** Maps a saved config back to the preset it was built from, so editing a
+ *  track doesn't silently turn it into a "Simple Checklist". */
+function presetFromConfig(config?: TrackConfig): TrackTypePreset {
+  if (!config) return "task-simple";
+  // Legacy configs may still say kind "practice" (see ActivityModal).
+  const kind: string = config.kind;
+  if (kind === "session-based" || kind === "practice") return "session-guitar";
+  if (config.taskMode?.mustHaveItems || config.reflectionLevel !== "none") return "task-gym";
+  return "task-simple";
+}
+
 interface TrackFormProps {
   existing?: Track;
 }
@@ -58,7 +69,7 @@ export function TrackForm({ existing }: TrackFormProps) {
   const { closeModal } = useUIStore();
 
   const [name, setName] = useState(existing?.name ?? "");
-  const [preset, setPreset] = useState<TrackTypePreset>("task-simple");
+  const [preset, setPreset] = useState<TrackTypePreset>(() => presetFromConfig(existing?.config));
   const [color, setColor] = useState(existing?.color ?? PRESET_COLORS[0]);
   const [icon, setIcon] = useState(existing?.icon ?? "🎯");
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 5);
@@ -75,6 +86,10 @@ export function TrackForm({ existing }: TrackFormProps) {
       ? existing.config.reflectionFields.metricLabel ?? ""
       : "BPM"
   );
+  // Initial values of the two fields above (they show defaults the saved
+  // config may not have), to tell what the user actually changed when editing.
+  const [initialMinDurationMinutes] = useState(minDurationMinutes);
+  const [initialMetricLabel] = useState(metricLabel);
 
   // Advanced config for task-based
   const [mustHaveItems, setMustHaveItems] = useState(
@@ -88,36 +103,44 @@ export function TrackForm({ existing }: TrackFormProps) {
   );
 
   const buildConfig = (): TrackConfig => {
-    const presetConfig = TRACK_PRESETS[preset];
-    const baseConfig = { ...presetConfig.config };
+    // Editing without switching type: start from the saved config and only
+    // layer the form's fields on top, so whatever the form doesn't expose
+    // (hasNotes, hasRating, hasMetric, reflectionLevel, timer, minimum…)
+    // survives. A new track, or a type switch, starts from the preset.
+    const editingSameType = !!existing && presetFromConfig(existing.config) === preset;
+    const baseConfig: TrackConfig =
+      existing && editingSameType ? existing.config : TRACK_PRESETS[preset].config;
 
     if (preset === "task-gym") {
       return {
         ...baseConfig,
         reflectionFields: {
+          ...baseConfig.reflectionFields,
           hasRating: includeRating,
           hasNotes: includeNotes,
         },
-        taskMode: { mustHaveItems },
+        taskMode: { ...baseConfig.taskMode, mustHaveItems },
       };
     }
 
     if (preset === "session-guitar") {
+      const minDurationChanged = !editingSameType || minDurationMinutes !== initialMinDurationMinutes;
+      const metricLabelChanged = !editingSameType || metricLabel !== initialMetricLabel;
       return {
         ...baseConfig,
         reflectionFields: {
-          hasRating: true,
-          hasMetric: true,
-          metricLabel,
+          ...baseConfig.reflectionFields,
+          ...(metricLabelChanged ? { metricLabel } : {}),
         },
         sessionMode: {
           hasTimer: true,
-          minDuration: minDurationMinutes * 60,
+          ...baseConfig.sessionMode,
+          ...(minDurationChanged ? { minDuration: minDurationMinutes * 60 } : {}),
         },
       };
     }
 
-    return baseConfig;
+    return { ...baseConfig };
   };
 
   const handleSave = async () => {
@@ -189,7 +212,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       <div>
         <p className="text-xs text-text-muted mb-1.5">Type</p>
         <div className="flex flex-col gap-2">
-          {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, any][]).map(([key, { name: presetName }]) => (
+          {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, (typeof TRACK_PRESETS)[TrackTypePreset]][]).map(([key, { name: presetName }]) => (
             <button
               key={key}
               onClick={() => setPreset(key)}
@@ -320,7 +343,7 @@ export function TrackForm({ existing }: TrackFormProps) {
         {existing && (
           confirmDelete ? (
             <div className="flex items-center gap-2 flex-1">
-              <span className="text-xs text-text-muted flex-1">Archive "{existing.name}"?</span>
+              <span className="text-xs text-text-muted flex-1">Archive &quot;{existing.name}&quot;?</span>
               <button
                 onClick={handleDelete}
                 className="px-3 py-2 rounded-md text-sm font-medium bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors"

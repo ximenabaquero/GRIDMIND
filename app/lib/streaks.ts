@@ -1,5 +1,5 @@
 import type { Cell } from "./types";
-import { getMondayOfWeek, offsetWeek } from "./types";
+import { offsetWeek } from "./types";
 
 export function computeStreak(
   cells: Cell[],
@@ -8,29 +8,19 @@ export function computeStreak(
 ): number {
   if (weeklyTarget <= 0) return 0;
 
-  // Count done cells per weekId, excluding the current (in-progress) week
+  // Count done cells per weekId
   const doneCounts: Record<string, number> = {};
-  const seenWeeks = new Set<string>();
-
   for (const cell of cells) {
-    if (cell.weekId === currentWeekId) continue;
-    seenWeeks.add(cell.weekId);
     if (cell.status === "done") {
       doneCounts[cell.weekId] = (doneCounts[cell.weekId] ?? 0) + 1;
     }
   }
 
-  if (seenWeeks.size === 0) return 0;
-
-  // Find the most recent past week with any data
-  const sortedWeeks = Array.from(seenWeeks).sort(
-    (a, b) => getMondayOfWeek(b).getTime() - getMondayOfWeek(a).getTime()
-  );
-  const mostRecentWeek = sortedWeeks[0];
-
-  // Walk backward from most recent week, counting consecutive successes
+  // Walk backward from the last finished week (the one before the current
+  // week), counting consecutive successes. A week with no data counts as a
+  // miss, so inactive weeks break the streak.
   let streak = 0;
-  let probe = mostRecentWeek;
+  let probe = offsetWeek(currentWeekId, -1);
 
   for (let i = 0; i < 52; i++) {
     const done = doneCounts[probe] ?? 0;
@@ -41,6 +31,10 @@ export function computeStreak(
       break;
     }
   }
+
+  // The current week is still in progress: count it once it has reached the
+  // target, but don't break the streak while it hasn't yet.
+  if ((doneCounts[currentWeekId] ?? 0) >= weeklyTarget) streak++;
 
   return streak;
 }

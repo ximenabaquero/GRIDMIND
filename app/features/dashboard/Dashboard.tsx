@@ -1,8 +1,10 @@
 "use client";
 import { useMemo } from "react";
+import { isWeekBefore } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { BossCard } from "@/app/features/boss/BossCard";
+import { getTodayLocal } from "@/app/lib/today";
 
 const TILE_COLORS = ["#8B5CF6", "#F59E0B", "#3B82F6"];
 
@@ -39,12 +41,20 @@ export function Dashboard() {
       .filter((c) => practiceTracks.some((t) => t.id === c.trackId))
       .reduce((acc, c) => acc + Math.floor((c.session?.duration ?? 0) / 60), 0);
 
-    const today = new Date().getDay();
-    const todayIndex = today === 0 ? 6 : today - 1;
-    const todayDone = doneCells.filter((c) => c.dayIndex === todayIndex).length;
-    const remaining = Math.max(0, tracks.length - todayDone);
+    const { dayIndex: todayIndex, weekId: todayWeekId } = getTodayLocal();
+    // "Today left" only applies to the current week: tracks still short of their weekly
+    // target that have nothing done today.
+    const weekState: "past" | "current" | "future" =
+      weekId === todayWeekId ? "current" : isWeekBefore(weekId, todayWeekId) ? "past" : "future";
+    const remaining =
+      weekState === "current"
+        ? tracks.filter((t) => {
+            const trackDone = doneCells.filter((c) => c.trackId === t.id);
+            return trackDone.length < t.weeklyTarget && !trackDone.some((c) => c.dayIndex === todayIndex);
+          }).length
+        : 0;
 
-    return { pct, doneCells: doneCells.length, totalTarget, practiceMinutes, remaining };
+    return { pct, doneCells: doneCells.length, totalTarget, practiceMinutes, remaining, weekState };
   }, [cells, tracks, weekId]);
 
   if (!loaded) return <DashboardSkeleton />;
@@ -56,12 +66,19 @@ export function Dashboard() {
       sub: `${stats.doneCells}/${stats.totalTarget} squares`,
       color: "#8B5CF6",
     },
-    {
-      label: "Today left",
-      value: stats.remaining === 0 ? "Done" : `${stats.remaining}`,
-      sub: stats.remaining === 0 ? "All clear" : "tracks remaining",
-      color: stats.remaining === 0 ? "#10B981" : "#F59E0B",
-    },
+    stats.weekState === "current"
+      ? {
+          label: "Today left",
+          value: stats.remaining === 0 ? "Done" : `${stats.remaining}`,
+          sub: stats.remaining === 0 ? "All clear" : "tracks remaining",
+          color: stats.remaining === 0 ? "#10B981" : "#F59E0B",
+        }
+      : {
+          label: stats.weekState === "past" ? "Closed" : "Upcoming",
+          value: "—",
+          sub: stats.weekState === "past" ? "past week" : "not started yet",
+          color: "#6B7280",
+        },
     {
       label: "Practice",
       value: stats.practiceMinutes > 0 ? `${stats.practiceMinutes}m` : "—",

@@ -1,14 +1,19 @@
 @import "tailwindcss";
 
 :root {
+  /* Dark-only app: native controls (number spinners, selects, checkboxes) render dark too */
+  color-scheme: dark;
+
   --bg-base: #0D0D0F;
   --bg-surface: #161618;
   --bg-elevated: #1E1E22;
   --border: #2A2A2E;
   --border-subtle: #1E1E22;
+  /* WCAG contrast on bg-surface / bg-elevated: primary 15.9 / 14.6, secondary 7.1 / 6.5,
+     muted 4.95 / 4.55 (all ≥ 4.5:1 for normal text) */
   --text-primary: #F0F0F2;
-  --text-secondary: #8A8A94;
-  --text-muted: #4A4A54;
+  --text-secondary: #A1A1AA;
+  --text-muted: #85858F;
 }
 
 @theme inline {

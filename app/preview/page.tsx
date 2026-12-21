@@ -1,7 +1,8 @@
 "use client";
 // Dev-only QA harness. Renders real GridMind components with mock data (no Supabase),
-// so the main flows can be screenshotted without authenticating. Excluded from prod by AuthGate.
+// so the main flows can be screenshotted without authenticating. Production answers a real 404 (see layout.tsx).
 import { useEffect, useState } from "react";
+import { notFound } from "next/navigation";
 import type { Track, Cell } from "@/app/lib/types";
 import { getWeekId } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
@@ -115,15 +116,30 @@ const bossVictory = { won: true, pct: 100, doneCells: 24, totalTarget: 24, weekI
 const bossWounded = { won: false, pct: 78, doneCells: 18, totalTarget: 24, weekId: WEEK_ID, boss: { name: "La Distracción", emoji: "😵‍💫", flavor: "" } };
 const bossDefeat = { won: false, pct: 45, doneCells: 10, totalTarget: 24, weekId: WEEK_ID, boss: { name: "El Cansancio", emoji: "💀", flavor: "" } };
 
+function Btn({ id, onClick, children }: { id: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      data-testid={id}
+      onClick={onClick}
+      className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function PreviewPage() {
-  const [seeded, setSeeded] = useState(false);
+  // Dev-only harness: never served by a production build (layout.tsx already 404s on the
+  // server; this is a second guard).
+  if (process.env.NODE_ENV === "production") notFound();
   const [showDay, setShowDay] = useState(false);
   const { openActivityModal, openTrackTasksModal, openBossResultModal } = useUIStore();
+  // Seeded once the mock tracks are in the store (read back from it, not mirrored in local state).
+  const seeded = useTrackStore((s) => s.tracks === TRACKS);
 
   useEffect(() => {
     useTrackStore.setState({ tracks: TRACKS, loaded: true });
     useGridStore.setState({ cells: CELLS_MAP, weekId: WEEK_ID, loading: false });
-    setSeeded(true);
   }, []);
 
   if (!seeded) return null;
@@ -133,16 +149,6 @@ export default function PreviewPage() {
     { track: trackTask, cells: gymCells },
     { track: trackSession, cells: guitarCells },
   ];
-
-  const Btn = ({ id, onClick, children }: { id: string; onClick: () => void; children: React.ReactNode }) => (
-    <button
-      data-testid={id}
-      onClick={onClick}
-      className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
-    >
-      {children}
-    </button>
-  );
 
   return (
     <div className="min-h-screen bg-bg-base text-text-primary">

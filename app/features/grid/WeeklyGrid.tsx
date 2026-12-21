@@ -5,6 +5,7 @@ import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { getWeekId } from "@/app/lib/types";
+import { getTodayLocal } from "@/app/lib/today";
 import type { Track, Cell } from "@/app/lib/types";
 import { WeekNav } from "./WeekNav";
 import { GridRow } from "./GridRow";
@@ -51,7 +52,7 @@ function SortableRow({ track, cells, todayIndex, streak, onCellClick, onTrackCli
 
 export function WeeklyGrid() {
   const { tracks, loaded, load, reorder } = useTrackStore();
-  const { weekId, cells, loading, loadWeek, nextWeek, prevWeek, goToWeek, toggleCell, ensureCell } =
+  const { weekId, cells, loading, loadWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
     useGridStore();
   const { openActivityModal, openAddTrackModal, openTrackTasksModal } = useUIStore();
 
@@ -82,14 +83,12 @@ export function WeeklyGrid() {
   }, []);
 
   const todayIndex = useCallback(() => {
-    const today = getWeekId(new Date());
-    if (weekId !== today) return -1;
-    const day = new Date().getDay(); // 0=Sun, 1=Mon…6=Sat
-    return day === 0 ? 6 : day - 1; // convert to Mon=0…Sun=6
+    const today = getTodayLocal();
+    return weekId === today.weekId ? today.dayIndex : -1; // Mon=0…Sun=6
   }, [weekId]);
 
   const handleCellClick = useCallback(
-    (track: Track, dayIndex: number, existingCell: Cell | null) => {
+    (track: Track, dayIndex: number) => {
       const cell = ensureCell(track.id, dayIndex);
       openActivityModal(track, cell);
     },
@@ -109,27 +108,29 @@ export function WeeklyGrid() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Mobile header: WeekNav + Reorder toggle */}
-      <div className="flex items-center justify-between sm:hidden">
-        <WeekNav weekId={weekId} onPrev={prevWeek} onNext={nextWeek} onToday={() => goToWeek(getWeekId(new Date()))} />
-        {orderedTracks.length > 1 && (
-          <button
-            onClick={() => setIsReordering((v) => !v)}
-            className={[
-              "px-2.5 py-1 rounded-md text-xs font-medium border transition-colors",
-              isReordering
-                ? "bg-violet-500/20 text-violet-300 border-violet-500/30"
-                : "bg-white/5 text-text-muted border-white/10 hover:text-text-primary",
-            ].join(" ")}
-          >
-            {isReordering ? "Done" : "Reorder"}
-          </button>
-        )}
-      </div>
-      {/* Desktop: WeekNav only */}
-      <div className="hidden sm:block">
-        <WeekNav weekId={weekId} onPrev={prevWeek} onNext={nextWeek} onToday={() => goToWeek(getWeekId(new Date()))} />
-      </div>
+      {/* Week header. The Reorder toggle (mobile only; desktop uses drag handles) sits in
+          WeekNav's header row so the day labels keep the full width and line up with the cells. */}
+      <WeekNav
+        weekId={weekId}
+        onPrev={prevWeek}
+        onNext={nextWeek}
+        onToday={() => goToWeek(getWeekId(new Date()))}
+        actions={
+          orderedTracks.length > 1 && (
+            <button
+              onClick={() => setIsReordering((v) => !v)}
+              className={[
+                "sm:hidden whitespace-nowrap text-[10px] font-medium px-2 py-1 rounded-full border transition-colors",
+                isReordering
+                  ? "bg-violet-500/20 text-violet-300 border-violet-500/30"
+                  : "bg-white/5 text-text-muted border-white/10 hover:text-text-primary",
+              ].join(" ")}
+            >
+              {isReordering ? "Done" : "Reorder"}
+            </button>
+          )
+        }
+      />
 
       {overplanning && (
         <div className="text-[11px] text-amber-400/70 bg-amber-400/5 border border-amber-400/15 rounded-md px-3 py-1.5">
@@ -173,7 +174,7 @@ export function WeeklyGrid() {
                 cells={trackCells}
                 todayIndex={todayIdx}
                 streak={streaks[track.id] ?? 0}
-                onCellClick={(dayIndex, cell) => handleCellClick(track, dayIndex, cell)}
+                onCellClick={(dayIndex) => handleCellClick(track, dayIndex)}
                 onTrackClick={() => openTrackTasksModal(track, weekId)}
                 onDragEnd={handleDragEnd}
                 isReordering={isReordering}

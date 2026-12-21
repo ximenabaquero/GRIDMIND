@@ -1,36 +1,141 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GridMind
 
-## Getting Started
+Tracker **gamificado** de hábitos y práctica. Defines *tracks* (cosas que quieres construir:
+Guitarra 🎸, Gym 💪, Universidad 📚…) y cada semana llenas un **grid** con una celda por track y
+por día.
 
-First, run the development server:
+- **Tracks configurables**: cada track tiene objetivo semanal (días), color, icono y un tipo:
+  - *task-based*: checklist de ítems por día (opcionalmente obligatorio tener al menos uno).
+  - *session-based*: sesión con temporizador y duración mínima opcional.
+  - Reflexión opcional al completar: sensación (Rough / Solid / Flow), métrica (BPM, páginas, km…)
+    y notas.
+- **Grid semanal** con navegación entre semanas. Las celdas vacías de semanas pasadas se marcan
+  como "fantasma".
+- **Gamificación**: rachas por track y un "jefe" semanal cuyo resultado (victoria, herido o
+  derrota) depende del % de celdas completadas.
+- **Calendario mensual** con las tareas y los hábitos completados de cada día.
+- Login con **Google** (Supabase Auth). Al cargar, si el usuario no tiene ningún track, se crean
+  tres de ejemplo (Guitar, Gym, University).
+
+## Stack
+
+- [Next.js 16](https://nextjs.org) (App Router, Turbopack) · React 19 · TypeScript 5 (`strict`)
+- [Zustand 5](https://zustand.docs.pmnd.rs) para el estado
+- [Supabase](https://supabase.com) (`@supabase/supabase-js` + `@supabase/ssr`): base de datos
+  Postgres y autenticación con Google
+- [Tailwind CSS v4](https://tailwindcss.com) (tema en `app/globals.css`, sin `tailwind.config`)
+- [Framer Motion 12](https://motion.dev) para animaciones
+- ESLint 9 con `eslint-config-next`. **No hay framework de tests.**
+
+## Requisitos
+
+- **Node.js ≥ 20.9** (mínimo de Next.js 16) y npm.
+- Un proyecto de **Supabase** con:
+  - El proveedor **Google** activado en *Authentication → Providers*.
+  - La URL de la app (p. ej. `http://localhost:3000`) permitida en *Authentication → URL
+    Configuration*: tras el login, Supabase redirige a `window.location.origin`.
+  - Las tablas `tracks` y `cells`, creadas con `supabase/schema.sql` (ver
+    [Base de datos](#base-de-datos)).
+
+## Configuración
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <url-del-repo> gridmind
+cd gridmind
+npm ci
+cp .env.example .env.local   # en PowerShell: Copy-Item .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Project Settings → API Keys*):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Valor |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Ambas se leen en `app/lib/supabase.ts`. Llevan el prefijo `NEXT_PUBLIC_` porque las usa el
+navegador; nunca pongas aquí la clave `service_role`. `.env.local` está en `.gitignore`.
 
-## Learn More
+> `next build` también necesita estas variables (prerenderiza las páginas). Para comprobar que
+> el proyecto compila basta con valores de ejemplo; para usar la app necesitas los reales.
 
-To learn more about Next.js, take a look at the following resources:
+### Windows: clona en una ruta corta
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+En Windows, Turbopack falla (por ejemplo en `next build`) cuando alguna ruta del proyecto supera
+los 260 caracteres, algo fácil de alcanzar dentro de `node_modules` y `.next` si el repo está en
+una carpeta profunda. Clona el repo en una ruta corta, por ejemplo `C:\dev\gridmind`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Comandos
 
-## Deploy on Vercel
+| Comando | Qué hace |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo en http://localhost:3000 |
+| `npm run build` | Build de producción; también comprueba los tipos (es la principal red de seguridad) |
+| `npm run start` | Sirve el build de producción |
+| `npm run lint` | ESLint (`eslint-config-next`, incluidas las reglas de React Compiler) |
+| `npx tsc --noEmit` | Solo comprobación de tipos |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Herramientas de QA (solo desarrollo)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **`/preview`**: arnés que renderiza los componentes reales (filas del grid y modales) con datos
+  de prueba, sin Supabase. Con `npm run dev` no pide login. No está pensado para producción.
+- **`scripts/screenshots.mjs`**: recorre `/preview` con Playwright y guarda capturas de los
+  flujos principales. Requiere el servidor de desarrollo en `:3000` y Chromium de Playwright
+  (`npx playwright install chromium`):
+
+  ```bash
+  node scripts/screenshots.mjs [carpetaDeSalida]   # por defecto: screenshots/
+  ```
+
+  La URL se puede cambiar con la variable de entorno `PREVIEW_URL`.
+
+## Base de datos
+
+El esquema está en [`supabase/schema.sql`](supabase/schema.sql): crea las tablas, los índices y
+las políticas RLS. En un proyecto nuevo, ábrelo en el panel de Supabase → *SQL Editor* → *New
+query*, pega todo el archivo y pulsa *Run*. Se puede ejecutar más de una vez sin romper nada.
+
+Estas son las columnas que lee y escribe el código (`app/db/queries/`):
+
+**`tracks`**: `id` (texto, generado en el cliente), `user_id`, `name`, `type` (opcional:
+`practice` / `habit` / `effort`, solo en los tracks de ejemplo), `color`, `icon`, `weekly_target`,
+`config` (JSON con la configuración del track), `created_at`, `archived_at` (nulo si está activo)
+y `order`.
+
+**`cells`**: `id` (`${trackId}_${weekId}_${dayIndex}`), `user_id`, `track_id`, `week_id`
+(semana ISO, p. ej. `2026-W11`), `day_index` (0 = lunes … 6 = domingo), `status` (`empty`,
+`in-progress`, `done` o `ghost`), `completed_at`, `session`, `items`, `tasks` y `reflection`
+(los cuatro últimos en JSON). `tasks` es una columna legacy que el código sigue escribiendo con el
+mismo contenido que `items`.
+
+Notas:
+
+- Las fechas (`created_at`, `archived_at`, `completed_at`) se guardan como **milisegundos**
+  (`Date.now()`), no como `timestamp`.
+- **RLS** está activo en ambas tablas: cada usuario solo puede leer y escribir sus propias filas
+  (`user_id = auth.uid()`), y los visitantes sin sesión no tienen acceso. No dependas solo de los
+  filtros que hace el cliente.
+- Una celda solo puede apuntar a un track del mismo usuario (clave foránea `(user_id, track_id)`).
+
+## Estructura
+
+```
+app/
+  components/      UI compartida: Modal, ModalController, ActionButton, AuthGate…
+  features/        Módulos por dominio: grid, activity, boss, calendar, dashboard, tasks, tracks
+  store/           Stores de Zustand: gridStore, trackStore, uiStore
+  db/queries/      Acceso a Supabase (cells, tracks, _auth)
+  lib/             Tipos de dominio y helpers de semana ISO, cliente Supabase, nanoid, rachas
+  preview/         Arnés de QA (solo desarrollo)
+scripts/           screenshots.mjs (Playwright)
+```
+
+Flujo de datos: componentes y hooks → stores de Zustand / `app/db/queries` → Supabase. Las
+consultas a la base de datos pasan siempre por `app/db/queries`.
+
+## Más documentación
+
+- `ACTIONBUTTON_GUIDE.md`: guía del sistema `ActionButton` / `ActionButtonGroup`.
+- `REDESIGN_BEFORE_AFTER.md`: razonamiento UX del rediseño de acciones.
+- `.claude/agents/`: contexto del proyecto y subagentes para Claude Code
+  (`gridmind-context.md` es la descripción canónica).

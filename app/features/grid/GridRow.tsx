@@ -1,7 +1,6 @@
 "use client";
 import type { Track, Cell } from "@/app/lib/types";
 import { GridCell } from "./GridCell";
-import { DAY_LABELS } from "@/app/lib/types";
 
 interface GridRowProps {
   track: Track;

@@ -69,20 +69,30 @@ export async function getCellsForTrack(trackId: string): Promise<Cell[]> {
   return (data ?? []).map(rowToCell);
 }
 
-async function upsertCellRow(data: Record<string, unknown>): Promise<void> {
-  const { error } = await supabase.from("cells").upsert(data);
+type CellWrite = (
+  payload: Record<string, unknown>
+) => PromiseLike<{ error: { code?: string; message?: string } | null }>;
+
+/** Runs a write on `cells`, retrying without the `items` column on legacy
+ *  schemas that only have `tasks`. */
+async function writeCellRow(data: Record<string, unknown>, write: CellWrite): Promise<void> {
+  const { error } = await write(data);
   if (!error) return;
 
   const message = String(error.message ?? "");
   if (message.includes("Could not find the 'items' column") || error.code === "PGRST204") {
     const fallback = { ...data };
     delete fallback.items;
-    const { error: fallbackError } = await supabase.from("cells").upsert(fallback);
+    const { error: fallbackError } = await write(fallback);
     if (fallbackError) throw fallbackError;
     return;
   }
 
   throw error;
+}
+
+async function upsertCellRow(data: Record<string, unknown>): Promise<void> {
+  await writeCellRow(data, (payload) => supabase.from("cells").upsert(payload));
 }
 
 export async function upsertCell(cell: Cell): Promise<void> {
@@ -156,9 +166,11 @@ export async function markCellEmpty(cell: Cell): Promise<Cell> {
 }
 
 export async function ghostifyWeek(weekId: string): Promise<void> {
+  const userId = await getUserId();
   const { error } = await supabase
     .from("cells")
     .update({ status: "ghost" })
+    .eq("user_id", userId)
     .eq("week_id", weekId)
     .eq("status", "empty");
   if (error) throw error;
@@ -177,24 +189,62 @@ export async function ghostifyAllPastWeeks(currentWeekId: string): Promise<void>
   if (error) throw error;
 }
 
-export async function updateCellItems(cell: Cell, items: Item[]): Promise<Cell> {
+/** Saves a cell's checklist items without clobbering the rest of the row.
+ *  The current row is read from the DB (callers may not have it, e.g. the
+ *  calendar editing a week the grid isn't showing):
+ *   - row exists → partial update of items/tasks, plus status/completed_at
+ *     derived from the items unless `keepStatus`. session and reflection are
+ *     never written.
+ *   - no row → insert a new one.
+ *  `keepStatus` is for session-based tracks, whose status comes from sessions. */
+export async function updateCellItems(
+  ref: Pick<Cell, "id" | "trackId" | "weekId" | "dayIndex">,
+  items: Item[],
+  options?: { keepStatus?: boolean }
+): Promise<Cell> {
   const userId = await getUserId();
-  const status = deriveItemStatus(items, cell.status);
-  const completedAt =
-    status === "done" ? cell.completedAt ?? Date.now() : undefined;
-  const updated: Cell = { ...cell, items, status, completedAt };
-  await upsertCellRow({
-    id: updated.id,
-    user_id: userId,
-    track_id: updated.trackId,
-    week_id: updated.weekId,
-    day_index: updated.dayIndex,
-    status: updated.status,
-    completed_at: updated.completedAt ?? null,
-    session: updated.session ?? null,
-    items: items,
-    tasks: items,
-    reflection: updated.reflection ?? null,
-  });
-  return updated;
+  const keepStatus = options?.keepStatus ?? false;
+
+  const { data: row, error: readError } = await supabase
+    .from("cells")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("id", ref.id)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  if (row) {
+    const existing = rowToCell(row);
+    const patch: Record<string, unknown> = { items, tasks: items };
+    let status = existing.status;
+    let completedAt = existing.completedAt;
+    if (!keepStatus) {
+      status = deriveItemStatus(items, existing.status);
+      completedAt = status === "done" ? existing.completedAt ?? Date.now() : undefined;
+      patch.status = status;
+      patch.completed_at = completedAt ?? null;
+    }
+    await writeCellRow(patch, (payload) =>
+      supabase.from("cells").update(payload).eq("user_id", userId).eq("id", ref.id)
+    );
+    return { ...existing, items, status, completedAt };
+  }
+
+  const status = keepStatus ? "empty" : deriveItemStatus(items, "empty");
+  const completedAt = status === "done" ? Date.now() : undefined;
+  await writeCellRow(
+    {
+      id: ref.id,
+      user_id: userId,
+      track_id: ref.trackId,
+      week_id: ref.weekId,
+      day_index: ref.dayIndex,
+      status,
+      completed_at: completedAt ?? null,
+      items,
+      tasks: items,
+    },
+    (payload) => supabase.from("cells").insert(payload)
+  );
+  return { id: ref.id, trackId: ref.trackId, weekId: ref.weekId, dayIndex: ref.dayIndex, status, completedAt, items };
 }
