@@ -58,11 +58,44 @@ export function hasRecordedTime(session: ActiveSession | null): boolean {
   return !!session && (!session.isPaused || session.accumulatedMs > 0);
 }
 
+/** The session and the user it belongs to. */
+export interface SessionOwnership {
+  session: ActiveSession | null;
+  userId: string | null;
+}
+
+/** Where the session stands once `authUserId` is known to be signed in (null:
+ *  signed out). Returns `current` itself when nothing changes.
+ *  - Signed out: no session survives.
+ *  - Another user's session is dropped.
+ *  - A session without an owner (persisted by v1, before sessions were tied to
+ *    a user) goes to the signed-in user if its track is one of theirs, and is
+ *    dropped otherwise. `trackIds` null means their tracks aren't known yet
+ *    (still loading, or the load failed): the session is kept, unowned, until
+ *    they are. */
+export function resolveSessionOwner(
+  current: SessionOwnership,
+  authUserId: string | null,
+  trackIds: readonly string[] | null
+): SessionOwnership {
+  if (authUserId === null) {
+    return current.session === null && current.userId === null ? current : { session: null, userId: null };
+  }
+  if (current.userId === authUserId) return current;
+  if (current.session === null || current.userId !== null) return { session: null, userId: authUserId };
+  if (trackIds === null) return current;
+  return { session: trackIds.includes(current.session.trackId) ? current.session : null, userId: authUserId };
+}
+
 /** localStorage key of the persisted active session. */
 export const ACTIVE_SESSION_STORAGE_KEY = "gridmind_active_session";
 
 interface ActiveSessionState {
   session: ActiveSession | null;
+  /** The signed-in user the store belongs to, i.e. the owner of `session`
+   *  (set by `syncUser`). null when signed out, before the first sync, and
+   *  while a session persisted without an owner (v1) waits to be claimed. */
+  userId: string | null;
   /** Starts a running session for the cell. No-op while any session exists
    *  (another cell's session has to be discarded or saved first). */
   startSession: (cell: SessionCellRef, now?: number) => void;
@@ -74,7 +107,12 @@ interface ActiveSessionState {
   clearSession: () => void;
   /** Elapsed seconds of the session at `now` (0 if there is none). */
   getElapsedSeconds: (now?: number) => number;
+  /** Ties the store to the signed-in user (null: signed out), see
+   *  `resolveSessionOwner`. `trackIds`: that user's tracks, null while unknown. */
+  syncUser: (userId: string | null, trackIds?: readonly string[] | null) => void;
 }
+
+type PersistedActiveSession = Pick<ActiveSessionState, "session" | "userId">;
 
 const FEELINGS: readonly SessionFeeling[] = ["rough", "solid", "flow"];
 const WEEK_ID = /^\d{4}-W\d{2}$/;
@@ -114,6 +152,15 @@ function sanitizeSession(value: unknown): ActiveSession | null {
   };
 }
 
+/** Returns well-formed persisted state from whatever was found in localStorage. */
+function sanitizePersisted(value: unknown): PersistedActiveSession {
+  const p = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return {
+    session: sanitizeSession(p.session),
+    userId: typeof p.userId === "string" && p.userId ? p.userId : null,
+  };
+}
+
 export const useActiveSessionStore = create<ActiveSessionState>()(
   persist(
     (set, get) => {
@@ -123,6 +170,7 @@ export const useActiveSessionStore = create<ActiveSessionState>()(
 
       return {
         session: null,
+        userId: null,
 
         startSession: (cell, now = Date.now()) =>
           set((s) =>
@@ -166,17 +214,28 @@ export const useActiveSessionStore = create<ActiveSessionState>()(
           const { session } = get();
           return session ? Math.floor(getSessionElapsedMs(session, now) / 1000) : 0;
         },
+
+        syncUser: (userId, trackIds = null) => {
+          const { session, userId: owner } = get();
+          const next = resolveSessionOwner({ session, userId: owner }, userId, trackIds);
+          if (next.session === session && next.userId === owner) return;
+          set(next);
+        },
       };
     },
     {
       name: ACTIVE_SESSION_STORAGE_KEY,
-      version: 1,
+      // v2: the user the session belongs to (`userId`).
+      version: 2,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ session: s.session }),
-      merge: (persisted, current) => ({
-        ...current,
-        session: sanitizeSession((persisted as { session?: unknown } | undefined)?.session),
-      }),
+      partialize: (s): PersistedActiveSession => ({ session: s.session, userId: s.userId }),
+      // v1 stored the session alone: it has no owner, which `syncUser`
+      // resolves once the signed-in user and their tracks are known.
+      migrate: (persisted, version) => {
+        const state = sanitizePersisted(persisted);
+        return version < 2 ? { ...state, userId: null } : state;
+      },
+      merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
     }
   )
 );
