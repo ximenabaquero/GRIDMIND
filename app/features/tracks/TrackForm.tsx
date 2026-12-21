@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
+import { toast } from "@/app/store/toastStore";
 import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
 
 const PRESET_COLORS = [
@@ -75,6 +76,9 @@ export function TrackForm({ existing }: TrackFormProps) {
   const [icon, setIcon] = useState(existing?.icon ?? "🎯");
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 5);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // A request in flight: the actions are disabled so a double click doesn't
+  // send it twice. On error the form stays open, with what was typed.
+  const [busy, setBusy] = useState(false);
 
   // Advanced config for session-based
   const [minDurationMinutes, setMinDurationMinutes] = useState(
@@ -149,7 +153,7 @@ export function TrackForm({ existing }: TrackFormProps) {
   const iconValid = isSingleGrapheme(icon);
 
   const handleSave = async () => {
-    if (!name.trim() || !iconValid) return;
+    if (!name.trim() || !iconValid || busy) return;
     const data = {
       name: name.trim(),
       color,
@@ -157,17 +161,37 @@ export function TrackForm({ existing }: TrackFormProps) {
       weeklyTarget,
       config: buildConfig(),
     };
-    if (existing) {
-      await editTrack(existing.id, data);
-    } else {
-      await addTrack(data);
+    setBusy(true);
+    try {
+      if (existing) {
+        await editTrack(existing.id, data);
+      } else {
+        await addTrack(data);
+      }
+    } catch (err) {
+      console.error(existing ? "[TrackForm] update track failed" : "[TrackForm] create track failed", err);
+      toast.error(
+        existing
+          ? "No se pudieron guardar los cambios del track. Inténtalo de nuevo."
+          : "No se pudo crear el track. Inténtalo de nuevo."
+      );
+      setBusy(false);
+      return;
     }
     closeModal();
   };
 
   const handleDelete = async () => {
-    if (!existing) return;
-    await removeTrack(existing.id);
+    if (!existing || busy) return;
+    setBusy(true);
+    try {
+      await removeTrack(existing.id);
+    } catch (err) {
+      console.error("[TrackForm] archive track failed", err);
+      toast.error("No se pudo archivar el track. Inténtalo de nuevo.");
+      setBusy(false);
+      return;
+    }
     closeModal();
   };
 
@@ -352,7 +376,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       <div className="flex gap-2 pt-1">
         <button
           onClick={handleSave}
-          disabled={!name.trim() || !iconValid}
+          disabled={!name.trim() || !iconValid || busy}
           className="flex-1 py-2.5 rounded-md text-sm font-semibold text-white transition-opacity disabled:opacity-40"
           style={{ backgroundColor: color }}
         >
@@ -364,13 +388,15 @@ export function TrackForm({ existing }: TrackFormProps) {
               <span className="text-xs text-text-muted flex-1">Archive &quot;{existing.name}&quot;?</span>
               <button
                 onClick={handleDelete}
-                className="px-3 py-2 rounded-md text-sm font-medium bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors"
+                disabled={busy}
+                className="px-3 py-2 rounded-md text-sm font-medium bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors disabled:opacity-40"
               >
                 Yes
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
-                className="px-3 py-2 rounded-md text-sm font-medium bg-white/5 hover:bg-white/10 text-text-muted transition-colors"
+                disabled={busy}
+                className="px-3 py-2 rounded-md text-sm font-medium bg-white/5 hover:bg-white/10 text-text-muted transition-colors disabled:opacity-40"
               >
                 Cancel
               </button>
@@ -378,7 +404,8 @@ export function TrackForm({ existing }: TrackFormProps) {
           ) : (
             <button
               onClick={() => setConfirmDelete(true)}
-              className="px-4 py-2.5 rounded-md text-sm font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors"
+              disabled={busy}
+              className="px-4 py-2.5 rounded-md text-sm font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors disabled:opacity-40"
             >
               Archive
             </button>
