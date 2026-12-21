@@ -18,7 +18,9 @@ const elapsedSecondsAt = (session: ActiveSession | null, now: number) =>
  *  survives closing the modal and reloading the page).
  *  There is a single session at a time: when it belongs to another cell it is
  *  returned as `otherSession`, and this cell can't start one until it is
- *  saved or discarded. */
+ *  saved or discarded.
+ *  A session that runs MAX_SESSION_MS without a pause is paused there (on each
+ *  refresh, and when the page comes back), and `wasAutoPaused` tells the UI. */
 export function useSessionTimer(cell: SessionCellRef) {
   const active = useActiveSessionStore((s) => s.session);
   const startSession = useActiveSessionStore((s) => s.startSession);
@@ -28,6 +30,8 @@ export function useSessionTimer(cell: SessionCellRef) {
   const setNotes = useActiveSessionStore((s) => s.setNotes);
   const setFeeling = useActiveSessionStore((s) => s.setFeeling);
   const clearSession = useActiveSessionStore((s) => s.clearSession);
+  const autoPaused = useActiveSessionStore((s) => s.wasAutoPaused);
+  const acknowledgeAutoPause = useActiveSessionStore((s) => s.acknowledgeAutoPause);
 
   const session = isSessionFor(active, cell) ? active : null;
   const otherSession = active && !session ? active : null;
@@ -40,6 +44,11 @@ export function useSessionTimer(cell: SessionCellRef) {
 
   useEffect(() => {
     if (runStart === null) return;
+    // Pauses the session at the limit if it reached it (this effect then ends
+    // with the run). Returns whether it did.
+    const enforceLimit = (now: number) => useActiveSessionStore.getState().enforceSessionLimit(now);
+    // A session forgotten past the limit is paused there right away.
+    if (enforceLimit(Date.now())) return;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     // Refresh once per elapsed second, aligned to the second boundary so the
     // display never skips a second.
@@ -49,8 +58,9 @@ export function useSessionTimer(cell: SessionCellRef) {
     };
     const tick = () => {
       clearTimeout(timeout);
-      setNow(Date.now());
-      schedule();
+      const now = Date.now();
+      setNow(now);
+      if (!enforceLimit(now)) schedule();
     };
     // Browsers throttle or freeze timers in the background (iOS PWA, locked
     // screen): refresh at once when the page comes back.
@@ -83,6 +93,11 @@ export function useSessionTimer(cell: SessionCellRef) {
     isActive: !!session,
     isRunning: !!session && !session.isPaused,
     elapsedSeconds: elapsedSecondsAt(session, now),
+    /** This cell's session was paused automatically after running
+     *  MAX_SESSION_MS without a pause: the UI should say so (see
+     *  SESSION_AUTO_PAUSED_MESSAGE). Cleared by `acknowledgeAutoPause`, by
+     *  resuming, and when the session is saved or discarded. */
+    wasAutoPaused: !!session && autoPaused,
     /** The session of another cell, which blocks starting one here. */
     otherSession,
     otherElapsedSeconds: elapsedSecondsAt(otherSession, now),
@@ -101,6 +116,8 @@ export function useSessionTimer(cell: SessionCellRef) {
       if (current.isPaused) resumeSession();
       else pauseSession();
     },
+    /** The auto-pause notice was shown: clears `wasAutoPaused`. */
+    acknowledgeAutoPause: () => ifOwn(acknowledgeAutoPause),
     /** Drops this cell's session. */
     reset: () => ifOwn(clearSession),
     /** Drops the other cell's session, so that this cell can start one. */
