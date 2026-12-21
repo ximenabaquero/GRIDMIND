@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import type { Cell, Session, Item, Reflection } from "@/app/lib/types";
-import { getWeekId, offsetWeek } from "@/app/lib/types";
+import { getWeekId, offsetWeek, isWeekBefore } from "@/app/lib/types";
 import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
@@ -27,6 +27,17 @@ interface GridState {
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
   saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
   completeTaskCell: (trackId: string, dayIndex: number, items: Item[], reflection?: Reflection) => Promise<Cell>;
+  completeSessionCell: (trackId: string, dayIndex: number, session: Session, reflection?: Reflection) => Promise<Cell>;
+}
+
+/** Session-based tracks get their status from sessions (ActivityModal), so
+ *  editing their checklist items must never change it. Legacy configs may
+ *  still say kind "practice" (see ActivityModal's config normalization). */
+function isSessionTrack(trackId: string): boolean {
+  const kind: string | undefined = useTrackStore
+    .getState()
+    .tracks.find((t) => t.id === trackId)?.config.kind;
+  return kind === "session-based" || kind === "practice";
 }
 
 export const useGridStore = create<GridState>((set, get) => ({
@@ -67,11 +78,16 @@ export const useGridStore = create<GridState>((set, get) => ({
     const currentWeekId = get().weekId;
     const todayWeekId = getWeekId(new Date());
 
+    // Only a week that has already ended can be settled: never compute,
+    // store or show the boss result of a week that is still in progress.
+    const weekHasEnded = isWeekBefore(currentWeekId, todayWeekId);
+
     // Show boss result when navigating away from the current real week
     if (
       typeof window !== "undefined" &&
       currentWeekId === todayWeekId &&
-      weekId !== currentWeekId
+      weekId !== currentWeekId &&
+      weekHasEnded
     ) {
       const storageKey = `boss_result_${currentWeekId}`;
       if (!localStorage.getItem(storageKey)) {
@@ -122,23 +138,20 @@ export const useGridStore = create<GridState>((set, get) => ({
     };
   },
 
+  // updateCellItems reads the row from the DB and only writes items/status
+  // (inserting the row if it doesn't exist), so session/reflection survive.
   saveTasks: async (trackId, dayIndex, items) => {
-    let cell = get().ensureCell(trackId, dayIndex);
-    if (!get().cells[cell.id]) {
-      await upsertCell(cell);
-    }
-    const updated = await updateCellItems(cell, items);
+    const cell = get().ensureCell(trackId, dayIndex);
+    const updated = await updateCellItems(cell, items, { keepStatus: isSessionTrack(trackId) });
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
+  // `weekId` can be any week (the calendar), and the store only holds the
+  // displayed week's cells: never fabricate a cell here.
   saveTasksForWeek: async (trackId, weekId, dayIndex, items) => {
-    const cellId = `${trackId}_${weekId}_${dayIndex}`;
-    const cell: Cell = get().cells[cellId] ?? { id: cellId, trackId, weekId, dayIndex, status: "empty" };
-    if (!get().cells[cellId]) {
-      await upsertCell(cell);
-    }
-    const updated = await updateCellItems(cell, items);
+    const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
+    const updated = await updateCellItems(ref, items, { keepStatus: isSessionTrack(trackId) });
     set((s) => ({
       cells: { ...s.cells, [updated.id]: updated },
       changedWeekId: weekId,
@@ -157,6 +170,19 @@ export const useGridStore = create<GridState>((set, get) => ({
     }
     const withItems: Cell = { ...base, items };
     const updated = await markCellDone(withItems, { reflection });
+    set((s) => ({
+      cells: { ...s.cells, [updated.id]: updated },
+      changedWeekId: get().weekId,
+    }));
+    return updated;
+  },
+
+  // Forces the cell to "done" with the given session (+ optional reflection).
+  // Used by ActivityModal's session save: unlike toggleCell, saving a session
+  // on an already-done cell never un-marks it.
+  completeSessionCell: async (trackId, dayIndex, session, reflection) => {
+    const base = get().ensureCell(trackId, dayIndex);
+    const updated = await markCellDone(base, { session, reflection });
     set((s) => ({
       cells: { ...s.cells, [updated.id]: updated },
       changedWeekId: get().weekId,

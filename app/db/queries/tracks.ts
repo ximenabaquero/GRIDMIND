@@ -23,9 +23,11 @@ function rowToTrack(row: Record<string, unknown>): Track {
 // ─── Queries ────────────────────────────────────────────────────────────────
 
 export async function getActiveTracks(): Promise<Track[]> {
+  const userId = await getUserId();
   const { data, error } = await supabase
     .from("tracks")
     .select("*")
+    .eq("user_id", userId)
     .is("archived_at", null)
     .order("order", { ascending: true });
   if (error) throw error;
@@ -38,7 +40,8 @@ export async function createTrack(
   const userId = await getUserId();
   const { count } = await supabase
     .from("tracks")
-    .select("*", { count: "exact", head: true });
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", userId);
 
   const track: Track = {
     ...data,
@@ -78,33 +81,38 @@ export async function updateTrack(
   if (data.archivedAt !== undefined)   row.archived_at = data.archivedAt;
   if (data.order !== undefined)        row.order = data.order;
 
-  const { error } = await supabase.from("tracks").update(row).eq("id", id);
+  const userId = await getUserId();
+  const { error } = await supabase.from("tracks").update(row).eq("user_id", userId).eq("id", id);
   if (error) throw error;
 }
 
 export async function archiveTrack(id: string): Promise<void> {
+  const userId = await getUserId();
   const { error } = await supabase
     .from("tracks")
     .update({ archived_at: Date.now() })
+    .eq("user_id", userId)
     .eq("id", id);
   if (error) throw error;
 }
 
 export async function reorderTracks(ids: string[]): Promise<void> {
+  const userId = await getUserId();
   await Promise.all(
     ids.map((id, i) =>
-      supabase.from("tracks").update({ order: i }).eq("id", id)
+      supabase.from("tracks").update({ order: i }).eq("user_id", userId).eq("id", id)
     )
   );
 }
 
 export async function seedDefaultTracks(): Promise<void> {
+  const userId = await getUserId();
   const { count } = await supabase
     .from("tracks")
-    .select("*", { count: "exact", head: true });
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", userId);
   if (count && count > 0) return;
 
-  const userId = await getUserId();
   const defaults: Omit<Track, "id" | "createdAt" | "order">[] = [
     {
       name: "Guitar",

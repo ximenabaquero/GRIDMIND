@@ -5,6 +5,7 @@ import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { getWeekId } from "@/app/lib/types";
+import { getTodayLocal } from "@/app/lib/today";
 import type { Track, Cell } from "@/app/lib/types";
 import { WeekNav } from "./WeekNav";
 import { GridRow } from "./GridRow";
@@ -82,10 +83,8 @@ export function WeeklyGrid() {
   }, []);
 
   const todayIndex = useCallback(() => {
-    const today = getWeekId(new Date());
-    if (weekId !== today) return -1;
-    const day = new Date().getDay(); // 0=Sun, 1=Mon…6=Sat
-    return day === 0 ? 6 : day - 1; // convert to Mon=0…Sun=6
+    const today = getTodayLocal();
+    return weekId === today.weekId ? today.dayIndex : -1; // Mon=0…Sun=6
   }, [weekId]);
 
   const handleCellClick = useCallback(

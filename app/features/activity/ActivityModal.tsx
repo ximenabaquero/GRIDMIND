@@ -67,7 +67,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const isTaskBased = config.kind === "task-based";
   const hasReflection = config.reflectionLevel !== "none";
 
-  const { toggleCell, completeTaskCell } = useGridStore();
+  const { completeSessionCell, completeTaskCell } = useGridStore();
   const { closeModal } = useUIStore();
 
   // ─── State ────────────────────────────────────────────────────────────────
@@ -244,15 +244,12 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
         // Persist items and force the cell done + reflection in one write.
         await completeTaskCell(track.id, cell.dayIndex, items, buildReflection());
       } else {
-        // Persist session and mark as done
+        // Persist session and force the cell done (never toggles it off).
         const session: Session = {
           duration: sessionElapsed,
           startedAt: Date.now() - sessionElapsed * 1000,
         };
-        await toggleCell(track.id, cell.dayIndex, {
-          session,
-          reflection: buildReflection(),
-        });
+        await completeSessionCell(track.id, cell.dayIndex, session, buildReflection());
       }
 
       if ("vibrate" in navigator) navigator.vibrate(50);

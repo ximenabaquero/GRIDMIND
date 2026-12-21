@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { BossCard } from "@/app/features/boss/BossCard";
+import { getTodayLocal } from "@/app/lib/today";
 
 const TILE_COLORS = ["#8B5CF6", "#F59E0B", "#3B82F6"];
 
@@ -39,8 +40,7 @@ export function Dashboard() {
       .filter((c) => practiceTracks.some((t) => t.id === c.trackId))
       .reduce((acc, c) => acc + Math.floor((c.session?.duration ?? 0) / 60), 0);
 
-    const today = new Date().getDay();
-    const todayIndex = today === 0 ? 6 : today - 1;
+    const todayIndex = getTodayLocal().dayIndex;
     const todayDone = doneCells.filter((c) => c.dayIndex === todayIndex).length;
     const remaining = Math.max(0, tracks.length - todayDone);
 

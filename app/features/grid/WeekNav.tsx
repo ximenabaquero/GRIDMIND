@@ -1,5 +1,6 @@
 "use client";
 import { getWeekDates, getWeekId, DAY_LABELS } from "@/app/lib/types";
+import { getTodayLocal } from "@/app/lib/today";
 
 interface WeekNavProps {
   weekId: string;
@@ -71,7 +72,7 @@ export function WeekNav({ weekId, onPrev, onNext, onToday }: WeekNavProps) {
           {dates.map((date, i) => {
             const isToday =
               isCurrentWeek &&
-              new Date().getUTCDay() === (i === 6 ? 0 : i + 1); // Mon=1..Sun=0
+              getTodayLocal().dayIndex === i; // local time, Mon=0..Sun=6
             return (
               <div key={i} className={`flex flex-col items-center gap-0.5 rounded-md py-1 ${isToday ? "bg-white/6" : ""}`}>
                 <span

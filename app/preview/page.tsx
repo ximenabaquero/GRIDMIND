@@ -2,6 +2,7 @@
 // Dev-only QA harness. Renders real GridMind components with mock data (no Supabase),
 // so the main flows can be screenshotted without authenticating. Excluded from prod by AuthGate.
 import { useEffect, useState } from "react";
+import { notFound } from "next/navigation";
 import type { Track, Cell } from "@/app/lib/types";
 import { getWeekId } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
@@ -116,6 +117,8 @@ const bossWounded = { won: false, pct: 78, doneCells: 18, totalTarget: 24, weekI
 const bossDefeat = { won: false, pct: 45, doneCells: 10, totalTarget: 24, weekId: WEEK_ID, boss: { name: "El Cansancio", emoji: "💀", flavor: "" } };
 
 export default function PreviewPage() {
+  // Dev-only harness: never served by a production build.
+  if (process.env.NODE_ENV === "production") notFound();
   const [seeded, setSeeded] = useState(false);
   const [showDay, setShowDay] = useState(false);
   const { openActivityModal, openTrackTasksModal, openBossResultModal } = useUIStore();

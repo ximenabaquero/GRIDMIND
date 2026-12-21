@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useCalendarCells } from "./useCalendarCells";
 import { DayModal } from "./DayModal";
+import { getTodayLocal } from "@/app/lib/today";
 import type { DayTask, DayStatusMap } from "./useCalendarCells";
 
 const MONTH_NAMES = [
@@ -32,9 +33,9 @@ function buildCalendarGrid(year: number, month: number): CalendarDay[] {
   const gridEnd = new Date(lastOfMonth);
   gridEnd.setUTCDate(lastOfMonth.getUTCDate() + endOffset);
 
-  // "Today" using UTC components — consistent with how all dateKeys are built
-  const now = new Date();
-  const todayKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+  // dateKeys are plain calendar dates (UTC-midnight Dates are only a
+  // timezone-free container), so "today" must be the user's local date
+  const todayKey = getTodayLocal().dateKey;
 
   const days: CalendarDay[] = [];
   const cur = new Date(gridStart);
