@@ -3,15 +3,21 @@ import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Track, Cell } from "@/app/lib/types";
 
+/** State of an unsaved session started on this cell (null: none). */
+export type CellSessionState = "running" | "paused" | null;
+
+const SESSION_DOT_OUTLINE = "0 0 0 1px rgba(0, 0, 0, 0.6)";
+
 interface GridCellProps {
   track: Track;
   cell: Cell;
   isToday?: boolean;
   isBonus?: boolean;
+  sessionState?: CellSessionState;
   onClick: () => void;
 }
 
-export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellProps) {
+export function GridCell({ track, cell, isToday, isBonus, sessionState = null, onClick }: GridCellProps) {
   const isDone = cell.status === "done";
   const isGhost = cell.status === "ghost";
   const dimmed = isBonus && !isDone && !isGhost;
@@ -154,6 +160,34 @@ export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellPro
             />
           ))}
         </div>
+      )}
+
+      {/* Active session indicator, in the track's color: pulses while running,
+          steady while paused. The thin dark outline keeps it visible on a done
+          cell, which is filled with that same color. */}
+      {sessionState && (
+        <>
+          <span
+            aria-hidden="true"
+            data-session-indicator={sessionState}
+            className="pointer-events-none absolute top-1 right-1 flex h-2 w-2"
+          >
+            {sessionState === "running" && (
+              <span
+                className="absolute inline-flex h-full w-full rounded-full opacity-75 motion-safe:animate-ping"
+                style={{ backgroundColor: track.color, boxShadow: SESSION_DOT_OUTLINE }}
+              />
+            )}
+            <span
+              data-session-dot
+              className="relative inline-flex h-2 w-2 rounded-full"
+              style={{ backgroundColor: track.color, boxShadow: SESSION_DOT_OUTLINE }}
+            />
+          </span>
+          <span className="sr-only">
+            {sessionState === "running" ? "Sesión en curso" : "Sesión en pausa"}
+          </span>
+        </>
       )}
 
       {/* Ghost overlay */}

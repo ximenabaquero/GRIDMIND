@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
 
 interface ModalProps {
@@ -12,6 +12,7 @@ interface ModalProps {
 export function Modal({ open, onClose, children, title }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
+  const titleId = useId();
 
   // Close on Escape + focus trap
   useEffect(() => {
@@ -20,15 +21,20 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
     const panel = panelRef.current;
     const focusableSelector =
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    // Content can be made inert (e.g. ActivityModal's close confirmation): skip it.
+    const getFocusables = (p: HTMLElement) =>
+      Array.from(p.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+        (el) => !el.closest("[inert]")
+      );
     if (panel) {
-      panel.querySelector<HTMLElement>(focusableSelector)?.focus();
+      getFocusables(panel)[0]?.focus();
     }
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") { onClose(); return; }
       if (e.key !== "Tab") return;
       const p = panelRef.current;
       if (!p) return;
-      const focusables = Array.from(p.querySelectorAll<HTMLElement>(focusableSelector));
+      const focusables = getFocusables(p);
       if (focusables.length === 0) { e.preventDefault(); return; }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
@@ -63,6 +69,7 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             ref={panelRef}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
             initial={{ opacity: 0, y: 16, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
@@ -87,9 +94,10 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             <div className="bg-bg-surface border border-border rounded-xl p-5 shadow-2xl overflow-hidden">
               {title && (
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-semibold text-text-primary">{title}</h3>
+                  <h3 id={titleId} className="font-semibold text-text-primary">{title}</h3>
                   <button
                     onClick={onClose}
+                    aria-label="Cerrar"
                     className="p-1 rounded-md hover:bg-white/8 text-text-muted hover:text-text-primary transition-colors"
                   >
                     <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">

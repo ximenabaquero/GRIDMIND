@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
+import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
 
 const PRESET_COLORS = [
   "#8B5CF6", // violet
@@ -143,8 +144,12 @@ export function TrackForm({ existing }: TrackFormProps) {
     return { ...baseConfig };
   };
 
+  // The icon must be a single grapheme. The input below always keeps one, but
+  // an icon saved before (cut by the old maxLength) may not be.
+  const iconValid = isSingleGrapheme(icon);
+
   const handleSave = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || !iconValid) return;
     const data = {
       name: name.trim(),
       color,
@@ -171,15 +176,25 @@ export function TrackForm({ existing }: TrackFormProps) {
       {/* Name + Icon */}
       <div className="flex gap-2">
         <div className="relative">
-          <button className="w-10 h-10 flex items-center justify-center text-xl bg-bg-elevated border border-border rounded-md">
+          {/* Shows the icon; the transparent input on top receives the typing. */}
+          <span
+            aria-hidden="true"
+            className={`w-10 h-10 flex items-center justify-center text-xl bg-bg-elevated border rounded-md ${iconValid ? "border-border" : "border-red-400/60"}`}
+          >
             {icon}
-          </button>
+          </span>
+          {/* No maxLength: it counts UTF-16 units and cuts compound emojis
+              (🏋️‍♀️, 😵‍💫, flags). Typing or pasting keeps the newest grapheme. */}
           <input
             type="text"
             value={icon}
-            onChange={(e) => setIcon(e.target.value)}
+            onChange={(e) => {
+              const next = pickSingleGrapheme(e.target.value, icon);
+              if (next) setIcon(next);
+            }}
+            aria-label="Icon (type or paste an emoji)"
+            aria-invalid={!iconValid}
             className="absolute inset-0 opacity-0 cursor-pointer"
-            maxLength={2}
           />
         </div>
         <input
@@ -195,6 +210,9 @@ export function TrackForm({ existing }: TrackFormProps) {
       {/* Quick icon picker */}
       <div>
         <p className="text-xs text-text-muted mb-1.5">Icon</p>
+        {!iconValid && (
+          <p className="text-xs text-red-400 mb-1.5">Pick a single emoji for the icon.</p>
+        )}
         <div className="flex flex-wrap gap-1.5">
           {PRESET_ICONS.map((e) => (
             <button
@@ -334,7 +352,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       <div className="flex gap-2 pt-1">
         <button
           onClick={handleSave}
-          disabled={!name.trim()}
+          disabled={!name.trim() || !iconValid}
           className="flex-1 py-2.5 rounded-md text-sm font-semibold text-white transition-opacity disabled:opacity-40"
           style={{ backgroundColor: color }}
         >

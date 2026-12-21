@@ -7,18 +7,21 @@ import { TrackTasksModal } from "@/app/features/tasks/TrackTasksModal";
 import { BossResultModal } from "@/app/features/boss/BossResultModal";
 
 export function ModalController() {
-  const { modal, closeModal } = useUIStore();
+  const { modal, closeModal, requestCloseModal } = useUIStore();
 
   return (
     <>
-      {/* Activity modal (unified for all track types) */}
+      {/* Activity modal (unified for all track types). Dismissing it goes
+          through requestCloseModal, which asks before dropping a running session.
+          Keyed by cell: opening another cell's modal while one is open (e.g.
+          "Ir a esa sesión") starts from that cell's state, not this one's. */}
       <Modal
         open={modal?.kind === "activity"}
-        onClose={closeModal}
+        onClose={requestCloseModal}
         title={modal?.kind === "activity" ? `${modal.track.icon} ${modal.track.name}` : undefined}
       >
         {modal?.kind === "activity" && (
-          <ActivityModal track={modal.track} cell={modal.cell} />
+          <ActivityModal key={modal.cell.id} track={modal.track} cell={modal.cell} />
         )}
       </Modal>
 
