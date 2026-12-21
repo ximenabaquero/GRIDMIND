@@ -41,5 +41,6 @@ tocar celdas; no rompas el fallback.
 
 ## Verificación
 
-Tras editar, corre `npm run lint` y `npm run build`. No hay tests; si es factible, prueba la query
-end-to-end vía la UI en `npm run dev`.
+Tras editar, corre `npm run lint`, `npm test` y `npm run build`. Los tests unitarios solo cubren la
+lógica pura (no hablan con Supabase); si es factible, prueba la query end-to-end vía la UI en
+`npm run dev`.
