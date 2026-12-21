@@ -2,18 +2,6 @@ import { supabase } from "@/app/lib/supabase";
 import { getUserId } from "./_auth";
 import type { Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-/** Derives a cell status from its checklist items:
- *  all done → "done", some done → "in-progress", none/empty → "empty"
- *  (a "ghost" cell with no items stays "ghost"). */
-export function deriveItemStatus(items: Item[], prevStatus: CellStatus): CellStatus {
-  if (items.length === 0) return prevStatus === "ghost" ? "ghost" : "empty";
-  if (items.every((i) => i.done)) return "done";
-  if (items.some((i) => i.done)) return "in-progress";
-  return "empty";
-}
-
 // ─── Mappers ────────────────────────────────────────────────────────────────
 
 function rowToCell(row: Record<string, unknown>): Cell {
