@@ -31,6 +31,11 @@ interface LegacyTrackConfig extends Partial<Omit<TrackConfig, "kind">> {
 type Phase = "prepare" | "capture" | "reflect" | "saved" | "error";
 type Feeling = "rough" | "solid" | "flow";
 
+/** Exactly what a save sends, kept so "Retry" re-sends the same data. */
+type SavePayload =
+  | { kind: "task"; items: Item[]; reflection?: Reflection }
+  | { kind: "session"; session: Session; reflection?: Reflection };
+
 const FEELINGS: { key: Feeling; label: string; rating: 1 | 3 | 5 }[] = [
   { key: "rough", label: "Rough", rating: 1 },
   { key: "solid", label: "Solid", rating: 3 },
@@ -85,7 +90,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const hasReflection = config.reflectionLevel !== "none";
 
   const { completeSessionCell, completeTaskCell } = useGridStore();
-  const { closeModal, closeConfirm, cancelCloseConfirm } = useUIStore();
+  const { closeModal, requestCloseModal, closeConfirm, cancelCloseConfirm } = useUIStore();
 
   // Session timer: persisted per cell, elapsed time derived from timestamps.
   const timer = useSessionTimer(cell);
@@ -97,6 +102,8 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
 
   const [phase, setPhase] = useState<Phase>(() => (hasActiveSession ? "capture" : "prepare"));
   const [errorMsg, setErrorMsg] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [pendingSave, setPendingSave] = useState<SavePayload | null>(null);
 
   // Task-based state
   const [items, setItems] = useState<Item[]>(cell.items ?? []);
@@ -296,7 +303,35 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
 
   // ─── Complete activity ───────────────────────────────────────────────────
 
-  const completeActivity = async () => {
+  const saveActivity = async (payload: SavePayload) => {
+    if (saving) return;
+    setSaving(true);
+    setErrorMsg("");
+    try {
+      if (payload.kind === "task") {
+        // Persist items and force the cell done + reflection in one write.
+        await completeTaskCell(track.id, cell.dayIndex, payload.items, payload.reflection);
+      } else {
+        // Persist session and force the cell done (never toggles it off).
+        await completeSessionCell(track.id, cell.dayIndex, payload.session, payload.reflection);
+        timer.clear();
+      }
+
+      setPendingSave(null);
+      if ("vibrate" in navigator) navigator.vibrate(50);
+      setPhase("saved");
+    } catch (err: unknown) {
+      // Technical details go to the console; the UI shows a human message and
+      // keeps the payload (and the persisted session) for "Retry".
+      console.error("[ActivityModal] Failed to save the activity", err);
+      setPendingSave(payload);
+      setPhase("error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const completeActivity = () => {
     setErrorMsg("");
 
     if (!canComplete()) {
@@ -304,37 +339,22 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
       return;
     }
 
-    try {
-      if (isTaskBased) {
-        // Persist items and force the cell done + reflection in one write.
-        await completeTaskCell(track.id, cell.dayIndex, items, buildReflection());
-      } else {
-        // The session stops counting at save time: the duration comes from its
-        // timestamps (pauses excluded), measured now.
-        const frozen = timer.freeze();
-        const session: Session = frozen
-          ? { duration: frozen.durationSeconds, startedAt: frozen.startedAt }
-          : { duration: 0, startedAt: Date.now() }; // session without a timer
-        // Persist session and force the cell done (never toggles it off).
-        await completeSessionCell(track.id, cell.dayIndex, session, buildReflection());
-        timer.clear();
-      }
-
-      if ("vibrate" in navigator) navigator.vibrate(50);
-      setPhase("saved");
-    } catch (err: unknown) {
-      const details =
-        err && typeof err === "object"
-          ? JSON.stringify(err, Object.getOwnPropertyNames(err))
-          : String(err);
-      console.error("Activity save failed", err, details);
-      setErrorMsg(
-        details && details !== "{}"
-          ? `Failed to save. ${details}`
-          : "Failed to save. Try again."
-      );
-      setPhase("error");
+    if (isTaskBased) {
+      void saveActivity({ kind: "task", items, reflection: buildReflection() });
+      return;
     }
+
+    // The session stops counting at save time: the duration comes from its
+    // timestamps (pauses excluded), measured now, so "Retry" saves the same.
+    const frozen = timer.freeze();
+    const session: Session = frozen
+      ? { duration: frozen.durationSeconds, startedAt: frozen.startedAt }
+      : { duration: 0, startedAt: Date.now() }; // session without a timer
+    void saveActivity({ kind: "session", session, reflection: buildReflection() });
+  };
+
+  const retrySave = () => {
+    if (pendingSave) void saveActivity(pendingSave);
   };
 
   // ─── Render ──────────────────────────────────────────────────────────────
@@ -675,7 +695,24 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           </motion.div>
         )}
 
-        {/* ─── ERROR STATE ──────────────────────────────────────────────── */}
+        {/* ─── SAVE ERROR ───────────────────────────────────────────────── */}
+        {phase === "error" && (
+          <motion.div
+            key="save-error"
+            role="alert"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="flex flex-col gap-1 text-sm bg-red-400/10 border border-red-400/20 rounded-md px-3 py-2.5"
+          >
+            <p className="font-medium text-red-400">Couldn&apos;t save this activity</p>
+            <p className="text-xs text-text-secondary">
+              Check your connection and try again. Nothing you entered has been lost.
+            </p>
+          </motion.div>
+        )}
+
+        {/* ─── VALIDATION ERROR ─────────────────────────────────────────── */}
         {errorMsg && (
           <motion.div
             key="error"
@@ -809,15 +846,35 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
         <div className="flex gap-2">
           <button
             onClick={completeActivity}
-            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors"
+            disabled={saving}
+            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Save
+            {saving ? "Saving…" : "Save"}
           </button>
           <button
             onClick={() => setPhase("capture")}
             className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
           >
             Back
+          </button>
+        </div>
+      )}
+
+      {/* ERROR PHASE */}
+      {phase === "error" && (
+        <div className="flex gap-2">
+          <button
+            onClick={retrySave}
+            disabled={saving || !pendingSave}
+            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {saving ? "Saving…" : "Retry"}
+          </button>
+          <button
+            onClick={requestCloseModal}
+            className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
+          >
+            Close
           </button>
         </div>
       )}
