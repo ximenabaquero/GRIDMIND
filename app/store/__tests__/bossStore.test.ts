@@ -12,7 +12,7 @@ vi.mock("@/app/db/queries/bossResults", () => ({
 
 const at = (iso: string) => new Date(iso).getTime();
 const SATURDAY_W51 = "2026-12-19T11:00:00-05:00"; // today is in 2026-W51 (Bogotá)
-const CREATED_IN_W48 = at("2026-11-25T10:00:00-05:00");
+const CREATED_IN_W48 = at("2026-11-23T10:00:00-05:00"); // Monday of 2026-W48: a full first week
 
 /** A fresh copy of the stores and mocks: the store keeps per-page-load state in its module. */
 async function setup() {

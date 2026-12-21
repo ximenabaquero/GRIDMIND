@@ -15,6 +15,7 @@ import {
   resolveBossWeek,
   resolveBossWeeks,
   selectWeeksToResolve,
+  getBossHistoryFirstWeek,
   type BossTrack,
   type DoneCellRef,
 } from "@/app/lib/bossResults";
@@ -226,13 +227,14 @@ describe("resolveBossWeeks", () => {
 describe("selectWeeksToResolve", () => {
   const today = "2026-W51";
   const createdInW48 = at("2026-11-25T10:00:00-05:00"); // Wednesday of 2026-W48
+  const mondayOfW48 = at("2026-11-23T10:00:00-05:00"); // Monday of 2026-W48
 
   it("returns nothing without tracks", () => {
     expect(selectWeeksToResolve({ todayWeekId: today, tracks: [], resolvedWeekIds: [] })).toEqual([]);
   });
 
   it("goes from the week of the first track to last week, without the current week", () => {
-    const tracks = [track("a", 5, { createdAt: createdInW48 }), track("b", 3, { createdAt: at("2026-12-10T10:00:00-05:00") })];
+    const tracks = [track("a", 5, { createdAt: mondayOfW48 }), track("b", 3, { createdAt: at("2026-12-10T10:00:00-05:00") })];
     expect(selectWeeksToResolve({ todayWeekId: today, tracks, resolvedWeekIds: [] })).toEqual([
       "2026-W48",
       "2026-W49",
@@ -240,8 +242,19 @@ describe("selectWeeksToResolve", () => {
     ]);
   });
 
+  it("skips the first week when the first track was created after its Monday", () => {
+    const tracks = [track("a", 5, { createdAt: createdInW48 }), track("b", 3, { createdAt: at("2026-12-10T10:00:00-05:00") })];
+    expect(selectWeeksToResolve({ todayWeekId: today, tracks, resolvedWeekIds: [] })).toEqual(["2026-W49", "2026-W50"]);
+  });
+
+  it("never settles a sign-up week that started on Sunday night", () => {
+    const tracks = [track("a", 7, { createdAt: at("2026-12-20T21:00:00-05:00") })]; // Sunday of 2026-W51
+    expect(selectWeeksToResolve({ todayWeekId: "2026-W52", tracks, resolvedWeekIds: [] })).toEqual([]);
+    expect(selectWeeksToResolve({ todayWeekId: "2026-W53", tracks, resolvedWeekIds: [] })).toEqual(["2026-W52"]);
+  });
+
   it("skips the weeks that already have a result", () => {
-    const tracks = [track("a", 5, { createdAt: createdInW48 })];
+    const tracks = [track("a", 5, { createdAt: mondayOfW48 })];
     expect(
       selectWeeksToResolve({ todayWeekId: today, tracks, resolvedWeekIds: ["2026-W49", "2026-W51"] })
     ).toEqual(["2026-W48", "2026-W50"]);
@@ -274,13 +287,29 @@ describe("selectWeeksToResolve", () => {
   });
 
   it("walks across the 2026-W53 → 2027-W01 boundary", () => {
-    const tracks = [track("a", 5, { createdAt: at("2026-12-23T10:00:00-05:00") })]; // 2026-W52
+    const tracks = [track("a", 5, { createdAt: at("2026-12-21T10:00:00-05:00") })]; // Monday of 2026-W52
     expect(selectWeeksToResolve({ todayWeekId: "2027-W02", tracks, resolvedWeekIds: [] })).toEqual([
       "2026-W52",
       "2026-W53",
       "2027-W01",
     ]);
     expect(selectWeeksToResolve({ todayWeekId: "2026-W53", tracks, resolvedWeekIds: [] })).toEqual(["2026-W52"]);
+  });
+});
+
+describe("getBossHistoryFirstWeek", () => {
+  it("keeps the week when the first track was created on its Monday (local time)", () => {
+    expect(getBossHistoryFirstWeek(at("2026-12-14T00:00:00-05:00"))).toBe("2026-W51");
+    expect(getBossHistoryFirstWeek(at("2026-12-14T23:59:00-05:00"))).toBe("2026-W51");
+  });
+
+  it("starts the next week when it was created from Tuesday to Sunday", () => {
+    expect(getBossHistoryFirstWeek(at("2026-12-15T00:00:00-05:00"))).toBe("2026-W52");
+    expect(getBossHistoryFirstWeek(at("2026-12-20T23:59:00-05:00"))).toBe("2026-W52");
+  });
+
+  it("crosses the 2026-W53 → 2027-W01 boundary", () => {
+    expect(getBossHistoryFirstWeek(at("2026-12-30T10:00:00-05:00"))).toBe("2027-W01");
   });
 });
 

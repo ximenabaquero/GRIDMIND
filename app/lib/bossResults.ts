@@ -122,10 +122,21 @@ export function getBossHistoryStart(todayWeekId: string, maxWeeks: number = BOSS
   return offsetWeek(todayWeekId, -maxWeeks);
 }
 
-/** The finished weeks that still need a result, oldest first: from the week of the user's
- *  first track (archived ones included) to the week before today, at most `maxWeeks`
- *  back, without the weeks already resolved and the weeks that had no tracks (those can
- *  never get a result, so they would otherwise be asked for again on every load). */
+/** The week the boss history starts in: the week of the user's first track (archived ones
+ *  included), or the week after it when that track was created after the week's Monday.
+ *  Someone who signs up on a Sunday never had a fair fight that week (every track counts
+ *  with its whole weekly target), so their first result would be a near-0% defeat.
+ *  Monday is read in local time, like the weeks themselves. */
+export function getBossHistoryFirstWeek(firstCreatedAt: number): string {
+  const created = new Date(firstCreatedAt);
+  const weekId = getWeekId(created);
+  return created.getDay() === 1 ? weekId : offsetWeek(weekId, 1);
+}
+
+/** The finished weeks that still need a result, oldest first: from the first week of the
+ *  history (getBossHistoryFirstWeek) to the week before today, at most `maxWeeks` back,
+ *  without the weeks already resolved and the weeks that had no tracks (those can never
+ *  get a result, so they would otherwise be asked for again on every load). */
 export function selectWeeksToResolve(options: {
   todayWeekId: string;
   tracks: readonly BossTrack[];
@@ -136,7 +147,7 @@ export function selectWeeksToResolve(options: {
   const createdAts = tracks.map((t) => t.createdAt).filter(Number.isFinite);
   if (createdAts.length === 0 || maxWeeks <= 0) return [];
 
-  const firstWeekId = getWeekId(new Date(Math.min(...createdAts))); // local week
+  const firstWeekId = getBossHistoryFirstWeek(Math.min(...createdAts));
   const capWeekId = getBossHistoryStart(todayWeekId, maxWeeks);
   const resolved = new Set(options.resolvedWeekIds);
   const missing: string[] = [];
