@@ -6,6 +6,8 @@ interface WeekNavProps {
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
+  /** Extra controls at the end of the header row (e.g. the mobile Reorder toggle). */
+  actions?: React.ReactNode;
 }
 
 const MONTH_NAMES = [
@@ -13,7 +15,7 @@ const MONTH_NAMES = [
   "Jul","Aug","Sep","Oct","Nov","Dec",
 ];
 
-export function WeekNav({ weekId, onPrev, onNext, onToday }: WeekNavProps) {
+export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavProps) {
   const dates = getWeekDates(weekId);
   const currentWeekId = getWeekId(new Date());
   const isCurrentWeek = weekId === currentWeekId;
@@ -29,37 +31,44 @@ export function WeekNav({ weekId, onPrev, onNext, onToday }: WeekNavProps) {
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Header row */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <h2 className="text-sm font-semibold text-text-primary">{label}</h2>
+      {/* Header row — one line at every width: compact ‹ / › controls on mobile */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <h2 className="text-sm font-semibold text-text-primary truncate">{label}</h2>
           {isCurrentWeek && (
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/8 text-text-secondary">
+            <span className="shrink-0 whitespace-nowrap text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-white/8 text-text-secondary">
               This week
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           {!isCurrentWeek && (
             <button
               onClick={onToday}
-              className="text-[10px] font-medium px-2 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors"
+              className="whitespace-nowrap text-[10px] font-medium px-2 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors"
             >
               Today
             </button>
           )}
           <button
             onClick={onPrev}
-            className="text-[10px] font-medium px-2 py-1 rounded-full bg-white/8 hover:bg-white/12 text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
+            aria-label="Prev week"
+            title="Prev week"
+            className="whitespace-nowrap text-[10px] font-medium px-2.5 sm:px-2 py-1 rounded-full bg-white/8 hover:bg-white/12 text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
           >
-            ← Prev week
+            <span aria-hidden="true" className="sm:hidden">‹</span>
+            <span aria-hidden="true" className="hidden sm:inline">← Prev week</span>
           </button>
           <button
             onClick={onNext}
-            className="text-[10px] font-medium px-2 py-1 rounded-full bg-white/8 hover:bg-white/12 text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
+            aria-label="Next week"
+            title="Next week"
+            className="whitespace-nowrap text-[10px] font-medium px-2.5 sm:px-2 py-1 rounded-full bg-white/8 hover:bg-white/12 text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
           >
-            Next week →
+            <span aria-hidden="true" className="sm:hidden">›</span>
+            <span aria-hidden="true" className="hidden sm:inline">Next week →</span>
           </button>
+          {actions}
         </div>
       </div>
 

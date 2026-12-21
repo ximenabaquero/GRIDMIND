@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
@@ -7,15 +7,43 @@ import { getBossForWeek } from "./bosses";
 import { getWeekId } from "@/app/lib/types";
 import type { BossResultData } from "@/app/lib/types";
 
-function loadStoredResult(weekId: string): BossResultData | null {
-  if (typeof window === "undefined") return null;
+const BOSS_RESULT_PREFIX = "boss_result_";
+const NO_STORED_RESULTS = "[]";
+
+function parseStoredResult(raw: string | null | undefined): BossResultData | null {
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(`boss_result_${weekId}`);
-    if (!raw) return null;
     return JSON.parse(raw) as BossResultData;
   } catch {
     return null;
   }
+}
+
+// Every stored boss result as a JSON string of [weekId, rawValue] pairs, sorted by weekId.
+// A string compares by value, so useSyncExternalStore only re-renders when the stored
+// results actually change. localStorage can throw (private mode, blocked storage):
+// treat that as "no stored results".
+function readStoredResultsSnapshot(): string {
+  try {
+    const entries = Object.keys(localStorage)
+      .filter((k) => k.startsWith(BOSS_RESULT_PREFIX))
+      .sort()
+      .map((k) => [k.slice(BOSS_RESULT_PREFIX.length), localStorage.getItem(k)]);
+    return JSON.stringify(entries);
+  } catch {
+    return NO_STORED_RESULTS;
+  }
+}
+
+// On the server (and during hydration) localStorage is never touched.
+function getServerStoredResultsSnapshot(): string {
+  return NO_STORED_RESULTS;
+}
+
+// Results written by other tabs arrive through the "storage" event.
+function subscribeToStoredResults(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
 }
 
 function getTierIcon(pct: number): { icon: string; color: string } {
@@ -32,32 +60,30 @@ export function BossCard() {
   const isPastWeek  = weekId < todayWeekId;
   const isCurrentWeek = weekId === todayWeekId;
 
-  // localStorage reads live in useEffect — safe from SSR and private-mode crashes
-  const [pastResult, setPastResult] = useState<BossResultData | null>(null);
-  const [history, setHistory] = useState<{ weekId: string; result: BossResultData | null }[]>([]);
+  // localStorage is read through useSyncExternalStore — safe from SSR and private-mode crashes
+  const storedResultsSnapshot = useSyncExternalStore(
+    subscribeToStoredResults,
+    readStoredResultsSnapshot,
+    getServerStoredResultsSnapshot
+  );
 
-  useEffect(() => {
-    try {
-      const past = (isPastWeek && !isFutureWeek) ? loadStoredResult(weekId) : null;
-      setPastResult(past);
+  const { pastResult, history } = useMemo(() => {
+    const stored = new Map(JSON.parse(storedResultsSnapshot) as [string, string | null][]);
+    const past = (isPastWeek && !isFutureWeek) ? parseStoredResult(stored.get(weekId)) : null;
 
-      // Find all weeks with stored results, sorted newest-first, excluding current view
-      const activeWeeks = Object.keys(localStorage)
-        .filter((k) => k.startsWith("boss_result_"))
-        .map((k) => k.slice("boss_result_".length))
-        .filter((wid) => wid !== weekId)
-        .sort()
-        .reverse()
-        .slice(0, 4)
-        .reverse(); // oldest-first for left-to-right display
+    // Weeks with stored results, newest-first, excluding the week in view
+    const activeWeeks = [...stored.keys()]
+      .filter((wid) => wid !== weekId)
+      .sort()
+      .reverse()
+      .slice(0, 4)
+      .reverse(); // oldest-first for left-to-right display
 
-      setHistory(activeWeeks.map((wid) => ({ weekId: wid, result: loadStoredResult(wid) })));
-    } catch {
-      // localStorage unavailable (private mode, etc.)
-      setPastResult(null);
-      setHistory([]);
-    }
-  }, [weekId, isPastWeek, isFutureWeek]);
+    return {
+      pastResult: past,
+      history: activeWeeks.map((wid) => ({ weekId: wid, result: parseStoredResult(stored.get(wid)) })),
+    };
+  }, [storedResultsSnapshot, weekId, isPastWeek, isFutureWeek]);
 
   const { boss, hpPct, doneCells, totalTarget } = useMemo(() => {
     const boss = getBossForWeek(weekId);
@@ -73,7 +99,7 @@ export function BossCard() {
         ? Math.max(0, ((totalTarget - doneCells) / totalTarget) * 100)
         : 100;
     return { boss, hpPct, doneCells, totalTarget };
-  }, [cells, tracks, weekId, isPastWeek, pastResult]);
+  }, [cells, tracks, weekId, isPastWeek, isFutureWeek, pastResult]);
 
   const hpColor =
     hpPct > 60 ? "#EF4444" : hpPct > 25 ? "#F59E0B" : "#10B981";

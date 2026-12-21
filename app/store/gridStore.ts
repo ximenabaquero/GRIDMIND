@@ -123,7 +123,7 @@ export const useGridStore = create<GridState>((set, get) => ({
   },
 
   saveTasks: async (trackId, dayIndex, items) => {
-    let cell = get().ensureCell(trackId, dayIndex);
+    const cell = get().ensureCell(trackId, dayIndex);
     if (!get().cells[cell.id]) {
       await upsertCell(cell);
     }

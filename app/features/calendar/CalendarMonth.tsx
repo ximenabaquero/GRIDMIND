@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useCalendarCells } from "./useCalendarCells";
 import { DayModal } from "./DayModal";
-import type { DayTask, DayStatusMap } from "./useCalendarCells";
+import type { DayTask } from "./useCalendarCells";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
