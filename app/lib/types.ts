@@ -91,6 +91,9 @@ export interface DayMood {
 
 // ─── Boss Fight ───────────────────────────────────────────────────────────────
 
+/** Outcome of the weekly boss fight. The thresholds live in app/lib/bossTiers.ts. */
+export type BossTier = "victory" | "wounded" | "defeat";
+
 export interface Boss {
   name: string;
   emoji: string;

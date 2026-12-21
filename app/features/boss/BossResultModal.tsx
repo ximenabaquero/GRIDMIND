@@ -2,14 +2,10 @@
 import { motion } from "framer-motion";
 import { useUIStore } from "@/app/store/uiStore";
 import type { BossResultData } from "@/app/lib/types";
+import { getBossTier } from "@/app/lib/bossTiers";
+import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
 
 const PARTICLES = Array.from({ length: 8 }, (_, i) => i);
-
-function getTier(pct: number) {
-  if (pct >= 100) return { label: "¡Jefe derrotado!", emoji: "💀", color: "#10B981", btnText: "¡Genial! 🎉" };
-  if (pct >= 70)  return { label: "¡Jefe herido!", emoji: "🩸", color: "#F59E0B", btnText: "La próxima lo derroto 💪" };
-  return           { label: "¡Derrota!", emoji: "😈", color: "#EF4444", btnText: "Entendido 💪" };
-}
 
 interface Props {
   data: BossResultData;
@@ -18,9 +14,10 @@ interface Props {
 export function BossResultModal({ data }: Props) {
   const { closeModal } = useUIStore();
   const { pct, doneCells, totalTarget, boss } = data;
-  const tier = getTier(pct);
-  const isVictory = pct >= 100;
-  const isWounded = pct >= 70 && pct < 100;
+  const tierName = getBossTier(pct);
+  const tier = BOSS_TIER_DISPLAY[tierName];
+  const isVictory = tierName === "victory";
+  const isWounded = tierName === "wounded";
 
   return (
     <div className="flex flex-col items-center gap-4 py-2 text-center">
@@ -71,7 +68,7 @@ export function BossResultModal({ data }: Props) {
         transition={{ delay: 0.25 }}
       >
         <p className="text-xl font-bold" style={{ color: tier.color }}>
-          {tier.label}
+          {tier.modalTitle}
         </p>
         <p className="text-sm text-text-muted mt-0.5">
           {isVictory
@@ -132,7 +129,7 @@ export function BossResultModal({ data }: Props) {
         transition={{ delay: 0.55 }}
         whileTap={{ scale: 0.97 }}
       >
-        {tier.btnText}
+        {tier.modalButton}
       </motion.button>
     </div>
   );

@@ -8,6 +8,8 @@ import { getWeekId } from "@/app/lib/types";
 import type { BossResultData } from "@/app/lib/types";
 import { BOSS_RESULT_PREFIX, isSettledBossWeek } from "@/app/lib/bossResults";
 import { getTodayLocal } from "@/app/lib/today";
+import { getBossTier } from "@/app/lib/bossTiers";
+import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
 
 const NO_STORED_RESULTS = "[]";
 
@@ -52,10 +54,8 @@ function subscribeToStoredResults(onChange: () => void): () => void {
   return () => window.removeEventListener("storage", onChange);
 }
 
-function getTierIcon(pct: number): { icon: string; color: string } {
-  if (pct >= 100) return { icon: "✓", color: "#10B981" };
-  if (pct >= 70)  return { icon: "~", color: "#F59E0B" };
-  return                  { icon: "✗", color: "#EF4444" };
+function getTierDisplay(pct: number) {
+  return BOSS_TIER_DISPLAY[getBossTier(pct)];
 }
 
 export function BossCard() {
@@ -113,7 +113,7 @@ export function BossCard() {
   const defeated = isCurrentWeek && hpPct === 0;
 
   // For past weeks, derive display from stored result
-  const pastTier = pastResult ? getTierIcon(pastResult.pct) : null;
+  const pastTier = pastResult ? getTierDisplay(pastResult.pct) : null;
 
   return (
     <div className="col-span-3 relative flex items-center gap-3 bg-bg-surface border border-border rounded-xl p-3 overflow-hidden">
@@ -139,7 +139,7 @@ export function BossCard() {
         {isFutureWeek
           ? boss.emoji
           : isPastWeek
-            ? (pastResult ? (pastResult.pct >= 100 ? "💀" : pastResult.pct >= 70 ? "🩸" : "😈") : boss.emoji)
+            ? (pastTier?.emoji ?? boss.emoji)
             : defeated ? "💀" : boss.emoji}
       </motion.div>
 
@@ -150,9 +150,7 @@ export function BossCard() {
             {isFutureWeek
               ? boss.name
               : isPastWeek
-                ? (pastResult
-                    ? pastResult.pct >= 100 ? "Derrotado" : pastResult.pct >= 70 ? "Herido" : "Escapó"
-                    : boss.name)
+                ? (pastTier?.cardLabel ?? boss.name)
                 : defeated ? "¡Derrotado!" : boss.name}
           </p>
           {isFutureWeek ? (
@@ -199,7 +197,7 @@ export function BossCard() {
           <div className="flex items-center gap-1.5 mt-1.5">
             <span className="text-[9px] text-text-muted uppercase tracking-widest">Historial</span>
             {history.map(({ weekId: wid, result }) => {
-              const t = result ? getTierIcon(result.pct) : null;
+              const t = result ? getTierDisplay(result.pct) : null;
               return (
                 <span
                   key={wid}
