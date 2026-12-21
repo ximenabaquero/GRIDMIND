@@ -4,7 +4,7 @@ import type { Cell, Session, Item, Reflection } from "@/app/lib/types";
 import { getWeekId, offsetWeek } from "@/app/lib/types";
 import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
 import { useTrackStore } from "@/app/store/trackStore";
-import { clearStaleBossResults } from "@/app/lib/bossResults";
+import { useBossStore } from "@/app/store/bossStore";
 import { toast } from "@/app/store/toastStore";
 
 export const WEEK_LOAD_ERROR = "No se pudo cargar esta semana. Revisa tu conexión.";
@@ -66,9 +66,10 @@ export const useGridStore = create<GridState>((set, get) => ({
         // Try again on the next week load instead of never for this session.
         set({ _startupGhostDone: false });
       });
-      // Boss results of weeks that haven't ended are stale mid-week leftovers (B4).
-      clearStaleBossResults(currentRealWeekId);
     }
+    // Settles the boss of every finished week, from the cells. A no-op after the first
+    // load unless the real week rolled over meanwhile; reports its own errors.
+    useBossStore.getState().sync();
     // Update weekId and clear cells immediately — UI responds at once
     set({ loading: true, weekId, cells: {} });
     try {

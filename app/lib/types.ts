@@ -100,13 +100,20 @@ export interface Boss {
   flavor: string;
 }
 
+/** Result of the boss fight of one week. The boss itself is not stored: it comes from
+ *  the week (getBossForWeek). Computed by app/lib/bossResults.ts. */
 export interface BossResultData {
-  won: boolean;
-  pct: number;      // 0-100, used for tier (≥100 victory, ≥70 wounded, <70 defeat)
+  weekId: string;       // ISO week "YYYY-Www"
+  pct: number;          // Math.round(100 × doneCells / totalTarget); can go past 100 (bonus cells)
+  tier: BossTier;       // getBossTier(pct): ≥100 victory · ≥70 wounded · <70 defeat
   doneCells: number;
   totalTarget: number;
-  weekId: string;
-  boss: Boss;
+}
+
+/** A settled result as stored in `public.boss_results` (one row per user and finished week). */
+export interface BossResult extends BossResultData {
+  resolvedAt: number;      // ms: when the week was settled
+  seenAt: number | null;   // ms: when its result modal was shown; null = not yet (on any device)
 }
 
 // ─── Week helpers ─────────────────────────────────────────────────────────────
