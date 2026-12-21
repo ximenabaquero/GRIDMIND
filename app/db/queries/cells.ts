@@ -96,87 +96,79 @@ export async function getDoneCellsSince(
   }
 }
 
-type CellWrite = (
-  payload: Record<string, unknown>
-) => PromiseLike<{ error: { code?: string; message?: string } | null }>;
+/** Which cell a write is for. */
+export type CellRef = Pick<Cell, "id" | "trackId" | "weekId" | "dayIndex">;
 
-/** Runs a write on `cells`. Lists go to `items` only: the legacy `tasks`
- *  copy is no longer written (and there is no retry without `items` any more:
- *  it would drop the list; migration 20261221_02 makes sure the column exists). */
-async function writeCellRow(data: Record<string, unknown>, write: CellWrite): Promise<void> {
-  const { error } = await write(data);
-  if (error) throw error;
-}
+// Every write below is ONE atomic statement, so two saves of the same cell
+// (two taps, two tabs, a slow network) can't collide on an insert or undo
+// each other's columns, and none needs to read the row first.
 
-async function upsertCellRow(data: Record<string, unknown>): Promise<void> {
-  await writeCellRow(data, (payload) => supabase.from("cells").upsert(payload));
-}
-
-export async function upsertCell(cell: Cell): Promise<void> {
-  const userId = await getUserId();
-  await upsertCellRow({
-    id: cell.id,
-    user_id: userId,
-    track_id: cell.trackId,
-    week_id: cell.weekId,
-    day_index: cell.dayIndex,
-    status: cell.status,
-    completed_at: cell.completedAt ?? null,
-    session: cell.session ?? null,
-    items: cell.items ?? null,
-    reflection: cell.reflection ?? null,
-  });
-}
-
-export async function markCellDone(
-  cell: Cell,
-  options?: { session?: Session; reflection?: Reflection }
+/** Saves a completion (or any change whose values are all known here) as one
+ *  upsert on id that only sends the columns it changes: on an existing row,
+ *  the columns left out keep their stored value (a session save keeps the
+ *  checklist, a checklist completion keeps the session; the reflection is
+ *  only written when there is one); on a new row they take their default.
+ *  Returns the row as stored. */
+export async function upsertCellFields(
+  ref: CellRef,
+  fields: {
+    status: CellStatus;
+    completedAt: number | null;
+    items?: Item[];
+    session?: Session;
+    reflection?: Reflection;
+  }
 ): Promise<Cell> {
   const userId = await getUserId();
-  const updated: Cell = {
-    ...cell,
-    status: "done",
-    completedAt: Date.now(),
-    ...(options?.session ? { session: options.session } : {}),
-    ...(options?.reflection ? { reflection: options.reflection } : {}),
-  };
-  await upsertCellRow({
-    id: updated.id,
+  const row: Record<string, unknown> = {
+    id: ref.id,
     user_id: userId,
-    track_id: updated.trackId,
-    week_id: updated.weekId,
-    day_index: updated.dayIndex,
-    status: updated.status,
-    completed_at: updated.completedAt ?? null,
-    session: updated.session ?? null,
-    items: updated.items ?? null,
-    reflection: updated.reflection ?? null,
-  });
-  return updated;
+    track_id: ref.trackId,
+    week_id: ref.weekId,
+    day_index: ref.dayIndex,
+    status: fields.status,
+    completed_at: fields.completedAt,
+  };
+  if (fields.items !== undefined) row.items = fields.items;
+  if (fields.session !== undefined) row.session = fields.session;
+  if (fields.reflection !== undefined) row.reflection = fields.reflection;
+
+  const { data, error } = await supabase
+    .from("cells")
+    .upsert(row, { onConflict: "id" })
+    .select()
+    .single();
+  if (error) throw error;
+  return rowToCell(data);
 }
 
-export async function markCellEmpty(cell: Cell): Promise<Cell> {
-  const userId = await getUserId();
-  const updated: Cell = {
-    ...cell,
-    status: "empty",
-    completedAt: undefined,
-    session: undefined,
-    reflection: undefined,
-  };
-  await upsertCellRow({
-    id: updated.id,
-    user_id: userId,
-    track_id: updated.trackId,
-    week_id: updated.weekId,
-    day_index: updated.dayIndex,
-    status: "empty",
-    completed_at: null,
-    session: null,
-    items: updated.items ?? null,
-    reflection: null,
+/** Saves a cell's checklist through the Postgres function save_cell_items
+ *  (supabase/migrations/20261221_04_cells_atomic_writes.sql): one insert …
+ *  on conflict do update of items and status only, so session and reflection
+ *  are never touched. It is a function rather than an upsert because two
+ *  values depend on the stored row: `status` null keeps the stored status
+ *  (session-based tracks, whose status comes from sessions), and a cell that
+ *  is already done keeps its first completed_at. The status itself comes
+ *  from the caller. Returns the row as stored. */
+export async function saveCellItems(
+  ref: CellRef,
+  items: Item[],
+  status: CellStatus | null
+): Promise<Cell> {
+  // The function takes the user from the request's token (auth.uid()); this
+  // only fails early, and clearly, without a session.
+  await getUserId();
+  const { data, error } = await supabase.rpc("save_cell_items", {
+    p_id: ref.id,
+    p_track_id: ref.trackId,
+    p_week_id: ref.weekId,
+    p_day_index: ref.dayIndex,
+    p_items: items,
+    p_status: status,
+    p_completed_at: Date.now(),
   });
-  return updated;
+  if (error) throw error;
+  return rowToCell(data as Record<string, unknown>);
 }
 
 export async function ghostifyWeek(weekId: string): Promise<void> {
@@ -201,63 +193,4 @@ export async function ghostifyAllPastWeeks(currentWeekId: string): Promise<void>
     .lt("week_id", currentWeekId)
     .eq("status", "empty");
   if (error) throw error;
-}
-
-/** Saves a cell's checklist items without clobbering the rest of the row.
- *  The current row is read from the DB (callers may not have it, e.g. the
- *  calendar editing a week the grid isn't showing):
- *   - row exists → partial update of items, plus status/completed_at
- *     derived from the items unless `keepStatus`. session and reflection are
- *     never written.
- *   - no row → insert a new one.
- *  `keepStatus` is for session-based tracks, whose status comes from sessions. */
-export async function updateCellItems(
-  ref: Pick<Cell, "id" | "trackId" | "weekId" | "dayIndex">,
-  items: Item[],
-  options?: { keepStatus?: boolean }
-): Promise<Cell> {
-  const userId = await getUserId();
-  const keepStatus = options?.keepStatus ?? false;
-
-  const { data: row, error: readError } = await supabase
-    .from("cells")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("id", ref.id)
-    .maybeSingle();
-  if (readError) throw readError;
-
-  if (row) {
-    const existing = rowToCell(row);
-    const patch: Record<string, unknown> = { items };
-    let status = existing.status;
-    let completedAt = existing.completedAt;
-    if (!keepStatus) {
-      status = deriveItemStatus(items, existing.status);
-      completedAt = status === "done" ? existing.completedAt ?? Date.now() : undefined;
-      patch.status = status;
-      patch.completed_at = completedAt ?? null;
-    }
-    await writeCellRow(patch, (payload) =>
-      supabase.from("cells").update(payload).eq("user_id", userId).eq("id", ref.id)
-    );
-    return { ...existing, items, status, completedAt };
-  }
-
-  const status = keepStatus ? "empty" : deriveItemStatus(items, "empty");
-  const completedAt = status === "done" ? Date.now() : undefined;
-  await writeCellRow(
-    {
-      id: ref.id,
-      user_id: userId,
-      track_id: ref.trackId,
-      week_id: ref.weekId,
-      day_index: ref.dayIndex,
-      status,
-      completed_at: completedAt ?? null,
-      items,
-    },
-    (payload) => supabase.from("cells").insert(payload)
-  );
-  return { id: ref.id, trackId: ref.trackId, weekId: ref.weekId, dayIndex: ref.dayIndex, status, completedAt, items };
 }

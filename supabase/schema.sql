@@ -50,6 +50,50 @@ create index if not exists tracks_user_order_idx on public.tracks (user_id, "ord
 create index if not exists cells_user_week_idx   on public.cells  (user_id, week_id);
 create index if not exists cells_user_track_idx  on public.cells  (user_id, track_id);
 
+-- ─── Funciones ───────────────────────────────────────────────────────────────
+-- save_cell_items: guarda la checklist de una celda en UNA sentencia (insert …
+-- on conflict do update), sin leer la fila antes. Solo escribe items, status y
+-- completed_at (nunca session ni reflection). p_status lo calcula la app;
+-- null = conservar el estado guardado. Una celda que ya estaba 'done' conserva
+-- su primer completed_at. security invoker: RLS aplica como en cualquier
+-- insert/update del usuario. Ver supabase/migrations/20261221_04_cells_atomic_writes.sql.
+create or replace function public.save_cell_items(
+  p_id           text,
+  p_track_id     text,
+  p_week_id      text,
+  p_day_index    smallint,
+  p_items        jsonb,
+  p_status       text,    -- null = conservar el estado guardado
+  p_completed_at bigint   -- ms; solo cuenta si la celda pasa a 'done' sin fecha
+)
+returns public.cells
+language sql
+volatile
+security invoker
+set search_path = ''
+as $$
+  insert into public.cells as c
+    (id, user_id, track_id, week_id, day_index, status, completed_at, items)
+  values (
+    p_id, auth.uid(), p_track_id, p_week_id, p_day_index,
+    coalesce(p_status, 'empty'),
+    case when p_status = 'done' then p_completed_at end,
+    p_items
+  )
+  on conflict (id) do update set
+    items = excluded.items,
+    status = coalesce(p_status, c.status),
+    completed_at = case
+      when p_status is null then c.completed_at
+      when p_status = 'done' then coalesce(c.completed_at, p_completed_at)
+      else null
+    end
+  returning c.*;
+$$;
+
+revoke all on function public.save_cell_items(text, text, text, smallint, jsonb, text, bigint) from public, anon;
+grant execute on function public.save_cell_items(text, text, text, smallint, jsonb, text, bigint) to authenticated;
+
 -- ─── Seguridad: cada usuario solo ve y modifica sus propias filas ────────────
 alter table public.tracks enable row level security;
 alter table public.cells  enable row level security;

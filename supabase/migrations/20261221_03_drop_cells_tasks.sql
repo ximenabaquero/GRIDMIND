@@ -8,7 +8,7 @@
 -- fallan. El código nuevo ya no escribe `tasks`, y su lectura de respaldo
 -- (`items ?? tasks`, con select *) funciona con la columna y sin ella.
 --
--- ORDEN COMPLETO: 02 (antes de fusionar) → fusionar y desplegar →
+-- ORDEN COMPLETO: 02 y 04 (antes de fusionar) → fusionar y desplegar →
 --                 comprobar la app → 03 (este archivo).
 --
 -- QUÉ HACE: repite por seguridad el relleno de 02 (copiar `tasks` a `items`

@@ -1,8 +1,8 @@
 "use client";
 import { create } from "zustand";
-import type { Cell, Session, Item, Reflection } from "@/app/lib/types";
+import type { Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 import { getWeekId, offsetWeek, isWeekBefore } from "@/app/lib/types";
-import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
+import { getCellsForWeek, upsertCellFields, saveCellItems, deriveItemStatus, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { getBossForWeek } from "@/app/features/boss/bosses";
@@ -26,10 +26,9 @@ interface GridState {
   // Cell actions
   loadWeek: (weekId: string) => Promise<void>;
   ghostifyPast: (weekId: string) => Promise<void>;
-  toggleCell: (trackId: string, dayIndex: number, options?: { session?: Session; reflection?: Reflection }) => Promise<void>;
   ensureCell: (trackId: string, dayIndex: number) => Cell;
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
-  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
+  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[], prevStatus?: CellStatus) => Promise<Cell>;
   completeTaskCell: (trackId: string, dayIndex: number, items: Item[], reflection?: Reflection) => Promise<Cell>;
   completeSessionCell: (trackId: string, dayIndex: number, session: Session, reflection?: Reflection) => Promise<Cell>;
 }
@@ -157,20 +156,28 @@ export const useGridStore = create<GridState>((set, get) => ({
     };
   },
 
-  // updateCellItems reads the row from the DB and only writes items/status
-  // (inserting the row if it doesn't exist), so session/reflection survive.
+  // Every save below is one atomic write (see app/db/queries/cells.ts): no
+  // read of the row first, and only the columns it decides are written.
+
+  // Checklist saves (saveCellItems) never write session or reflection. The
+  // status comes from the items and the status the store knows; session-based
+  // tracks keep the stored one (null).
   saveTasks: async (trackId, dayIndex, items) => {
     const cell = get().ensureCell(trackId, dayIndex);
-    const updated = await updateCellItems(cell, items, { keepStatus: isSessionTrack(trackId) });
+    const status = isSessionTrack(trackId) ? null : deriveItemStatus(items, cell.status);
+    const updated = await saveCellItems(cell, items, status);
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
   // `weekId` can be any week (the calendar), and the store only holds the
-  // displayed week's cells: never fabricate a cell here.
-  saveTasksForWeek: async (trackId, weekId, dayIndex, items) => {
+  // displayed week's cells: never fabricate a cell here. `prevStatus` is the
+  // status the caller last saw (DayModal), for a cell the store doesn't hold.
+  saveTasksForWeek: async (trackId, weekId, dayIndex, items, prevStatus) => {
     const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
-    const updated = await updateCellItems(ref, items, { keepStatus: isSessionTrack(trackId) });
+    const known = get().cells[ref.id]?.status ?? prevStatus ?? "empty";
+    const status = isSessionTrack(trackId) ? null : deriveItemStatus(items, known);
+    const updated = await saveCellItems(ref, items, status);
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
@@ -178,41 +185,22 @@ export const useGridStore = create<GridState>((set, get) => ({
   // Persists items and forces the cell to "done" with an optional reflection,
   // in a single write. Used by ActivityModal's task-based "Done" (which means
   // "complete this activity" regardless of how many items are checked) — unlike
-  // saveTasks, which derives status from the item check state.
+  // saveTasks, which derives status from the item check state. The session
+  // isn't sent, so it keeps its stored value.
   completeTaskCell: async (trackId, dayIndex, items, reflection) => {
-    const base = get().ensureCell(trackId, dayIndex);
-    if (!get().cells[base.id]) {
-      await upsertCell(base);
-    }
-    const withItems: Cell = { ...base, items };
-    const updated = await markCellDone(withItems, { reflection });
+    const cell = get().ensureCell(trackId, dayIndex);
+    const updated = await upsertCellFields(cell, { status: "done", completedAt: Date.now(), items, reflection });
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
   // Forces the cell to "done" with the given session (+ optional reflection).
-  // Used by ActivityModal's session save: unlike toggleCell, saving a session
-  // on an already-done cell never un-marks it.
+  // Used by ActivityModal's session save: saving a session on an already-done
+  // cell never un-marks it. The checklist isn't sent, so it keeps its stored value.
   completeSessionCell: async (trackId, dayIndex, session, reflection) => {
-    const base = get().ensureCell(trackId, dayIndex);
-    const updated = await markCellDone(base, { session, reflection });
+    const cell = get().ensureCell(trackId, dayIndex);
+    const updated = await upsertCellFields(cell, { status: "done", completedAt: Date.now(), session, reflection });
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
-  },
-
-  toggleCell: async (trackId, dayIndex, options) => {
-    const cell = get().ensureCell(trackId, dayIndex);
-
-    let updated: Cell;
-    if (cell.status === "done") {
-      updated = await markCellEmpty(cell);
-    } else {
-      if (!get().cells[cell.id]) {
-        await upsertCell(cell);
-      }
-      updated = await markCellDone(cell, options);
-    }
-
-    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
   },
 }));
