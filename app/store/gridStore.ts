@@ -6,6 +6,7 @@ import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellIte
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { getBossForWeek } from "@/app/features/boss/bosses";
+import { clearStaleBossResults } from "@/app/lib/bossResults";
 
 interface GridState {
   weekId: string;
@@ -58,6 +59,8 @@ export const useGridStore = create<GridState>((set, get) => ({
     if (!get()._startupGhostDone) {
       set({ _startupGhostDone: true });
       ghostifyAllPastWeeks(currentRealWeekId).catch(() => {});
+      // Boss results of weeks that haven't ended are stale mid-week leftovers (B4).
+      clearStaleBossResults(currentRealWeekId);
     }
     // Update weekId and clear cells immediately — UI responds at once
     set({ loading: true, weekId, cells: {} });

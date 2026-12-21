@@ -6,8 +6,9 @@ import { useGridStore } from "@/app/store/gridStore";
 import { getBossForWeek } from "./bosses";
 import { getWeekId } from "@/app/lib/types";
 import type { BossResultData } from "@/app/lib/types";
+import { BOSS_RESULT_PREFIX, isSettledBossWeek } from "@/app/lib/bossResults";
+import { getTodayLocal } from "@/app/lib/today";
 
-const BOSS_RESULT_PREFIX = "boss_result_";
 const NO_STORED_RESULTS = "[]";
 
 function parseStoredResult(raw: string | null | undefined): BossResultData | null {
@@ -19,16 +20,21 @@ function parseStoredResult(raw: string | null | undefined): BossResultData | nul
   }
 }
 
-// Every stored boss result as a JSON string of [weekId, rawValue] pairs, sorted by weekId.
+// Every stored boss result of an ended week as a JSON string of [weekId, rawValue] pairs,
+// sorted by weekId. Entries for the current (or a future) week are stale mid-week results
+// and are ignored (gridStore also removes them at startup, see clearStaleBossResults).
 // A string compares by value, so useSyncExternalStore only re-renders when the stored
 // results actually change. localStorage can throw (private mode, blocked storage):
 // treat that as "no stored results".
 function readStoredResultsSnapshot(): string {
   try {
+    const todayWeekId = getTodayLocal().weekId;
     const entries = Object.keys(localStorage)
       .filter((k) => k.startsWith(BOSS_RESULT_PREFIX))
+      .map((k) => k.slice(BOSS_RESULT_PREFIX.length))
+      .filter((wid) => isSettledBossWeek(wid, todayWeekId))
       .sort()
-      .map((k) => [k.slice(BOSS_RESULT_PREFIX.length), localStorage.getItem(k)]);
+      .map((wid) => [wid, localStorage.getItem(BOSS_RESULT_PREFIX + wid)]);
     return JSON.stringify(entries);
   } catch {
     return NO_STORED_RESULTS;
