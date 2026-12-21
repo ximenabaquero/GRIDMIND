@@ -7,6 +7,10 @@ import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { getBossForWeek } from "@/app/features/boss/bosses";
 import { clearStaleBossResults } from "@/app/lib/bossResults";
+import { toast } from "@/app/store/toastStore";
+
+export const WEEK_LOAD_ERROR = "No se pudo cargar esta semana. Revisa tu conexión.";
+const GHOSTIFY_ERROR = "No se pudieron cerrar los días vacíos de semanas pasadas.";
 
 interface GridState {
   weekId: string;
@@ -58,7 +62,12 @@ export const useGridStore = create<GridState>((set, get) => ({
     const currentRealWeekId = getWeekId(new Date());
     if (!get()._startupGhostDone) {
       set({ _startupGhostDone: true });
-      ghostifyAllPastWeeks(currentRealWeekId).catch(() => {});
+      ghostifyAllPastWeeks(currentRealWeekId).catch((err) => {
+        console.error("[gridStore] Failed to ghostify past weeks:", err);
+        toast.error(GHOSTIFY_ERROR);
+        // Try again on the next week load instead of never for this session.
+        set({ _startupGhostDone: false });
+      });
       // Boss results of weeks that haven't ended are stale mid-week leftovers (B4).
       clearStaleBossResults(currentRealWeekId);
     }
@@ -71,8 +80,13 @@ export const useGridStore = create<GridState>((set, get) => ({
       const map: Record<string, Cell> = {};
       for (const c of rows) map[c.id] = c;
       set({ cells: map, loading: false });
-    } catch {
-      if (get().weekId === weekId) set({ loading: false });
+    } catch (err) {
+      console.error(`[gridStore] Failed to load week ${weekId}:`, err);
+      // A failure of a week the user already left is not worth a toast.
+      if (get().weekId === weekId) {
+        set({ loading: false });
+        toast.error(WEEK_LOAD_ERROR);
+      }
     }
   },
 
@@ -117,7 +131,11 @@ export const useGridStore = create<GridState>((set, get) => ({
       }
     }
 
-    get().loadWeek(weekId).catch(() => {});
+    // loadWeek reports its own errors; this only catches the unexpected.
+    get().loadWeek(weekId).catch((err) => {
+      console.error(`[gridStore] Failed to load week ${weekId}:`, err);
+      toast.error(WEEK_LOAD_ERROR);
+    });
   },
 
   nextWeek: () => {

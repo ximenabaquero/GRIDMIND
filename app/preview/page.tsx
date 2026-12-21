@@ -138,7 +138,7 @@ export default function PreviewPage() {
   const seeded = useTrackStore((s) => s.tracks === TRACKS);
 
   useEffect(() => {
-    useTrackStore.setState({ tracks: TRACKS, loaded: true });
+    useTrackStore.setState({ tracks: TRACKS, status: "ready", loaded: true, error: null });
     useGridStore.setState({ cells: CELLS_MAP, weekId: WEEK_ID, loading: false });
   }, []);
 
