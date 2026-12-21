@@ -16,7 +16,6 @@ interface GridState {
   weekId: string;
   cells: Record<string, Cell>; // keyed by cell.id
   loading: boolean;
-  changedWeekId: string | null; // weekId of the most recently mutated cell
   _startupGhostDone: boolean;
 
   // Navigation
@@ -49,7 +48,6 @@ export const useGridStore = create<GridState>((set, get) => ({
   weekId: getWeekId(new Date()),
   cells: {},
   loading: false,
-  changedWeekId: null,
   _startupGhostDone: false,
 
   ghostifyPast: async (weekId) => {
@@ -173,10 +171,7 @@ export const useGridStore = create<GridState>((set, get) => ({
   saveTasksForWeek: async (trackId, weekId, dayIndex, items) => {
     const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
     const updated = await updateCellItems(ref, items, { keepStatus: isSessionTrack(trackId) });
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: weekId,
-    }));
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
@@ -191,10 +186,7 @@ export const useGridStore = create<GridState>((set, get) => ({
     }
     const withItems: Cell = { ...base, items };
     const updated = await markCellDone(withItems, { reflection });
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: get().weekId,
-    }));
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
@@ -204,10 +196,7 @@ export const useGridStore = create<GridState>((set, get) => ({
   completeSessionCell: async (trackId, dayIndex, session, reflection) => {
     const base = get().ensureCell(trackId, dayIndex);
     const updated = await markCellDone(base, { session, reflection });
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: get().weekId,
-    }));
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
@@ -224,9 +213,6 @@ export const useGridStore = create<GridState>((set, get) => ({
       updated = await markCellDone(cell, options);
     }
 
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: get().weekId,
-    }));
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
   },
 }));

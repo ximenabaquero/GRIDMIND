@@ -58,15 +58,41 @@ export async function getCellsForWeeks(weekIds: string[]): Promise<Cell[]> {
   return (data ?? []).map(rowToCell);
 }
 
-export async function getCellsForTrack(trackId: string): Promise<Cell[]> {
+/** Supabase's default "max rows" per request: a longer result comes in pages. */
+const PAGE_SIZE = 1000;
+
+/** The done cells of `trackIds` from week `sinceWeekId` on, with only what a
+ *  streak needs. One request for all the tracks; only a history longer than
+ *  PAGE_SIZE rows takes more (pages in id order, so they don't overlap).
+ *  ISO week ids ("YYYY-Www") sort correctly as strings, so gte() works cross-year. */
+export async function getDoneCellsSince(
+  trackIds: string[],
+  sinceWeekId: string
+): Promise<{ id: string; trackId: string; weekId: string }[]> {
+  if (trackIds.length === 0) return [];
   const userId = await getUserId();
-  const { data, error } = await supabase
-    .from("cells")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("track_id", trackId);
-  if (error) throw error;
-  return (data ?? []).map(rowToCell);
+  const cells: { id: string; trackId: string; weekId: string }[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("cells")
+      .select("track_id,week_id,day_index")
+      .eq("user_id", userId)
+      .eq("status", "done")
+      .in("track_id", trackIds)
+      .gte("week_id", sinceWeekId)
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = (data ?? []) as { track_id: string; week_id: string; day_index: number }[];
+    for (const row of rows) {
+      cells.push({
+        id: `${row.track_id}_${row.week_id}_${row.day_index}`,
+        trackId: row.track_id,
+        weekId: row.week_id,
+      });
+    }
+    if (rows.length < PAGE_SIZE) return cells;
+  }
 }
 
 type CellWrite = (

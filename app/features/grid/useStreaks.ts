@@ -1,50 +1,81 @@
 "use client";
-import { useState, useEffect } from "react";
-import type { Track } from "@/app/lib/types";
-import { getWeekId } from "@/app/lib/types";
-import { getCellsForTrack } from "@/app/db/queries/cells";
-import { computeStreak } from "@/app/lib/streaks";
+import { useState, useEffect, useMemo, useRef } from "react";
+import type { Cell, Track } from "@/app/lib/types";
+import { getDoneCellsSince } from "@/app/db/queries/cells";
+import {
+  applyCellsToDoneIndex,
+  computeStreaks,
+  indexDoneCells,
+  streakWindowStart,
+  type DoneCellIndex,
+} from "@/app/lib/streaks";
+import { changedCells } from "@/app/lib/cellOverlay";
+import { getTodayLocal } from "@/app/lib/today";
 import { useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
 
 const STREAKS_ERROR = "No se pudieron calcular tus rachas.";
 
+/** Streak per track id.
+ *
+ *  Reads the history once per set of tracks: ONE query for the done cells of
+ *  all of them in the streak window (three columns). After that it never
+ *  queries again on a cell change: every load and save of a cell goes through
+ *  gridStore.cells, and the cells that change there are applied to that history
+ *  locally, so the streak follows each change at once (the same rules,
+ *  computeStreak, run on the result). */
 export function useStreaks(tracks: Track[]): Record<string, number> {
-  const [streaks, setStreaks] = useState<Record<string, number>>({});
-  const changedWeekId = useGridStore((s) => s.changedWeekId);
-  const trackKey = tracks.map((t) => t.id).join(",");
+  // Sorted: reordering the tracks doesn't change what to read.
+  const trackKey = tracks.map((t) => t.id).sort().join(",");
+  const [history, setHistory] = useState<DoneCellIndex | null>(null);
+  // Bumped to read again after a failure (see the subscription below).
+  const [attempt, setAttempt] = useState(0);
+  const failedRef = useRef(false);
+  // Changes made while the query is in flight: its result may predate them.
+  const inFlightChanges = useRef<Cell[] | null>(null);
 
   useEffect(() => {
-    if (tracks.length === 0) return;
-    const currentWeekId = getWeekId(new Date());
-    // A newer run (tracks or a cell changed) supersedes this one: ignore its result.
+    if (!trackKey) return;
+    // A newer run (another set of tracks) supersedes this one: ignore its result.
     let cancelled = false;
-
-    Promise.all(
-      tracks.map(async (track) => {
-        const cells = await getCellsForTrack(track.id);
-        return {
-          id: track.id,
-          streak: computeStreak(cells, track.weeklyTarget, currentWeekId),
-        };
-      })
-    )
-      .then((results) => {
+    failedRef.current = false;
+    inFlightChanges.current = [];
+    getDoneCellsSince(trackKey.split(","), streakWindowStart(getTodayLocal().weekId))
+      .then((rows) => {
         if (cancelled) return;
-        const map: Record<string, number> = {};
-        for (const r of results) map[r.id] = r.streak;
-        setStreaks(map);
+        setHistory(applyCellsToDoneIndex(indexDoneCells(rows), inFlightChanges.current ?? []));
+        inFlightChanges.current = null;
       })
       .catch((err) => {
-        // One request per track: Promise.all rejects once, so this is one toast at most.
+        if (cancelled) return;
         console.error("[useStreaks] Failed to compute streaks:", err);
-        if (!cancelled) toast.error(STREAKS_ERROR);
+        failedRef.current = true;
+        toast.error(STREAKS_ERROR);
       });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackKey, changedWeekId]);
+  }, [trackKey, attempt]);
 
-  return streaks;
+  useEffect(
+    () =>
+      useGridStore.subscribe((state, prev) => {
+        const changed = changedCells(prev.cells, state.cells);
+        if (changed.length === 0) return;
+        inFlightChanges.current?.push(...changed);
+        setHistory((index) => (index ? applyCellsToDoneIndex(index, changed) : index));
+        // After a failed read, the next change tries again instead of never.
+        if (failedRef.current) {
+          failedRef.current = false;
+          setAttempt((n) => n + 1);
+        }
+      }),
+    []
+  );
+
+  const currentWeekId = getTodayLocal().weekId;
+  return useMemo(
+    () => (history ? computeStreaks(history, tracks, currentWeekId) : {}),
+    [history, tracks, currentWeekId]
+  );
 }
