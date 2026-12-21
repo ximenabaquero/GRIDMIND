@@ -11,6 +11,20 @@ interface ActivityModalProps {
   cell: Cell;
 }
 
+/** Track configs persisted before the current TrackConfig shape: legacy `kind`
+ *  values ("practice" | "habit" | "effort") and flat fields instead of the nested
+ *  taskMode / sessionMode / reflectionFields. Every field is optional. */
+interface LegacyTrackConfig extends Partial<Omit<TrackConfig, "kind">> {
+  kind?: TrackConfig["kind"] | "practice" | "habit" | "effort";
+  mustHaveItems?: boolean;
+  hasTimer?: boolean;
+  minDuration?: number;
+  hasRating?: boolean;
+  hasMetric?: boolean;
+  hasNotes?: boolean;
+  metricLabel?: string;
+}
+
 type Phase = "prepare" | "capture" | "reflect" | "saved" | "error";
 type Feeling = "rough" | "solid" | "flow";
 
@@ -34,7 +48,7 @@ function formatDuration(s: number): string {
 export function ActivityModal({ track, cell }: ActivityModalProps) {
   // Normalize legacy/flat config shapes into the current TrackConfig once per track.config.
   const config = useMemo<TrackConfig>(() => {
-    const rawConfig = track.config as TrackConfig | any;
+    const rawConfig: LegacyTrackConfig = track.config;
     return {
       ...rawConfig,
       kind:
@@ -201,10 +215,6 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
     }
   };
 
-  const stopSession = () => {
-    setIsRunning(false);
-  };
-
   // ─── Build reflection data ───────────────────────────────────────────────
 
   const buildReflection = (): Reflection | undefined => {
@@ -281,38 +291,28 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
     }
   };
 
-  // ─── Undo ───────────────────────────────────────────────────────────────
-
-  const handleUndo = () => {
-    setSessionElapsed(0);
-    setIsRunning(false);
-    setItems(cell.items ?? []);
-    setFeeling(null);
-    setReflectionNotes("");
-    setMetricValue("");
-    setPhase("prepare");
-    if (dismissRef.current) clearTimeout(dismissRef.current);
-  };
-
   // ─── Render ──────────────────────────────────────────────────────────────
 
   const doneItems = items.filter((item) => item.done).length;
   const itemProgress = items.length > 0 ? `${doneItems}/${items.length}` : "0 items";
+  // The track icon is already in the modal title. Session time is shown only when the big
+  // timer isn't on screen and the session has actually started (e.g. while reflecting).
+  const timerVisible = phase === "capture" && !!config.sessionMode?.hasTimer;
+  const headerStatus = isTaskBased
+    ? itemProgress
+    : sessionElapsed > 0 && !timerVisible
+      ? formatDuration(sessionElapsed)
+      : null;
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-md">
       {/* ─── HEADER ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between pb-2 border-b border-white/10">
-        <div className="flex items-center gap-2">
-          <span className="text-2xl">{track.icon}</span>
-          <div className="flex flex-col">
-            <span className="text-xs text-text-muted">
-              {isTaskBased ? itemProgress : formatDuration(sessionElapsed)}
-            </span>
-          </div>
+      {(headerStatus || phase === "saved") && (
+        <div className="flex items-center justify-between pb-2 border-b border-white/10">
+          <span className="text-xs text-text-muted">{headerStatus}</span>
+          {phase === "saved" && <span className="text-xs text-emerald-400">✓ Saved</span>}
         </div>
-        {phase === "saved" && <span className="text-xs text-emerald-400">✓ Saved</span>}
-      </div>
+      )}
 
       {/* ─── PREPARE PHASE ──────────────────────────────────────────────── */}
       <AnimatePresence mode="wait">
@@ -530,11 +530,11 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setIsRunning(!isRunning)}
-                    className="px-4 py-2 rounded-md font-medium text-sm transition-colors"
-                    style={{
-                      backgroundColor: isRunning ? "rgb(239, 68, 68)" : "rgb(34, 197, 94)",
-                      color: "white",
-                    }}
+                    className={`px-4 py-2 rounded-md font-medium text-sm transition-colors ${
+                      isRunning
+                        ? "bg-white/10 text-text-primary hover:bg-white/15"
+                        : "bg-green-500 text-white hover:bg-green-600"
+                    }`}
                   >
                     {isRunning ? "⏸ Pause" : "▶ Resume"}
                   </button>

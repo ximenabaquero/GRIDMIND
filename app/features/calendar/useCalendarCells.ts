@@ -41,7 +41,9 @@ export function useCalendarCells(year: number, month: number) {
   const changedWeekId = useGridStore((s) => s.changedWeekId);
   const [dayTaskMap, setDayTaskMap] = useState<DayTaskMap>({});
   const [dayStatusMap, setDayStatusMap] = useState<DayStatusMap>({});
-  const [loading, setLoading] = useState(false);
+  // "year-month" of the last fetch that settled; the month in view is loading until its own fetch settles
+  const [settledMonthKey, setSettledMonthKey] = useState<string | null>(null);
+  const loading = tracks.length > 0 && settledMonthKey !== `${year}-${month}`;
   const loadedMonthRef = useRef("");
   // Tracks which weekIds belong to the currently displayed month
   const monthWeekIdsRef = useRef<Set<string>>(new Set());
@@ -59,7 +61,6 @@ export function useCalendarCells(year: number, month: number) {
     }
 
     if (isMonthChange) {
-      setLoading(true);
       loadedMonthRef.current = monthKey;
     }
 
@@ -95,10 +96,9 @@ export function useCalendarCells(year: number, month: number) {
 
         setDayTaskMap(taskMap);
         setDayStatusMap(statusMap);
-        setLoading(false);
+        setSettledMonthKey(monthKey);
       })
-      .catch(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      .catch(() => setSettledMonthKey(monthKey));
   }, [year, month, tracks, changedWeekId]);
 
   return { dayTaskMap, dayStatusMap, loading };

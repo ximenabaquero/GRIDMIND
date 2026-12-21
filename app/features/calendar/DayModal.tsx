@@ -230,11 +230,12 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
           <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wide">
             Add task
           </p>
-          <div className="flex gap-2 min-w-0">
+          {/* Mobile: track picker on its own row, then input + Add. sm+: a single row. */}
+          <div className="flex flex-col sm:flex-row gap-2 min-w-0">
             <select
               value={selectedTrackId}
               onChange={(e) => setSelectedTrackId(e.target.value)}
-              className="min-w-0 max-w-[130px] shrink-0 bg-bg-elevated border border-border rounded-md px-2 py-2 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
+              className="w-full min-w-0 sm:w-auto sm:max-w-[130px] sm:shrink-0 bg-bg-elevated border border-border rounded-md px-2 py-2 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
             >
               {sortedTracks.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -242,22 +243,24 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                 </option>
               ))}
             </select>
-            <input
-              ref={inputRef}
-              type="text"
-              value={newTaskText}
-              onChange={(e) => setNewTaskText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && addTask()}
-              placeholder="Task description…"
-              className="flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
-            />
-            <button
-              onClick={addTask}
-              disabled={!newTaskText.trim() || saving}
-              className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 transition-colors disabled:opacity-30"
-            >
-              Add
-            </button>
+            <div className="flex gap-2 min-w-0 sm:flex-1">
+              <input
+                ref={inputRef}
+                type="text"
+                value={newTaskText}
+                onChange={(e) => setNewTaskText(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addTask()}
+                placeholder="Task description…"
+                className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
+              />
+              <button
+                onClick={addTask}
+                disabled={!newTaskText.trim() || saving}
+                className="shrink-0 px-3 py-2 rounded-md text-sm font-medium bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 transition-colors disabled:opacity-30"
+              >
+                Add
+              </button>
+            </div>
           </div>
         </div>
 

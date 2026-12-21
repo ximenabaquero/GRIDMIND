@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { Track, TrackConfig, CaptureMode, ReflectionLevel } from "@/app/lib/types";
+import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 
@@ -212,7 +212,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       <div>
         <p className="text-xs text-text-muted mb-1.5">Type</p>
         <div className="flex flex-col gap-2">
-          {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, any][]).map(([key, { name: presetName }]) => (
+          {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, (typeof TRACK_PRESETS)[TrackTypePreset]][]).map(([key, { name: presetName }]) => (
             <button
               key={key}
               onClick={() => setPreset(key)}
@@ -343,7 +343,7 @@ export function TrackForm({ existing }: TrackFormProps) {
         {existing && (
           confirmDelete ? (
             <div className="flex items-center gap-2 flex-1">
-              <span className="text-xs text-text-muted flex-1">Archive "{existing.name}"?</span>
+              <span className="text-xs text-text-muted flex-1">Archive &quot;{existing.name}&quot;?</span>
               <button
                 onClick={handleDelete}
                 className="px-3 py-2 rounded-md text-sm font-medium bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors"

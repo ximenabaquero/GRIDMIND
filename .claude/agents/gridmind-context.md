@@ -9,7 +9,8 @@
 Tracker **gamificado** de hábitos y práctica. El usuario define *tracks* (cosas que quiere
 construir: Guitarra 🎸, Gym 💪, Universidad 📚) y cada semana llena un **grid** de celdas
 (una por track por día). Elementos de juego: rachas (streaks), "jefes" semanales (batalla
-según % de cumplimiento) y vista de calendario mensual con estados de ánimo.
+según % de cumplimiento) y vista de calendario mensual con las tareas y hábitos completados de
+cada día.
 
 ## Stack
 
@@ -25,10 +26,10 @@ según % de cumplimiento) y vista de calendario mensual con estados de ánimo.
 - `app/components/` — UI genérica compartida: `Modal`, `ModalController`, `ActionButton`,
   `ActionButtonGroup`, `AuthGate`.
 - `app/features/<dominio>/` — módulos por feature: `grid`, `activity`, `boss`, `calendar`,
-  `dashboard`, `practice`, `tasks`, `tracks`.
+  `dashboard`, `tasks`, `tracks`.
 - `app/store/` — stores Zustand: `gridStore` (celdas + navegación de semana + trigger de jefe),
   `trackStore` (CRUD de tracks), `uiStore` (máquina de estado de modales).
-- `app/db/queries/` — capa de acceso a Supabase: `cells.ts`, `tracks.ts`.
+- `app/db/queries/` — capa de acceso a Supabase: `cells.ts`, `tracks.ts`, `_auth.ts` (`getUserId`).
 - `app/lib/` — `types.ts` (tipos de dominio + helpers de fecha), `supabase.ts` (cliente),
   `nanoid.ts` (IDs), `streaks.ts`.
 - Raíz de `app/`: `layout.tsx`, `page.tsx` (toggle grid/calendario + Dashboard + ModalController),
@@ -48,7 +49,9 @@ según % de cumplimiento) y vista de calendario mensual con estados de ánimo.
 - **Jefes semanales**: `app/features/boss/bosses.ts` mapea cada semana ISO a un jefe temático.
   Al salir de la semana actual, `gridStore` calcula % de cumplimiento y muestra `BossResultModal`
   (victoria ≥100%, herido ≥70%, derrota <70%), persistido en `localStorage` por semana.
-- **`DayMood`**: emoji de ánimo por día en el calendario (🔥🙂😐😵‍💫💀).
+- **Calendario mensual** (`app/features/calendar/`): por día muestra las tareas (`items`) de las
+  celdas y una marca de color por cada track completado; `DayModal` permite añadir/marcar tareas.
+  No hay registro de estado de ánimo.
 
 ### Convenciones de tiempo
 - Semana ISO como string `"YYYY-Www"` (p.ej. `"2026-W11"`). Ordena correctamente como string
@@ -78,18 +81,22 @@ según % de cumplimiento) y vista de calendario mensual con estados de ánimo.
   de compatibilidad** (`export type Task = Item`) — para código nuevo usa `Item`/`items`.
 
 ### Pendiente (no propagar)
-- `ActivityModal.tsx` usa `track.config as TrackConfig | any` para normalizar configs legacy
-  (`"practice"/"habit"/"effort"`, campos planos) en cada render. Idealmente sería una interfaz
-  `LegacyTrackConfig` + normalizador en la capa de queries, no en la vista.
-- Errores de lint preexistentes: `TrackForm.tsx` (`any` explícito y comillas sin escapar) y
-  `gridStore.ts` (`prefer-const`). No bloquean `next build`, pero conviene limpiarlos.
+- `ActivityModal.tsx` normaliza configs legacy (`"practice"/"habit"/"effort"`, campos planos)
+  dentro de la vista (memoizado por `track.config`), tipadas con la interfaz `LegacyTrackConfig`
+  definida en ese mismo archivo. Idealmente el normalizador viviría en la capa de queries.
+- `DayMood` / `MoodEmoji` siguen declarados en `types.ts` pero no se usan en ningún sitio (no hay
+  feature de ánimo).
+- Los `// eslint-disable-next-line react-hooks/exhaustive-deps` de `WeeklyGrid.tsx` y
+  `useStreaks.ts` hacen que el React Compiler (y sus reglas de lint, p. ej.
+  `set-state-in-effect`) se salte ese componente/hook entero.
 - Copy de UI mezcla español/inglés.
 
 Al tocar código cercano, prefiere **corregir** estos puntos (o al menos no empeorarlos).
 
 ## Verificación (no hay tests)
 
-- `npm run lint` — ESLint 9 + `eslint-config-next`.
+- `npm run lint` — ESLint 9 + `eslint-config-next` (incluye las reglas del React Compiler). Está en
+  0 errores / 0 avisos: mantenlo así y no uses `eslint-disable` para esconder errores.
 - `npm run build` — compila Next.js/TypeScript; es la red de seguridad principal.
 - Prueba manual: `npm run dev` en http://localhost:3000.
 
