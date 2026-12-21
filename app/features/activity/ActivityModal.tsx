@@ -10,8 +10,10 @@ import { SessionCapture } from "./SessionCapture";
 import { ReflectForm } from "./ReflectForm";
 import { ActionRow, type ActionSpec } from "./ActionRow";
 import { PhaseTransition } from "./PhaseTransition";
-import { ActivityHeader, BlockerHint, SaveErrorNotice, SavedNotice } from "./ActivityStatus";
-import { CloseSessionConfirm, useCloseConfirmFocus } from "./CloseSessionConfirm";
+import { ActivityHeader, BlockerHint, PrepareHint, SaveErrorNotice, SavedNotice } from "./ActivityStatus";
+import { useConfirmFocus } from "./ConfirmPanel";
+import { CloseSessionConfirm } from "./CloseSessionConfirm";
+import { PendingItemsConfirm, usePendingItems } from "./PendingItemsConfirm";
 import { ActiveSessionNotice, useBlockingSession } from "./ActiveSessionNotice";
 
 /** prepare: a session not started yet (task tracks open straight on capture).
@@ -39,10 +41,23 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
   const [items, setItems] = useState<Item[]>(cell.items ?? []);
   const activity = useCompleteActivity({ track, cell, config, timer, items });
   const view = activity.result === "idle" ? step : activity.result;
+  // Done rule: completing a checklist with unchecked items asks first.
+  const pending = usePendingItems({
+    enabled: isTaskBased,
+    items,
+    setItems,
+    reflect: () => setStep("reflect"),
+    complete: activity.completeWith,
+    saveProgress: activity.saveProgress,
+  });
+  const confirmingItems = pending.open && view === "capture";
+  const dimmed = closeConfirm || confirmingItems;
 
   const contentRef = useRef<HTMLDivElement>(null);
   const keepSessionRef = useRef<HTMLButtonElement>(null);
-  useCloseConfirmFocus(closeConfirm, keepSessionRef, contentRef);
+  const mainActionRef = useRef<HTMLButtonElement>(null);
+  useConfirmFocus(closeConfirm, keepSessionRef, contentRef);
+  useConfirmFocus(confirmingItems, pending.primaryRef, contentRef, mainActionRef);
 
   const startSession = () => {
     // Another cell's session (e.g. started in another tab) blocks it: the notice shows instead.
@@ -68,15 +83,15 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
     ],
     capture: hasReflectStep(config)
       ? [
-          { label: "Continuar", onClick: () => setStep("reflect"), disabled: blocked },
+          { label: "Continuar", onClick: () => pending.finish("reflect"), disabled: blocked, ref: mainActionRef },
           config.reflectionLevel === "optional" && {
             label: activity.saving ? "Guardando…" : skipLabel,
-            onClick: activity.complete,
+            onClick: () => pending.finish("save"),
             variant: "secondary",
             disabled: blocked,
           },
         ]
-      : [{ label: saveLabel, onClick: activity.complete, disabled: blocked }],
+      : [{ label: saveLabel, onClick: () => pending.finish("save"), disabled: blocked, ref: mainActionRef }],
     reflect: [
       { label: saveLabel, onClick: activity.complete, disabled: blocked },
       { label: "Atrás", onClick: () => setStep("capture"), variant: "secondary", disabled: activity.saving },
@@ -99,27 +114,20 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
     : timer.elapsedSeconds > 0 && !(view === "capture" && hasTimer)
       ? formatDuration(timer.elapsedSeconds)
       : null;
-  const minDuration = config.sessionMode?.minDuration;
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-md">
-      {/* Inert (and dimmed) while the close confirmation is shown, so the
-          running timer stays visible but can't be focused. */}
+      {/* Inert (and dimmed) while a confirmation is shown, so the running
+          timer stays visible but can't be focused. */}
       <div
         ref={contentRef}
-        inert={closeConfirm}
-        className={`flex flex-col gap-4 transition-opacity duration-150 ${closeConfirm ? "opacity-40" : ""}`}
+        inert={dimmed}
+        className={`flex flex-col gap-4 transition-opacity duration-150 ${dimmed ? "opacity-40" : ""}`}
       >
         <ActivityHeader status={headerStatus} saved={view === "saved"} />
 
         <PhaseTransition phase={view} className="flex flex-col gap-3">
-          {view === "prepare" && !blocking.session && (
-            <p className="text-sm text-text-muted">
-              {minDuration
-                ? `La sesión debe durar al menos ${formatDuration(minDuration)}.`
-                : "Todo listo para empezar la sesión."}
-            </p>
-          )}
+          {view === "prepare" && !blocking.session && <PrepareHint minDuration={config.sessionMode?.minDuration} />}
           {view === "capture" && isTaskBased && (
             <TaskCapture
               items={items}
@@ -154,7 +162,7 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
             />
           )}
           {view === "error" && <SaveErrorNotice />}
-          {view === "saved" && <SavedNotice />}
+          {view === "saved" && <SavedNotice progress={activity.savedProgress} />}
         </PhaseTransition>
 
         {(view === "capture" || view === "reflect") && activity.blocker && (
@@ -163,7 +171,8 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
       </div>
 
       {/* Actions, or what replaces them: the close confirmation (see
-          uiStore.requestCloseModal), or another cell's session in place of Start. */}
+          uiStore.requestCloseModal), the pending-items question, or another
+          cell's session in place of Start. */}
       {closeConfirm ? (
         <CloseSessionConfirm
           elapsedLabel={formatTime(timer.elapsedSeconds)}
@@ -173,6 +182,8 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
           onDiscard={discardSessionAndClose}
           onBack={cancelCloseConfirm}
         />
+      ) : confirmingItems ? (
+        <PendingItemsConfirm {...pending.confirm} />
       ) : view === "prepare" && blocking.session ? (
         <ActiveSessionNotice {...blocking} session={blocking.session} />
       ) : (

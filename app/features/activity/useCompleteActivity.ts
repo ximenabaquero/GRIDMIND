@@ -15,6 +15,7 @@ import {
 /** Exactly what a save sends, kept so "Reintentar" re-sends the same data. */
 type SavePayload =
   | { kind: "task"; items: Item[]; reflection?: Reflection }
+  | { kind: "items"; items: Item[] } // checklist saved without completing (done rule)
   | { kind: "session"; session: Session; reflection?: Reflection };
 
 /** "idle" until a save ends: then "saved", or "error" (kept for a retry). */
@@ -38,6 +39,10 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
   const isTaskBased = config.kind === "task-based";
   const completeTaskCell = useGridStore((s) => s.completeTaskCell);
   const completeSessionCell = useGridStore((s) => s.completeSessionCell);
+  const saveTasks = useGridStore((s) => s.saveTasks);
+  // The cell as stored now: the `cell` prop is a snapshot taken when the
+  // modal opened, so after a save ("Añadir más") its reflection is stale.
+  const storedReflection = useGridStore((s) => s.cells[cell.id]?.reflection);
   const closeModal = useUIStore((s) => s.closeModal);
 
   // Reflection fields typed during a session are kept with it
@@ -52,6 +57,8 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
   const [result, setResult] = useState<SaveResult>("idle");
   const [saving, setSaving] = useState(false);
   const [pendingSave, setPendingSave] = useState<SavePayload | null>(null);
+  // What the last successful save was: "progress" = the checklist only.
+  const [savedKind, setSavedKind] = useState<"activity" | "progress">("activity");
   // Guards against a second save while one is in flight (double click).
   const savingRef = useRef(false);
 
@@ -86,14 +93,18 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
     setSaving(true);
     try {
       if (payload.kind === "task") {
-        // Persist items and force the cell done + reflection in one write.
+        // Items, the status (done rule: done once every item is checked) and the reflection in one write.
         await completeTaskCell(track.id, cell.dayIndex, payload.items, payload.reflection);
+      } else if (payload.kind === "items") {
+        // The checklist as it is: the status follows its items (in progress).
+        await saveTasks(track.id, cell.dayIndex, payload.items);
       } else {
         // Persist session and force the cell done (never toggles it off).
         await completeSessionCell(track.id, cell.dayIndex, payload.session, payload.reflection);
         timer.reset();
       }
       setPendingSave(null);
+      setSavedKind(payload.kind === "items" ? "progress" : "activity");
       if ("vibrate" in navigator) navigator.vibrate(50);
       setResult("saved");
     } catch (err: unknown) {
@@ -108,12 +119,14 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
     }
   };
 
-  /** Validates and saves the activity with the reflection drafted so far. */
-  const complete = () => {
+  /** Validates and saves the activity with the reflection drafted so far.
+   *  `withItems`: the checklist to save when it was just changed (all checked). */
+  const completeWith = (withItems: Item[]) => {
     if (blocker) return;
-    const reflection = buildReflection(config, cell.reflection, draft);
+    // Fields left blank keep what the cell already has (e.g. the last BPM).
+    const reflection = buildReflection(config, storedReflection ?? cell.reflection, draft);
     if (isTaskBased) {
-      void save({ kind: "task", items, reflection });
+      void save({ kind: "task", items: withItems, reflection });
       return;
     }
     // The session stops counting at save time: the duration comes from its
@@ -123,6 +136,12 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
       ? { duration: frozen.durationSeconds, startedAt: frozen.startedAt }
       : { duration: 0, startedAt: Date.now() }; // session without a timer
     void save({ kind: "session", session, reflection });
+  };
+  const complete = () => completeWith(items);
+
+  /** Saves the checklist without completing the day (it stays in progress). */
+  const saveProgress = () => {
+    if (!blocker) void save({ kind: "items", items });
   };
 
   const retry = () => {
@@ -145,8 +164,12 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
     blocker,
     saving,
     result,
+    /** The last save was the checklist only ("Guardar sin completar"). */
+    savedProgress: savedKind === "progress",
     canRetry: pendingSave !== null,
     complete,
+    completeWith,
+    saveProgress,
     retry,
     reset,
   };

@@ -1,4 +1,5 @@
 "use client";
+import { formatDuration } from "./activityLogic";
 
 /** Above the content: the checklist progress or the session time, and
  *  "Guardado" once saved. Hidden when there is nothing to show. */
@@ -9,6 +10,17 @@ export function ActivityHeader({ status, saved }: { status: string | null; saved
       <span className="text-xs text-text-muted">{status}</span>
       {saved && <span className="text-xs text-emerald-400">✓ Guardado</span>}
     </div>
+  );
+}
+
+/** Before a session starts: its minimum time, if the track has one. */
+export function PrepareHint({ minDuration }: { minDuration?: number }) {
+  return (
+    <p className="text-sm text-text-muted">
+      {minDuration
+        ? `La sesión debe durar al menos ${formatDuration(minDuration)}.`
+        : "Todo listo para empezar la sesión."}
+    </p>
   );
 }
 
@@ -36,13 +48,14 @@ export function SaveErrorNotice() {
   );
 }
 
-export function SavedNotice() {
+/** `progress`: only the checklist was saved, so the day isn't done yet. */
+export function SavedNotice({ progress = false }: { progress?: boolean }) {
   return (
     <p
       role="status"
       className="text-sm text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 rounded-md px-3 py-2 text-center"
     >
-      ✓ Actividad guardada
+      {progress ? "✓ Avance guardado: el día sigue en curso" : "✓ Actividad guardada"}
     </p>
   );
 }
