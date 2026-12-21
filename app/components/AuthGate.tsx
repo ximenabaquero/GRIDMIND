@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/app/lib/supabase";
 import { toast } from "@/app/store/toastStore";
+import { useActiveSessionStore } from "@/app/store/activeSessionStore";
+import { useTrackStore } from "@/app/store/trackStore";
 
 async function signInWithGoogle() {
   try {
@@ -18,22 +20,60 @@ async function signInWithGoogle() {
   }
 }
 
+/** Keeps the active session (persisted in localStorage, so shared by whoever
+ *  uses this browser) tied to the signed-in user, see
+ *  activeSessionStore.resolveSessionOwner: signing out, or another user
+ *  signing in, drops it. A session saved before sessions had an owner is
+ *  claimed or dropped once this user's tracks are loaded. */
+function useActiveSessionOwner(userId: string | null | undefined, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || userId === undefined) return;
+    // The track store isn't reset on sign-out: tracks that were already loaded
+    // when this user appeared belong to whoever was signed in before. Only a
+    // load seen from here on lists this user's tracks.
+    let tracksAreTheirs = useTrackStore.getState().status !== "ready";
+    const sync = () => {
+      const { status, tracks } = useTrackStore.getState();
+      if (status !== "ready") tracksAreTheirs = true;
+      const trackIds = status === "ready" && tracksAreTheirs ? tracks.map((t) => t.id) : null;
+      useActiveSessionStore.getState().syncUser(userId, trackIds);
+    };
+    sync();
+    if (userId === null) return;
+    return useTrackStore.subscribe(sync);
+  }, [userId, enabled]);
+}
+
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const isPreview = !!pathname?.startsWith("/preview");
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  // Who is signed in, once that is certain: their id, null once signed out,
+  // undefined while unknown (still reading, or the session couldn't be read,
+  // e.g. a token refresh failed offline, which isn't a sign-out).
+  const [userId, setUserId] = useState<string | null | undefined>(undefined);
+  // The /preview harness runs without auth: it leaves the active session alone.
+  useActiveSessionOwner(userId, !isPreview);
 
   useEffect(() => {
     supabase.auth
       .getSession()
-      .then(({ data }) => setSession(data.session))
+      .then(({ data, error }) => {
+        if (!error) setUserId(data.session?.user.id ?? null);
+        setSession(data.session);
+      })
       .catch((err) => {
         // Show the login screen instead of spinning forever.
         console.error("[AuthGate] Failed to read the session:", err);
         toast.error("No se pudo comprobar tu sesión. Vuelve a iniciar sesión.");
         setSession(null);
       });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, s) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      // Without a session only SIGNED_OUT is certain: INITIAL_SESSION comes
+      // without one too when the session couldn't be read.
+      if (s) setUserId(s.user.id);
+      else if (event === "SIGNED_OUT") setUserId(null);
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -43,7 +83,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // subtree with notFound(), so there is nothing to gate: rendering it lets that
   // 404 reach the server render, which then answers a real HTTP 404 (behind the
   // spinner/login screen below the response would be a 200).
-  if (pathname?.startsWith("/preview")) {
+  if (isPreview) {
     return <>{children}</>;
   }
 

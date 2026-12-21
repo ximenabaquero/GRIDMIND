@@ -5,7 +5,7 @@ import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { nanoid } from "@/app/lib/nanoid";
 import { getWeekIdUTC, getDayIndexUTC } from "@/app/lib/types";
-import type { Task } from "@/app/lib/types";
+import type { CellStatus, Task } from "@/app/lib/types";
 import type { DayTask, DayStatus } from "./useCalendarCells";
 
 const MONTH_NAMES = [
@@ -44,6 +44,12 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     return grouped;
   });
 
+  // Status of each track's cell on this day, as loaded: a save needs the
+  // previous status when the grid store doesn't hold that cell (another week).
+  const [statusByTrack] = useState<Record<string, CellStatus>>(() =>
+    Object.fromEntries(dayTasks.map((dt) => [dt.track.id, dt.cell.status]))
+  );
+
   const [newTaskText, setNewTaskText] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState(() => {
     const firstWithTasks = tracks.find((t) => dayTasks.some((dt) => dt.track.id === t.id));
@@ -66,7 +72,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     setTogglingIds((prev) => new Set(prev).add(taskId));
     setError(null);
     try {
-      await saveTasksForWeek(trackId, weekId, dayIndex, updated);
+      await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
       setError("Failed to save — check your connection and try again.");
@@ -86,7 +92,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     setError(null);
     setSaving(true);
     try {
-      await saveTasksForWeek(selectedTrackId, weekId, dayIndex, updated);
+      await saveTasksForWeek(selectedTrackId, weekId, dayIndex, updated, statusByTrack[selectedTrackId]);
       inputRef.current?.focus();
     } catch {
       // Revert optimistic update and restore input text
@@ -104,7 +110,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     setTasksByTrack((prev) => ({ ...prev, [trackId]: updated }));
     setError(null);
     try {
-      await saveTasksForWeek(trackId, weekId, dayIndex, updated);
+      await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
       setError("Failed to save — check your connection and try again.");

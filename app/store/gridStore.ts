@@ -1,8 +1,9 @@
 "use client";
 import { create } from "zustand";
-import type { Cell, Session, Item, Reflection } from "@/app/lib/types";
+import type { CaptureMode, Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 import { getWeekId, offsetWeek } from "@/app/lib/types";
-import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
+import { getCellsForWeek, upsertCellFields, saveCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
+import { nextCellStatus } from "@/app/lib/cellStatus";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useBossStore } from "@/app/store/bossStore";
 import { toast } from "@/app/store/toastStore";
@@ -14,7 +15,6 @@ interface GridState {
   weekId: string;
   cells: Record<string, Cell>; // keyed by cell.id
   loading: boolean;
-  changedWeekId: string | null; // weekId of the most recently mutated cell
   _startupGhostDone: boolean;
 
   // Navigation
@@ -25,29 +25,27 @@ interface GridState {
   // Cell actions
   loadWeek: (weekId: string) => Promise<void>;
   ghostifyPast: (weekId: string) => Promise<void>;
-  toggleCell: (trackId: string, dayIndex: number, options?: { session?: Session; reflection?: Reflection }) => Promise<void>;
   ensureCell: (trackId: string, dayIndex: number) => Cell;
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
-  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
+  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[], prevStatus?: CellStatus) => Promise<Cell>;
   completeTaskCell: (trackId: string, dayIndex: number, items: Item[], reflection?: Reflection) => Promise<Cell>;
   completeSessionCell: (trackId: string, dayIndex: number, session: Session, reflection?: Reflection) => Promise<Cell>;
 }
 
-/** Session-based tracks get their status from sessions (ActivityModal), so
- *  editing their checklist items must never change it. Legacy configs may
- *  still say kind "practice" (see ActivityModal's config normalization). */
-function isSessionTrack(trackId: string): boolean {
+/** How a track's cells are captured, which the done rule depends on
+ *  (app/lib/cellStatus.ts). Legacy configs may still say kind "practice"
+ *  (see ActivityModal's config normalization). */
+function trackKind(trackId: string): CaptureMode {
   const kind: string | undefined = useTrackStore
     .getState()
     .tracks.find((t) => t.id === trackId)?.config.kind;
-  return kind === "session-based" || kind === "practice";
+  return kind === "session-based" || kind === "practice" ? "session-based" : "task-based";
 }
 
 export const useGridStore = create<GridState>((set, get) => ({
   weekId: getWeekId(new Date()),
   cells: {},
   loading: false,
-  changedWeekId: null,
   _startupGhostDone: false,
 
   ghostifyPast: async (weekId) => {
@@ -119,74 +117,56 @@ export const useGridStore = create<GridState>((set, get) => ({
     };
   },
 
-  // updateCellItems reads the row from the DB and only writes items/status
-  // (inserting the row if it doesn't exist), so session/reflection survive.
+  // Every save below is one atomic write (see app/db/queries/cells.ts): no
+  // read of the row first, and only the columns it decides are written.
+
+  // Every status comes from the done rule (nextCellStatus).
+
+  // Checklist saves (saveCellItems) never write session or reflection. The
+  // status comes from the items and the status the store knows; session-based
+  // tracks keep the stored one (null).
   saveTasks: async (trackId, dayIndex, items) => {
     const cell = get().ensureCell(trackId, dayIndex);
-    const updated = await updateCellItems(cell, items, { keepStatus: isSessionTrack(trackId) });
+    const status = nextCellStatus(trackKind(trackId), cell.status, { type: "items", items });
+    const updated = await saveCellItems(cell, items, status);
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
   // `weekId` can be any week (the calendar), and the store only holds the
-  // displayed week's cells: never fabricate a cell here.
-  saveTasksForWeek: async (trackId, weekId, dayIndex, items) => {
+  // displayed week's cells: never fabricate a cell here. `prevStatus` is the
+  // status the caller last saw (DayModal), for a cell the store doesn't hold.
+  saveTasksForWeek: async (trackId, weekId, dayIndex, items, prevStatus) => {
     const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
-    const updated = await updateCellItems(ref, items, { keepStatus: isSessionTrack(trackId) });
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: weekId,
-    }));
+    const known = get().cells[ref.id]?.status ?? prevStatus ?? "empty";
+    const status = nextCellStatus(trackKind(trackId), known, { type: "items", items });
+    const updated = await saveCellItems(ref, items, status);
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },
 
-  // Persists items and forces the cell to "done" with an optional reflection,
-  // in a single write. Used by ActivityModal's task-based "Done" (which means
-  // "complete this activity" regardless of how many items are checked) — unlike
-  // saveTasks, which derives status from the item check state.
+  // ActivityModal's task-based "Done": persists items, status and the optional
+  // reflection in a single write. With items, the cell is done only when they
+  // are all checked (the modal asks to check the pending ones first); without
+  // items, completing it makes it done. The session isn't sent, so it keeps its
+  // stored value.
   completeTaskCell: async (trackId, dayIndex, items, reflection) => {
-    const base = get().ensureCell(trackId, dayIndex);
-    if (!get().cells[base.id]) {
-      await upsertCell(base);
-    }
-    const withItems: Cell = { ...base, items };
-    const updated = await markCellDone(withItems, { reflection });
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: get().weekId,
-    }));
-    return updated;
-  },
-
-  // Forces the cell to "done" with the given session (+ optional reflection).
-  // Used by ActivityModal's session save: unlike toggleCell, saving a session
-  // on an already-done cell never un-marks it.
-  completeSessionCell: async (trackId, dayIndex, session, reflection) => {
-    const base = get().ensureCell(trackId, dayIndex);
-    const updated = await markCellDone(base, { session, reflection });
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: get().weekId,
-    }));
-    return updated;
-  },
-
-  toggleCell: async (trackId, dayIndex, options) => {
     const cell = get().ensureCell(trackId, dayIndex);
+    const status = nextCellStatus(trackKind(trackId), cell.status, { type: "complete", items });
+    const completedAt = status === "done" ? Date.now() : null;
+    const updated = await upsertCellFields(cell, { status, completedAt, items, reflection });
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
+    return updated;
+  },
 
-    let updated: Cell;
-    if (cell.status === "done") {
-      updated = await markCellEmpty(cell);
-    } else {
-      if (!get().cells[cell.id]) {
-        await upsertCell(cell);
-      }
-      updated = await markCellDone(cell, options);
-    }
-
-    set((s) => ({
-      cells: { ...s.cells, [updated.id]: updated },
-      changedWeekId: get().weekId,
-    }));
+  // ActivityModal's session save: the cell is done with the given session
+  // (+ optional reflection); saving a session on an already-done cell never
+  // un-marks it. The checklist isn't sent, so it keeps its stored value.
+  completeSessionCell: async (trackId, dayIndex, session, reflection) => {
+    const cell = get().ensureCell(trackId, dayIndex);
+    const status = nextCellStatus("session-based", cell.status, { type: "complete" });
+    const updated = await upsertCellFields(cell, { status, completedAt: Date.now(), session, reflection });
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
+    return updated;
   },
 }));

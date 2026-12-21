@@ -38,10 +38,13 @@ export async function createTrack(
   data: Omit<Track, "id" | "createdAt" | "order">
 ): Promise<Track> {
   const userId = await getUserId();
-  const { count } = await supabase
+  const { count, error: countError } = await supabase
     .from("tracks")
     .select("*", { count: "exact", head: true })
     .eq("user_id", userId);
+  // Without the count the new track's position is unknown: fail rather than
+  // insert it at position 0 next to an existing track.
+  if (countError) throw countError;
 
   const track: Track = {
     ...data,
