@@ -98,11 +98,13 @@ export async function archiveTrack(id: string): Promise<void> {
 
 export async function reorderTracks(ids: string[]): Promise<void> {
   const userId = await getUserId();
-  await Promise.all(
+  const results = await Promise.all(
     ids.map((id, i) =>
       supabase.from("tracks").update({ order: i }).eq("user_id", userId).eq("id", id)
     )
   );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw failed.error;
 }
 
 export async function seedDefaultTracks(): Promise<void> {

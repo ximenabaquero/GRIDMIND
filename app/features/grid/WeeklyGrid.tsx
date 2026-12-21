@@ -4,12 +4,20 @@ import { Reorder, useDragControls } from "framer-motion";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
+import { toast } from "@/app/store/toastStore";
 import { getWeekId } from "@/app/lib/types";
 import { getTodayLocal } from "@/app/lib/today";
 import type { Track, Cell } from "@/app/lib/types";
 import { WeekNav } from "./WeekNav";
 import { GridRow } from "./GridRow";
 import { useStreaks } from "./useStreaks";
+
+const REORDER_ERROR = "No se pudo guardar el nuevo orden de tus tracks.";
+
+function reportReorderError(err: unknown) {
+  console.error("[WeeklyGrid] Failed to save track order:", err);
+  toast.error(REORDER_ERROR);
+}
 
 interface SortableRowProps {
   track: Track;
@@ -64,7 +72,7 @@ export function WeeklyGrid() {
       const next = [...prev];
       const [item] = next.splice(fromIdx, 1);
       next.splice(toIdx, 0, item);
-      reorder(next.map((t) => t.id));
+      reorder(next.map((t) => t.id)).catch(reportReorderError);
       return next;
     });
   }, [reorder]);
@@ -96,7 +104,7 @@ export function WeeklyGrid() {
   );
 
   const handleDragEnd = useCallback(() => {
-    reorder(orderedTracks.map((t) => t.id));
+    reorder(orderedTracks.map((t) => t.id)).catch(reportReorderError);
   }, [orderedTracks, reorder]);
 
   const todayIdx = todayIndex();

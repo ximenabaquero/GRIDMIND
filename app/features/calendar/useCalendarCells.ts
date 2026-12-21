@@ -5,6 +5,9 @@ import { getWeekIdUTC, getWeekDates } from "@/app/lib/types";
 import { getCellsForWeeks } from "@/app/db/queries/cells";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
+import { toast } from "@/app/store/toastStore";
+
+const MONTH_LOAD_ERROR = "No se pudo cargar el calendario de este mes. Revisa tu conexión.";
 
 export interface DayTask {
   task: Task;
@@ -98,7 +101,11 @@ export function useCalendarCells(year: number, month: number) {
         setDayStatusMap(statusMap);
         setSettledMonthKey(monthKey);
       })
-      .catch(() => setSettledMonthKey(monthKey));
+      .catch((err) => {
+        console.error(`[useCalendarCells] Failed to load month ${year}-${month + 1}:`, err);
+        toast.error(MONTH_LOAD_ERROR);
+        setSettledMonthKey(monthKey);
+      });
   }, [year, month, tracks, changedWeekId]);
 
   return { dayTaskMap, dayStatusMap, loading };
