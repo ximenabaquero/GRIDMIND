@@ -34,7 +34,8 @@ por día.
   - El proveedor **Google** activado en *Authentication → Providers*.
   - La URL de la app (p. ej. `http://localhost:3000`) permitida en *Authentication → URL
     Configuration*: tras el login, Supabase redirige a `window.location.origin`.
-  - Las tablas `tracks` y `cells` (ver [Base de datos](#base-de-datos)).
+  - Las tablas `tracks` y `cells`, creadas con `supabase/schema.sql` (ver
+    [Base de datos](#base-de-datos)).
 
 ## Configuración
 
@@ -45,12 +46,12 @@ npm ci
 cp .env.example .env.local   # en PowerShell: Copy-Item .env.example .env.local
 ```
 
-Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Project Settings → API*):
+Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Project Settings → API Keys*):
 
 | Variable | Valor |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública *anon* del proyecto |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
 
 Ambas se leen en `app/lib/supabase.ts`. Llevan el prefijo `NEXT_PUBLIC_` porque las usa el
 navegador; nunca pongas aquí la clave `service_role`. `.env.local` está en `.gitignore`.
@@ -90,9 +91,11 @@ una carpeta profunda. Clona el repo en una ruta corta, por ejemplo `C:\dev\gridm
 
 ## Base de datos
 
-El repo **todavía no incluye el esquema SQL, migraciones ni políticas RLS** de Supabase: hay que
-crearlos a mano. Estas son las columnas que lee y escribe el código (`app/db/queries/`); los tipos
-están deducidos del código, no de un esquema versionado.
+El esquema está en [`supabase/schema.sql`](supabase/schema.sql): crea las tablas, los índices y
+las políticas RLS. En un proyecto nuevo, ábrelo en el panel de Supabase → *SQL Editor* → *New
+query*, pega todo el archivo y pulsa *Run*. Se puede ejecutar más de una vez sin romper nada.
+
+Estas son las columnas que lee y escribe el código (`app/db/queries/`):
 
 **`tracks`**: `id` (texto, generado en el cliente), `user_id`, `name`, `type` (opcional:
 `practice` / `habit` / `effort`, solo en los tracks de ejemplo), `color`, `icon`, `weekly_target`,
@@ -109,8 +112,10 @@ Notas:
 
 - Las fechas (`created_at`, `archived_at`, `completed_at`) se guardan como **milisegundos**
   (`Date.now()`), no como `timestamp`.
-- Activa **RLS** en ambas tablas para que cada usuario solo pueda leer y escribir sus propias filas
-  (`user_id = auth.uid()`). No dependas solo de los filtros que hace el cliente.
+- **RLS** está activo en ambas tablas: cada usuario solo puede leer y escribir sus propias filas
+  (`user_id = auth.uid()`), y los visitantes sin sesión no tienen acceso. No dependas solo de los
+  filtros que hace el cliente.
+- Una celda solo puede apuntar a un track del mismo usuario (clave foránea `(user_id, track_id)`).
 
 ## Estructura
 
