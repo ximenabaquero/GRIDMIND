@@ -734,9 +734,9 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
             exit={{ opacity: 0, scale: 0.95 }}
             className="flex flex-col gap-1 text-sm bg-red-400/10 border border-red-400/20 rounded-md px-3 py-2.5"
           >
-            <p className="font-medium text-red-400">Couldn&apos;t save this activity</p>
+            <p className="font-medium text-red-400">No se pudo guardar la actividad</p>
             <p className="text-xs text-text-secondary">
-              Check your connection and try again. Nothing you entered has been lost.
+              Revisa tu conexión e inténtalo de nuevo. No se perdió nada de lo que escribiste.
             </p>
           </motion.div>
         )}
@@ -891,7 +891,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
             disabled={saving}
             className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? "Guardando…" : "Save"}
           </button>
           <button
             onClick={() => setPhase("capture")}
@@ -910,13 +910,13 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
             disabled={saving || !pendingSave}
             className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {saving ? "Saving…" : "Retry"}
+            {saving ? "Guardando…" : "Reintentar"}
           </button>
           <button
             onClick={requestCloseModal}
             className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
           >
-            Close
+            Cerrar
           </button>
         </div>
       )}

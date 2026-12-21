@@ -185,7 +185,7 @@ export function GridCell({ track, cell, isToday, isBonus, sessionState = null, o
             />
           </span>
           <span className="sr-only">
-            {sessionState === "running" ? "Session in progress" : "Session paused"}
+            {sessionState === "running" ? "Sesión en curso" : "Sesión en pausa"}
           </span>
         </>
       )}

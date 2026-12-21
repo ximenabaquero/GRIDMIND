@@ -97,7 +97,7 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
                   <h3 id={titleId} className="font-semibold text-text-primary">{title}</h3>
                   <button
                     onClick={onClose}
-                    aria-label="Close"
+                    aria-label="Cerrar"
                     className="p-1 rounded-md hover:bg-white/8 text-text-muted hover:text-text-primary transition-colors"
                   >
                     <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">

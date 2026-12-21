@@ -35,13 +35,13 @@ export function CloseSessionConfirm({
     >
       <div className="flex flex-col gap-1">
         <p id={`${id}-title`} className="text-sm font-medium text-text-primary">
-          Close this session?
+          ¿Cerrar esta sesión?
         </p>
         <p id={`${id}-desc`} className="text-xs text-text-muted">
-          {elapsedLabel} recorded.{" "}
+          Tiempo registrado: {elapsedLabel}.{" "}
           {isRunning
-            ? "It can keep running while the modal is closed, or you can discard it."
-            : "It can stay paused for later, or you can discard it."}
+            ? "Puede seguir corriendo con la ventana cerrada, o puedes descartarla."
+            : "Puede quedar en pausa para después, o puedes descartarla."}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -50,19 +50,19 @@ export function CloseSessionConfirm({
           onClick={onKeep}
           className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors whitespace-nowrap"
         >
-          {isRunning ? "Keep running" : "Keep for later"}
+          {isRunning ? "Seguir en segundo plano" : "Dejar en pausa"}
         </button>
         <button
           onClick={onDiscard}
           className="px-4 py-2 rounded-md font-medium text-sm bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
         >
-          Discard
+          Descartar sesión
         </button>
         <button
           onClick={onBack}
           className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
         >
-          Back
+          Cancelar
         </button>
       </div>
     </div>
