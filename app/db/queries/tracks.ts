@@ -109,10 +109,13 @@ export async function reorderTracks(ids: string[]): Promise<void> {
 
 export async function seedDefaultTracks(): Promise<void> {
   const userId = await getUserId();
-  const { count } = await supabase
+  const { count, error: countError } = await supabase
     .from("tracks")
     .select("*", { count: "exact", head: true })
     .eq("user_id", userId);
+  // A failed count says nothing about the user's tracks: seeding anyway would
+  // duplicate the defaults of a user who already has tracks.
+  if (countError) throw countError;
   if (count && count > 0) return;
 
   const defaults: Omit<Track, "id" | "createdAt" | "order">[] = [

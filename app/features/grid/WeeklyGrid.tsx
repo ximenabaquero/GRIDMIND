@@ -59,9 +59,8 @@ function SortableRow({ track, cells, todayIndex, streak, onCellClick, onTrackCli
 }
 
 export function WeeklyGrid() {
-  const { tracks, loaded, load, reorder } = useTrackStore();
-  const { weekId, cells, loading, loadWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
-    useGridStore();
+  const { tracks, status: tracksStatus, load, reorder } = useTrackStore();
+  const { weekId, cells, loadWeek, nextWeek, prevWeek, goToWeek, ensureCell } = useGridStore();
   const { openActivityModal, openAddTrackModal, openTrackTasksModal } = useUIStore();
 
   const [orderedTracks, setOrderedTracks] = useState<Track[]>(tracks);
@@ -80,10 +79,11 @@ export function WeeklyGrid() {
   // Sync when tracks load from DB
   useEffect(() => { setOrderedTracks(tracks); }, [tracks]);
 
-  // Load tracks + current week on mount
+  // Load tracks + current week on mount. After a failure, reloading is up to the
+  // "Reintentar" button (Dashboard), not this effect.
   useEffect(() => {
-    if (!loaded) load();
-  }, [loaded, load]);
+    if (tracksStatus === "idle") load();
+  }, [tracksStatus, load]);
 
   useEffect(() => {
     loadWeek(weekId);
@@ -146,13 +146,18 @@ export function WeeklyGrid() {
         </div>
       )}
 
-      {loading && orderedTracks.length === 0 ? (
+      {tracks.length === 0 && (tracksStatus === "idle" || tracksStatus === "loading") ? (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-10 rounded-md bg-white/3 animate-pulse" />
           ))}
         </div>
-      ) : !loading && orderedTracks.length === 0 ? (
+      ) : tracks.length === 0 && tracksStatus === "error" ? (
+        // The error notice with "Reintentar" is in the Dashboard, above.
+        <div className="rounded-xl border border-dashed border-border py-10 px-4 text-center text-sm text-text-muted">
+          Tus tracks aparecerán aquí en cuanto se carguen.
+        </div>
+      ) : tracks.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
           <p className="text-text-muted text-sm">No tracks yet. Start by adding one.</p>
           <button
