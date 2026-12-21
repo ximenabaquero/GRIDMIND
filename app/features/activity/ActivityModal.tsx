@@ -4,10 +4,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import type { Track, Cell, TrackConfig, Item, Session, Reflection } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
-import type { SessionDraft } from "@/app/store/sessionStore";
+import { useTrackStore } from "@/app/store/trackStore";
 import { nanoid } from "@/app/lib/nanoid";
 import { useSessionTimer } from "./useSessionTimer";
 import { CloseSessionConfirm } from "./CloseSessionConfirm";
+import { ActiveSessionNotice } from "./ActiveSessionNotice";
+import { openActiveSessionModal } from "./openActiveSession";
 
 interface ActivityModalProps {
   track: Track;
@@ -92,11 +94,16 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const { completeSessionCell, completeTaskCell } = useGridStore();
   const { closeModal, requestCloseModal, closeConfirm, cancelCloseConfirm } = useUIStore();
 
-  // Session timer: persisted per cell, elapsed time derived from timestamps.
+  // Session timer: persisted (activeSessionStore), elapsed time derived from timestamps.
   const timer = useSessionTimer(cell);
   const sessionElapsed = timer.elapsedSeconds;
   // On mount, a session left open (modal closed, page reloaded) resumes where it was.
   const hasActiveSession = !isTaskBased && timer.isActive;
+  // One session at a time: another cell's session blocks starting a timed one here.
+  const blockingSession = !isTaskBased && config.sessionMode?.hasTimer ? timer.otherSession : null;
+  const blockingTrack = useTrackStore((s) =>
+    blockingSession ? s.tracks.find((t) => t.id === blockingSession.trackId) : undefined
+  );
 
   // ─── State ────────────────────────────────────────────────────────────────
 
@@ -104,6 +111,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const [errorMsg, setErrorMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [pendingSave, setPendingSave] = useState<SavePayload | null>(null);
+  const [openingSession, setOpeningSession] = useState(false);
 
   // Task-based state
   const [items, setItems] = useState<Item[]>(cell.items ?? []);
@@ -112,10 +120,10 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const [editText, setEditText] = useState("");
 
   // Reflection state (restored from the session's draft when resuming one)
-  const restoredDraft = hasActiveSession ? timer.session?.draft : undefined;
+  const restoredDraft = hasActiveSession ? timer.session : null;
   const [feeling, setFeeling] = useState<Feeling | null>(restoredDraft?.feeling ?? null);
   const [reflectionNotes, setReflectionNotes] = useState(restoredDraft?.notes ?? "");
-  const [metricValue, setMetricValue] = useState(restoredDraft?.metric ?? "");
+  const [metricValue, setMetricValue] = useState(restoredDraft?.metricValue ?? "");
 
   // Refs
   const dismissRef = useRef<NodeJS.Timeout | null>(null);
@@ -125,6 +133,8 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const keepSessionRef = useRef<HTMLButtonElement>(null);
   const focusBeforeConfirmRef = useRef<HTMLElement | null>(null);
   const wasConfirmingRef = useRef(false);
+  const startButtonRef = useRef<HTMLButtonElement>(null);
+  const focusStartRef = useRef(false);
 
   // ─── Validation ───────────────────────────────────────────────────────────
 
@@ -176,6 +186,15 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
     }
     wasConfirmingRef.current = closeConfirm;
   }, [closeConfirm]);
+
+  // Once the other cell's session is discarded, Start takes the place of the
+  // notice: move focus there instead of losing it.
+  useEffect(() => {
+    if (!blockingSession && focusStartRef.current) {
+      focusStartRef.current = false;
+      startButtonRef.current?.focus();
+    }
+  }, [blockingSession]);
 
   // ─── Auto-dismiss after save ──────────────────────────────────────────────
 
@@ -233,35 +252,45 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   // ─── Session handlers ─────────────────────────────────────────────────────
 
   const startSession = () => {
+    // A session of another cell (e.g. started in another tab) blocks it: the
+    // notice shows instead of Start.
+    if (config.sessionMode?.hasTimer && !timer.start()) return;
     setPhase("capture");
-    if (config.sessionMode?.hasTimer) {
-      timer.start();
-    }
   };
 
-  // Reflection fields typed during a session are kept with it (sessionStore),
-  // so closing the modal or a failed save doesn't lose them.
-  const saveDraft = (draft: SessionDraft) => {
-    if (timer.isActive) timer.updateDraft(draft);
-  };
+  // Reflection fields typed during a session are kept with it
+  // (activeSessionStore), so closing the modal or a failed save doesn't lose
+  // them. No-ops when this cell has no session.
   const changeMetric = (value: string) => {
     setMetricValue(value);
-    saveDraft({ metric: value });
+    timer.setMetricValue(value);
   };
   const changeNotes = (value: string) => {
     setReflectionNotes(value);
-    saveDraft({ notes: value });
+    timer.setNotes(value);
   };
   const changeFeeling = (value: Feeling) => {
     setFeeling(value);
-    saveDraft({ feeling: value });
+    timer.setFeeling(value);
+  };
+
+  // ─── Another cell's session ───────────────────────────────────────────────
+
+  const goToBlockingSession = async () => {
+    setOpeningSession(true);
+    // On success this modal is replaced by that cell's (keyed by cell).
+    if (!(await openActiveSessionModal())) setOpeningSession(false);
+  };
+  const discardBlockingSession = () => {
+    focusStartRef.current = true;
+    timer.discardOther();
   };
 
   // ─── Close confirmation ───────────────────────────────────────────────────
 
   const keepSessionAndClose = () => closeModal();
   const discardSessionAndClose = () => {
-    timer.clear();
+    timer.reset();
     closeModal();
   };
 
@@ -314,7 +343,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
       } else {
         // Persist session and force the cell done (never toggles it off).
         await completeSessionCell(track.id, cell.dayIndex, payload.session, payload.reflection);
-        timer.clear();
+        timer.reset();
       }
 
       setPendingSave(null);
@@ -461,7 +490,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
                   </ul>
                 )}
               </>
-            ) : (
+            ) : blockingSession ? null : (
               <div className="text-sm text-text-muted">
                 {config.sessionMode?.minDuration
                   ? `Session must be at least ${Math.floor(config.sessionMode.minDuration / 60)}m`
@@ -757,10 +786,23 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
       {!closeConfirm && (
       <>
 
+      {/* PREPARE PHASE — ANOTHER CELL'S SESSION IN PROGRESS (replaces Start) */}
+      {phase === "prepare" && blockingSession && (
+        <ActiveSessionNotice
+          session={blockingSession}
+          track={blockingTrack}
+          elapsedLabel={formatTime(timer.otherElapsedSeconds)}
+          opening={openingSession}
+          onGoToSession={goToBlockingSession}
+          onDiscard={discardBlockingSession}
+        />
+      )}
+
       {/* PREPARE PHASE */}
-      {phase === "prepare" && (
+      {phase === "prepare" && !blockingSession && (
         <div className="flex gap-2">
           <button
+            ref={startButtonRef}
             onClick={isTaskBased ? () => setPhase("capture") : startSession}
             className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors"
           >
@@ -891,7 +933,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           <button
             onClick={() => {
               // Keep already-saved items; only reset reflection scratch state
-              // (the saved session was already cleared from sessionStore).
+              // (the saved session was already cleared from activeSessionStore).
               setPhase("prepare");
               setFeeling(null);
               setReflectionNotes("");

@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import type { Track, Cell, BossResultData } from "@/app/lib/types";
-import { useActiveSessionStore, hasRecordedTime } from "@/app/store/sessionStore";
+import { useActiveSessionStore, hasRecordedTime, isSessionFor } from "@/app/store/activeSessionStore";
 
 type ActiveModal =
   | { kind: "activity"; track: Track; cell: Cell }
@@ -47,10 +47,8 @@ export const useUIStore = create<UIState>((set, get) => ({
       set({ closeConfirm: false });
       return;
     }
-    if (
-      modal?.kind === "activity" &&
-      hasRecordedTime(useActiveSessionStore.getState().sessions[modal.cell.id])
-    ) {
+    const session = useActiveSessionStore.getState().session;
+    if (modal?.kind === "activity" && isSessionFor(session, modal.cell) && hasRecordedTime(session)) {
       set({ closeConfirm: true });
       return;
     }

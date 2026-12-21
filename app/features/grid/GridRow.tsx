@@ -1,7 +1,7 @@
 "use client";
 import type { Track, Cell } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
-import { useActiveSessionStore } from "@/app/store/sessionStore";
+import { useActiveSessionStore, isSessionFor } from "@/app/store/activeSessionStore";
 import { GridCell, type CellSessionState } from "./GridCell";
 
 interface GridRowProps {
@@ -32,14 +32,14 @@ export function GridRow({
   const doneCount = cells.filter((c) => c?.status === "done").length;
   const pct = Math.round((doneCount / track.weeklyTarget) * 100);
 
-  // Sessions started from ActivityModal and not saved yet (see sessionStore).
-  // Cells can be null (virtual), so ids are built from the displayed week.
+  // The session started from ActivityModal and not saved yet, if it is on
+  // this row (see activeSessionStore). Cells can be null (virtual), so the
+  // match uses the displayed week.
   const weekId = useGridStore((s) => s.weekId);
-  const activeSessions = useActiveSessionStore((s) => s.sessions);
+  const activeSession = useActiveSessionStore((s) => s.session);
   const sessionStateOf = (dayIndex: number): CellSessionState => {
-    const session = activeSessions[`${track.id}_${weekId}_${dayIndex}`];
-    if (!session) return null;
-    return session.runningSince !== null ? "running" : "paused";
+    if (!isSessionFor(activeSession, { trackId: track.id, weekId, dayIndex })) return null;
+    return activeSession.isPaused ? "paused" : "running";
   };
 
   return (
