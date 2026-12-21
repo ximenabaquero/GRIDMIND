@@ -1,6 +1,8 @@
 "use client";
 import type { Track, Cell } from "@/app/lib/types";
-import { GridCell } from "./GridCell";
+import { useGridStore } from "@/app/store/gridStore";
+import { useActiveSessionStore } from "@/app/store/sessionStore";
+import { GridCell, type CellSessionState } from "./GridCell";
 
 interface GridRowProps {
   track: Track;
@@ -29,6 +31,16 @@ export function GridRow({
 }: GridRowProps) {
   const doneCount = cells.filter((c) => c?.status === "done").length;
   const pct = Math.round((doneCount / track.weeklyTarget) * 100);
+
+  // Sessions started from ActivityModal and not saved yet (see sessionStore).
+  // Cells can be null (virtual), so ids are built from the displayed week.
+  const weekId = useGridStore((s) => s.weekId);
+  const activeSessions = useActiveSessionStore((s) => s.sessions);
+  const sessionStateOf = (dayIndex: number): CellSessionState => {
+    const session = activeSessions[`${track.id}_${weekId}_${dayIndex}`];
+    if (!session) return null;
+    return session.runningSince !== null ? "running" : "paused";
+  };
 
   return (
     <div className="flex items-center gap-2 sm:gap-3 group">
@@ -125,6 +137,7 @@ export function GridRow({
               cell={virtualCell}
               isToday={todayIndex === i}
               isBonus={i >= track.weeklyTarget}
+              sessionState={sessionStateOf(i)}
               onClick={() => onCellClick(i, cell)}
             />
           );

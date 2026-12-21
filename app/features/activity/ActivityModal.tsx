@@ -1,10 +1,13 @@
 "use client";
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Track, Cell, TrackConfig, Item, Session, Reflection } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
+import type { SessionDraft } from "@/app/store/sessionStore";
 import { nanoid } from "@/app/lib/nanoid";
+import { useSessionTimer } from "./useSessionTimer";
+import { CloseSessionConfirm } from "./CloseSessionConfirm";
 
 interface ActivityModalProps {
   track: Track;
@@ -82,11 +85,17 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const hasReflection = config.reflectionLevel !== "none";
 
   const { completeSessionCell, completeTaskCell } = useGridStore();
-  const { closeModal } = useUIStore();
+  const { closeModal, closeConfirm, cancelCloseConfirm } = useUIStore();
+
+  // Session timer: persisted per cell, elapsed time derived from timestamps.
+  const timer = useSessionTimer(cell);
+  const sessionElapsed = timer.elapsedSeconds;
+  // On mount, a session left open (modal closed, page reloaded) resumes where it was.
+  const hasActiveSession = !isTaskBased && timer.isActive;
 
   // ─── State ────────────────────────────────────────────────────────────────
 
-  const [phase, setPhase] = useState<Phase>("prepare");
+  const [phase, setPhase] = useState<Phase>(() => (hasActiveSession ? "capture" : "prepare"));
   const [errorMsg, setErrorMsg] = useState("");
 
   // Task-based state
@@ -95,20 +104,20 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
 
-  // Session-based state
-  const [sessionElapsed, setSessionElapsed] = useState(0);
-  const [isRunning, setIsRunning] = useState(false);
-
-  // Reflection state
-  const [feeling, setFeeling] = useState<Feeling | null>(null);
-  const [reflectionNotes, setReflectionNotes] = useState("");
-  const [metricValue, setMetricValue] = useState("");
+  // Reflection state (restored from the session's draft when resuming one)
+  const restoredDraft = hasActiveSession ? timer.session?.draft : undefined;
+  const [feeling, setFeeling] = useState<Feeling | null>(restoredDraft?.feeling ?? null);
+  const [reflectionNotes, setReflectionNotes] = useState(restoredDraft?.notes ?? "");
+  const [metricValue, setMetricValue] = useState(restoredDraft?.metric ?? "");
 
   // Refs
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const dismissRef = useRef<NodeJS.Timeout | null>(null);
   const itemInputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const keepSessionRef = useRef<HTMLButtonElement>(null);
+  const focusBeforeConfirmRef = useRef<HTMLElement | null>(null);
+  const wasConfirmingRef = useRef(false);
 
   // ─── Validation ───────────────────────────────────────────────────────────
 
@@ -140,18 +149,26 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
     return "";
   };
 
-  // ─── Timer effect ─────────────────────────────────────────────────────────
+  // ─── Close confirmation focus ─────────────────────────────────────────────
+  // While asking whether to keep the session, focus moves to the confirmation
+  // (the rest of the content is inert); backing out of it returns focus to
+  // where it was. Layout effect: runs before the browser drops focus from
+  // the now-inert content.
 
-  useEffect(() => {
-    if (!isTaskBased && isRunning) {
-      intervalRef.current = setInterval(() => setSessionElapsed((e) => e + 1), 1000);
-    } else {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+  useLayoutEffect(() => {
+    if (closeConfirm && !wasConfirmingRef.current) {
+      const active = document.activeElement;
+      focusBeforeConfirmRef.current =
+        active instanceof HTMLElement && active !== document.body ? active : null;
+      keepSessionRef.current?.focus();
+    } else if (!closeConfirm && wasConfirmingRef.current) {
+      const previous = focusBeforeConfirmRef.current;
+      if (previous?.isConnected) previous.focus();
+      else contentRef.current?.querySelector<HTMLElement>("button:not([disabled]), input, textarea")?.focus();
+      focusBeforeConfirmRef.current = null;
     }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [isRunning, isTaskBased]);
+    wasConfirmingRef.current = closeConfirm;
+  }, [closeConfirm]);
 
   // ─── Auto-dismiss after save ──────────────────────────────────────────────
 
@@ -211,8 +228,34 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const startSession = () => {
     setPhase("capture");
     if (config.sessionMode?.hasTimer) {
-      setIsRunning(true);
+      timer.start();
     }
+  };
+
+  // Reflection fields typed during a session are kept with it (sessionStore),
+  // so closing the modal or a failed save doesn't lose them.
+  const saveDraft = (draft: SessionDraft) => {
+    if (timer.isActive) timer.updateDraft(draft);
+  };
+  const changeMetric = (value: string) => {
+    setMetricValue(value);
+    saveDraft({ metric: value });
+  };
+  const changeNotes = (value: string) => {
+    setReflectionNotes(value);
+    saveDraft({ notes: value });
+  };
+  const changeFeeling = (value: Feeling) => {
+    setFeeling(value);
+    saveDraft({ feeling: value });
+  };
+
+  // ─── Close confirmation ───────────────────────────────────────────────────
+
+  const keepSessionAndClose = () => closeModal();
+  const discardSessionAndClose = () => {
+    timer.clear();
+    closeModal();
   };
 
   // ─── Build reflection data ───────────────────────────────────────────────
@@ -266,12 +309,15 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
         // Persist items and force the cell done + reflection in one write.
         await completeTaskCell(track.id, cell.dayIndex, items, buildReflection());
       } else {
+        // The session stops counting at save time: the duration comes from its
+        // timestamps (pauses excluded), measured now.
+        const frozen = timer.freeze();
+        const session: Session = frozen
+          ? { duration: frozen.durationSeconds, startedAt: frozen.startedAt }
+          : { duration: 0, startedAt: Date.now() }; // session without a timer
         // Persist session and force the cell done (never toggles it off).
-        const session: Session = {
-          duration: sessionElapsed,
-          startedAt: Date.now() - sessionElapsed * 1000,
-        };
         await completeSessionCell(track.id, cell.dayIndex, session, buildReflection());
+        timer.clear();
       }
 
       if ("vibrate" in navigator) navigator.vibrate(50);
@@ -306,6 +352,13 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-md">
+      {/* Phase content. Inert (and dimmed) while the close confirmation is
+          shown, so the running timer stays visible but can't be focused. */}
+      <div
+        ref={contentRef}
+        inert={closeConfirm}
+        className={`flex flex-col gap-4 transition-opacity ${closeConfirm ? "opacity-40" : ""}`}
+      >
       {/* ─── HEADER ─────────────────────────────────────────────────────── */}
       {(headerStatus || phase === "saved") && (
         <div className="flex items-center justify-between pb-2 border-b border-white/10">
@@ -524,19 +577,19 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
             {/* Timer */}
             {config.sessionMode?.hasTimer && (
               <div className="flex flex-col items-center gap-3">
-                <div className="text-5xl font-bold text-violet-400 font-mono">
+                <div role="timer" className="text-5xl font-bold text-violet-400 font-mono">
                   {formatTime(sessionElapsed)}
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => setIsRunning(!isRunning)}
+                    onClick={timer.toggle}
                     className={`px-4 py-2 rounded-md font-medium text-sm transition-colors ${
-                      isRunning
+                      timer.isRunning
                         ? "bg-white/10 text-text-primary hover:bg-white/15"
                         : "bg-green-500 text-white hover:bg-green-600"
                     }`}
                   >
-                    {isRunning ? "⏸ Pause" : "▶ Resume"}
+                    {timer.isRunning ? "⏸ Pause" : "▶ Resume"}
                   </button>
                 </div>
               </div>
@@ -551,7 +604,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
                 <input
                   type="number"
                   value={metricValue}
-                  onChange={(e) => setMetricValue(e.target.value)}
+                  onChange={(e) => changeMetric(e.target.value)}
                   placeholder="Enter value"
                   className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
                 />
@@ -577,7 +630,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
                   {FEELINGS.map((f) => (
                     <button
                       key={f.key}
-                      onClick={() => setFeeling(f.key)}
+                      onClick={() => changeFeeling(f.key)}
                       className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                         feeling === f.key
                           ? "bg-violet-500 text-white"
@@ -600,7 +653,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
                 <input
                   type="number"
                   value={metricValue}
-                  onChange={(e) => setMetricValue(e.target.value)}
+                  onChange={(e) => changeMetric(e.target.value)}
                   placeholder="Enter value"
                   className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
                 />
@@ -613,7 +666,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
                 <label className="text-xs font-medium text-text-muted">Notes (optional)</label>
                 <textarea
                   value={reflectionNotes}
-                  onChange={(e) => setReflectionNotes(e.target.value)}
+                  onChange={(e) => changeNotes(e.target.value)}
                   placeholder="Any thoughts or details?"
                   className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors resize-none h-20"
                 />
@@ -648,8 +701,24 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
 
       {/* ─── ACTION BUTTONS ────── */}
+
+      {/* CLOSE CONFIRMATION (replaces the actions; see uiStore.requestCloseModal) */}
+      {closeConfirm && (
+        <CloseSessionConfirm
+          elapsedLabel={formatTime(sessionElapsed)}
+          isRunning={timer.isRunning}
+          keepRef={keepSessionRef}
+          onKeep={keepSessionAndClose}
+          onDiscard={discardSessionAndClose}
+          onBack={cancelCloseConfirm}
+        />
+      )}
+
+      {!closeConfirm && (
+      <>
 
       {/* PREPARE PHASE */}
       {phase === "prepare" && (
@@ -764,9 +833,9 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           </button>
           <button
             onClick={() => {
-              // Keep already-saved items; only reset session/reflection scratch state.
+              // Keep already-saved items; only reset reflection scratch state
+              // (the saved session was already cleared from sessionStore).
               setPhase("prepare");
-              setSessionElapsed(0);
               setFeeling(null);
               setReflectionNotes("");
               setMetricValue("");
@@ -776,6 +845,8 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
             Add more
           </button>
         </div>
+      )}
+      </>
       )}
     </div>
   );

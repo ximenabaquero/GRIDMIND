@@ -3,15 +3,19 @@ import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Track, Cell } from "@/app/lib/types";
 
+/** State of an unsaved session started on this cell (null: none). */
+export type CellSessionState = "running" | "paused" | null;
+
 interface GridCellProps {
   track: Track;
   cell: Cell;
   isToday?: boolean;
   isBonus?: boolean;
+  sessionState?: CellSessionState;
   onClick: () => void;
 }
 
-export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellProps) {
+export function GridCell({ track, cell, isToday, isBonus, sessionState = null, onClick }: GridCellProps) {
   const isDone = cell.status === "done";
   const isGhost = cell.status === "ghost";
   const dimmed = isBonus && !isDone && !isGhost;
@@ -154,6 +158,28 @@ export function GridCell({ track, cell, isToday, isBonus, onClick }: GridCellPro
             />
           ))}
         </div>
+      )}
+
+      {/* Active session indicator: pulses while running, steady while paused */}
+      {sessionState && (
+        <>
+          <span
+            aria-hidden="true"
+            data-session-indicator={sessionState}
+            className="pointer-events-none absolute top-1 right-1 flex h-1.5 w-1.5"
+          >
+            {sessionState === "running" && (
+              <span className="absolute inline-flex h-full w-full rounded-full bg-white/80 motion-safe:animate-ping" />
+            )}
+            <span
+              className={`relative inline-flex h-1.5 w-1.5 rounded-full ${sessionState === "running" ? "bg-white" : "bg-white/60"}`}
+              style={{ boxShadow: `0 0 4px ${track.color}` }}
+            />
+          </span>
+          <span className="sr-only">
+            {sessionState === "running" ? "Session in progress" : "Session paused"}
+          </span>
+        </>
       )}
 
       {/* Ghost overlay */}
