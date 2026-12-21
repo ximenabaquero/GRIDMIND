@@ -3,7 +3,7 @@
 // so the main flows can be screenshotted without authenticating. Production answers a real 404 (see layout.tsx).
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
-import type { Track, Cell } from "@/app/lib/types";
+import type { Track, Cell, BossResultData } from "@/app/lib/types";
 import { getWeekId } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
@@ -112,9 +112,9 @@ const dayTasks: DayTask[] = [
 ];
 const dayStatuses: DayStatus[] = [{ track: trackTask, status: "done" }];
 
-const bossVictory = { won: true, pct: 100, doneCells: 24, totalTarget: 24, weekId: WEEK_ID, boss: { name: "La Procrastinación", emoji: "😈", flavor: "" } };
-const bossWounded = { won: false, pct: 78, doneCells: 18, totalTarget: 24, weekId: WEEK_ID, boss: { name: "La Distracción", emoji: "😵‍💫", flavor: "" } };
-const bossDefeat = { won: false, pct: 45, doneCells: 10, totalTarget: 24, weekId: WEEK_ID, boss: { name: "El Cansancio", emoji: "💀", flavor: "" } };
+const bossVictory: BossResultData = { weekId: WEEK_ID, pct: 100, tier: "victory", doneCells: 24, totalTarget: 24 };
+const bossWounded: BossResultData = { weekId: WEEK_ID, pct: 75, tier: "wounded", doneCells: 18, totalTarget: 24 };
+const bossDefeat: BossResultData = { weekId: WEEK_ID, pct: 42, tier: "defeat", doneCells: 10, totalTarget: 24 };
 
 function Btn({ id, onClick, children }: { id: string; onClick: () => void; children: React.ReactNode }) {
   return (

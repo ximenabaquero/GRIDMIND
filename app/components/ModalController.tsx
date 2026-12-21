@@ -54,13 +54,7 @@ export function ModalController() {
       <Modal
         open={modal?.kind === "bossResult"}
         onClose={closeModal}
-        title={
-          modal?.kind === "bossResult"
-            ? modal.data.won
-              ? "Batalla semanal"
-              : "Batalla semanal"
-            : undefined
-        }
+        title={modal?.kind === "bossResult" ? "Batalla semanal" : undefined}
       >
         {modal?.kind === "bossResult" && <BossResultModal data={modal.data} />}
       </Modal>

@@ -12,7 +12,8 @@ por día.
 - **Grid semanal** con navegación entre semanas. Las celdas vacías de semanas pasadas se marcan
   como "fantasma".
 - **Gamificación**: rachas por track y un "jefe" semanal cuyo resultado (victoria, herido o
-  derrota) depende del % de celdas completadas.
+  derrota) depende del % de celdas completadas. Cada semana terminada se cierra en Supabase y su
+  resultado se muestra una sola vez, en cualquier dispositivo.
 - **Calendario mensual** con las tareas y los hábitos completados de cada día.
 - Login con **Google** (Supabase Auth). Al cargar, si el usuario no tiene ningún track, se crean
   tres de ejemplo (Guitar, Gym, University).
@@ -35,7 +36,7 @@ por día.
   - El proveedor **Google** activado en *Authentication → Providers*.
   - La URL de la app (p. ej. `http://localhost:3000`) permitida en *Authentication → URL
     Configuration*: tras el login, Supabase redirige a `window.location.origin`.
-  - Las tablas `tracks` y `cells`, creadas con `supabase/schema.sql` (ver
+  - Las tablas `tracks`, `cells` y `boss_results`, creadas con `supabase/schema.sql` (ver
     [Base de datos](#base-de-datos)).
 
 ## Configuración
@@ -120,11 +121,21 @@ y `order`.
 `items` y [`20261221_03`](supabase/migrations/20261221_03_drop_cells_tasks.sql) la borra (solo
 después de desplegar el código que ya no la usa).
 
+**`boss_results`** (el jefe semanal): `user_id`, `week_id`, `pct`, `tier` (`victory`, `wounded` o
+`defeat`), `done_cells`, `total_target`, `resolved_at` y `seen_at` (nulo hasta que se muestra el
+resultado). Una fila por usuario y semana ISO **terminada**, clave primaria `(user_id, week_id)`. La
+app la calcula a partir de `cells` al cargar (`app/lib/bossResults.ts`) y nunca guarda la semana en
+curso; si la tabla aún no existe, la app sigue funcionando sin el historial.
+
+Para añadir una tabla a un proyecto que ya existe, ejecuta en el *SQL Editor* su migración de
+[`supabase/migrations/`](supabase/migrations/) (por ahora, `20261221_01_boss_results.sql`). Cada
+migración se puede ejecutar más de una vez, y `schema.sql` ya las incluye al final.
+
 Notas:
 
-- Las fechas (`created_at`, `archived_at`, `completed_at`) se guardan como **milisegundos**
-  (`Date.now()`), no como `timestamp`.
-- **RLS** está activo en ambas tablas: cada usuario solo puede leer y escribir sus propias filas
+- Las fechas (`created_at`, `archived_at`, `completed_at`, `resolved_at`, `seen_at`) se guardan
+  como **milisegundos** (`Date.now()`), no como `timestamp`.
+- **RLS** está activo en todas las tablas: cada usuario solo puede leer y escribir sus propias filas
   (`user_id = auth.uid()`), y los visitantes sin sesión no tienen acceso. No dependas solo de los
   filtros que hace el cliente.
 - Una celda solo puede apuntar a un track del mismo usuario (clave foránea `(user_id, track_id)`).
