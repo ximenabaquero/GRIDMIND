@@ -19,7 +19,9 @@ cada día.
 - **Tailwind CSS v4** (tema inline en `app/globals.css` vía `@theme`, sin `tailwind.config`)
 - **Framer Motion 12** para animaciones
 - Alias de import: `@/*` → raíz del repo. Todo vive bajo `app/` (no hay `src/`).
-- Scripts: `dev`, `build`, `start`, `lint`. **No hay framework de tests.**
+- Scripts: `dev`, `build`, `start`, `lint`, `test` (Vitest, una pasada), `test:watch`.
+- Tests unitarios (Vitest 4) de la lógica pura en `app/lib/__tests__/`, con la zona horaria fijada
+  a `America/Bogota` en `vitest.config.ts`. CI en `.github/workflows/ci.yml`.
 
 ## Layout
 
@@ -93,11 +95,15 @@ cada día.
 
 Al tocar código cercano, prefiere **corregir** estos puntos (o al menos no empeorarlos).
 
-## Verificación (no hay tests)
+## Verificación
 
 - `npm run lint` — ESLint 9 + `eslint-config-next` (incluye las reglas del React Compiler). Está en
   0 errores / 0 avisos: mantenlo así y no uses `eslint-disable` para esconder errores.
-- `npm run build` — compila Next.js/TypeScript; es la red de seguridad principal.
+- `npx tsc --noEmit` — comprobación de tipos (incluye los tests).
+- `npm test` — tests unitarios de `app/lib/__tests__/` (semanas ISO, `getTodayLocal`, rachas,
+  `deriveItemStatus`, umbrales del jefe). Si tocas esa lógica, añade o ajusta su test.
+- `npm run build` — compila Next.js/TypeScript.
+- CI (GitHub Actions) ejecuta eslint, tsc, tests y build en cada PR y push a `main`.
 - Prueba manual: `npm run dev` en http://localhost:3000.
 
 ## Docs de diseño a respetar

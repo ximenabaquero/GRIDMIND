@@ -25,11 +25,12 @@ por día.
   Postgres y autenticación con Google
 - [Tailwind CSS v4](https://tailwindcss.com) (tema en `app/globals.css`, sin `tailwind.config`)
 - [Framer Motion 12](https://motion.dev) para animaciones
-- ESLint 9 con `eslint-config-next`. **No hay framework de tests.**
+- ESLint 9 con `eslint-config-next`
+- [Vitest 4](https://vitest.dev) para los tests unitarios de la lógica pura (`app/lib/__tests__/`)
 
 ## Requisitos
 
-- **Node.js ≥ 20.9** (mínimo de Next.js 16) y npm.
+- **Node.js ≥ 20.19** y npm (Next.js 16 pide ≥ 20.9; Vitest 4, con Vite 8, pide ^20.19 o ≥ 22.12).
 - Un proyecto de **Supabase** con:
   - El proveedor **Google** activado en *Authentication → Providers*.
   - La URL de la app (p. ej. `http://localhost:3000`) permitida en *Authentication → URL
@@ -74,6 +75,15 @@ una carpeta profunda. Clona el repo en una ruta corta, por ejemplo `C:\dev\gridm
 | `npm run start` | Sirve el build de producción |
 | `npm run lint` | ESLint (`eslint-config-next`, incluidas las reglas de React Compiler) |
 | `npx tsc --noEmit` | Solo comprobación de tipos |
+| `npm test` | Tests unitarios con Vitest (una pasada) |
+| `npm run test:watch` | Vitest en modo watch |
+
+Los tests fijan la zona horaria a `America/Bogota` (UTC-5) en `vitest.config.ts`, así que dan el
+mismo resultado en cualquier máquina.
+
+**CI** (`.github/workflows/ci.yml`): en cada pull request y en cada push a `main`, GitHub Actions
+ejecuta con Node 20 `npx eslint .`, `npx tsc --noEmit`, `npm test` y `npx next build` (este con
+valores de ejemplo para las variables de Supabase).
 
 ### Herramientas de QA (solo desarrollo)
 

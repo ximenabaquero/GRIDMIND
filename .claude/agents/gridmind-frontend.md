@@ -54,5 +54,5 @@ copiar el estilo local.
 
 ## Verificación
 
-Tras editar, corre `npm run lint` y `npm run build`. No hay tests; si el cambio tiene superficie
-visible, sugiere probar en `npm run dev`.
+Tras editar, corre `npm run lint`, `npm test` y `npm run build`. No hay tests de componentes; si
+el cambio tiene superficie visible, sugiere probar en `npm run dev`.
