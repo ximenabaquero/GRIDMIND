@@ -1,6 +1,6 @@
 "use client";
 // Dev-only QA harness. Renders real GridMind components with mock data (no Supabase),
-// so the main flows can be screenshotted without authenticating. Excluded from prod by AuthGate.
+// so the main flows can be screenshotted without authenticating. Production answers a real 404 (see layout.tsx).
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
 import type { Track, Cell } from "@/app/lib/types";
@@ -117,7 +117,8 @@ const bossWounded = { won: false, pct: 78, doneCells: 18, totalTarget: 24, weekI
 const bossDefeat = { won: false, pct: 45, doneCells: 10, totalTarget: 24, weekId: WEEK_ID, boss: { name: "El Cansancio", emoji: "💀", flavor: "" } };
 
 export default function PreviewPage() {
-  // Dev-only harness: never served by a production build.
+  // Dev-only harness: never served by a production build (layout.tsx already 404s on the
+  // server; this is a second guard).
   if (process.env.NODE_ENV === "production") notFound();
   const [seeded, setSeeded] = useState(false);
   const [showDay, setShowDay] = useState(false);

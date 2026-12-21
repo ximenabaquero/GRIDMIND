@@ -17,10 +17,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Dev-only QA harness: /preview renders components with mock data, no auth.
-  if (
-    process.env.NODE_ENV !== "production" &&
-    pathname?.startsWith("/preview")
-  ) {
+  // In production app/preview/layout.tsx (a Server Component) replaces this
+  // subtree with notFound(), so there is nothing to gate: rendering it lets that
+  // 404 reach the server render, which then answers a real HTTP 404 (behind the
+  // spinner/login screen below the response would be a 200).
+  if (pathname?.startsWith("/preview")) {
     return <>{children}</>;
   }
 

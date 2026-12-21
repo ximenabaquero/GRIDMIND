@@ -210,20 +210,32 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const buildReflection = (): Reflection | undefined => {
     if (!hasReflection) return undefined;
 
+    // The saved reflection replaces the stored one, so a field left blank this
+    // time (BPM, notes, feeling) keeps the value of the previous session instead
+    // of being wiped. Only defined values are set: an `undefined` key would
+    // still count as "has a reflection".
+    const previous = cell.reflection;
     const reflection: Reflection = {};
 
     if (config.reflectionFields.hasRating) {
-      reflection.rating = feeling ? FEELINGS.find((f) => f.key === feeling)!.rating : 3;
-      if (feeling) reflection.feeling = feeling;
+      if (feeling) {
+        reflection.rating = FEELINGS.find((f) => f.key === feeling)!.rating;
+        reflection.feeling = feeling;
+      } else {
+        reflection.rating = previous?.rating ?? 3;
+        if (previous?.feeling) reflection.feeling = previous.feeling;
+      }
     }
 
     if (config.reflectionFields.hasNotes) {
-      reflection.notes = reflectionNotes.trim() || undefined;
+      const notes = reflectionNotes.trim() || previous?.notes;
+      if (notes) reflection.notes = notes;
     }
 
-    if (config.reflectionFields.hasMetric && metricValue) {
-      const parsed = Number(metricValue);
-      if (Number.isFinite(parsed)) reflection.metric = parsed;
+    if (config.reflectionFields.hasMetric) {
+      const parsed = metricValue.trim() === "" ? NaN : Number(metricValue);
+      const metric = Number.isFinite(parsed) ? parsed : previous?.metric;
+      if (metric !== undefined) reflection.metric = metric;
     }
 
     return Object.keys(reflection).length > 0 ? reflection : undefined;
