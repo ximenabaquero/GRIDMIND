@@ -1,11 +1,9 @@
 "use client";
 import { create } from "zustand";
 import type { Cell, Session, Item, Reflection } from "@/app/lib/types";
-import { getWeekId, offsetWeek, isWeekBefore } from "@/app/lib/types";
+import { getWeekId, offsetWeek } from "@/app/lib/types";
 import { getCellsForWeek, markCellDone, markCellEmpty, upsertCell, updateCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
 import { useTrackStore } from "@/app/store/trackStore";
-import { useUIStore } from "@/app/store/uiStore";
-import { getBossForWeek } from "@/app/features/boss/bosses";
 import { clearStaleBossResults } from "@/app/lib/bossResults";
 import { toast } from "@/app/store/toastStore";
 
@@ -92,45 +90,6 @@ export const useGridStore = create<GridState>((set, get) => ({
 
   // Navigation is synchronous: weekId updates instantly, cells load in background
   goToWeek: (weekId) => {
-    const currentWeekId = get().weekId;
-    const todayWeekId = getWeekId(new Date());
-
-    // Only a week that has already ended can be settled: never compute,
-    // store or show the boss result of a week that is still in progress.
-    const weekHasEnded = isWeekBefore(currentWeekId, todayWeekId);
-
-    // Show boss result when navigating away from the current real week
-    if (
-      typeof window !== "undefined" &&
-      currentWeekId === todayWeekId &&
-      weekId !== currentWeekId &&
-      weekHasEnded
-    ) {
-      const storageKey = `boss_result_${currentWeekId}`;
-      if (!localStorage.getItem(storageKey)) {
-        const cells = get().cells;
-        const tracks = useTrackStore.getState().tracks;
-        const doneCells = Object.values(cells).filter(
-          (c) => c.weekId === currentWeekId && c.status === "done"
-        ).length;
-        const totalTarget = tracks.filter((t) => !t.archivedAt).reduce((s, t) => s + t.weeklyTarget, 0);
-        if (totalTarget > 0) {
-          const boss = getBossForWeek(currentWeekId);
-          const pct = Math.round((doneCells / totalTarget) * 100);
-          const resultData: import("@/app/lib/types").BossResultData = {
-            won: pct >= 100,
-            pct,
-            doneCells,
-            totalTarget,
-            weekId: currentWeekId,
-            boss,
-          };
-          localStorage.setItem(storageKey, JSON.stringify(resultData));
-          useUIStore.getState().openBossResultModal(resultData);
-        }
-      }
-    }
-
     // loadWeek reports its own errors; this only catches the unexpected.
     get().loadWeek(weekId).catch((err) => {
       console.error(`[gridStore] Failed to load week ${weekId}:`, err);
