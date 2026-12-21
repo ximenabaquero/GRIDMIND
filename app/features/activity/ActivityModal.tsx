@@ -6,10 +6,12 @@ import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { useTrackStore } from "@/app/store/trackStore";
 import { nanoid } from "@/app/lib/nanoid";
+import { checkAllItems, countPendingItems } from "@/app/lib/cellStatus";
 import { useSessionTimer } from "./useSessionTimer";
 import { CloseSessionConfirm } from "./CloseSessionConfirm";
 import { ActiveSessionNotice } from "./ActiveSessionNotice";
 import { openActiveSessionModal } from "./openActiveSession";
+import { PendingItemsConfirm } from "./PendingItemsConfirm";
 
 interface ActivityModalProps {
   track: Track;
@@ -36,6 +38,7 @@ type Feeling = "rough" | "solid" | "flow";
 /** Exactly what a save sends, kept so "Retry" re-sends the same data. */
 type SavePayload =
   | { kind: "task"; items: Item[]; reflection?: Reflection }
+  | { kind: "items"; items: Item[] } // checklist saved without completing (done rule)
   | { kind: "session"; session: Session; reflection?: Reflection };
 
 const FEELINGS: { key: Feeling; label: string; rating: 1 | 3 | 5 }[] = [
@@ -91,7 +94,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const isTaskBased = config.kind === "task-based";
   const hasReflection = config.reflectionLevel !== "none";
 
-  const { completeSessionCell, completeTaskCell } = useGridStore();
+  const { completeSessionCell, completeTaskCell, saveTasks } = useGridStore();
   const { closeModal, requestCloseModal, closeConfirm, cancelCloseConfirm } = useUIStore();
 
   // Session timer: persisted (activeSessionStore), elapsed time derived from timestamps.
@@ -112,6 +115,9 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const [saving, setSaving] = useState(false);
   const [pendingSave, setPendingSave] = useState<SavePayload | null>(null);
   const [openingSession, setOpeningSession] = useState(false);
+  // Completing a task cell with unchecked items asks first (done rule): what
+  // to do once they're checked, "reflect" or "save".
+  const [pendingConfirm, setPendingConfirm] = useState<"reflect" | "save" | null>(null);
 
   // Task-based state
   const [items, setItems] = useState<Item[]>(cell.items ?? []);
@@ -134,6 +140,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
   const focusBeforeConfirmRef = useRef<HTMLElement | null>(null);
   const wasConfirmingRef = useRef(false);
   const startButtonRef = useRef<HTMLButtonElement>(null);
+  const taskDoneRef = useRef<HTMLButtonElement>(null);
   const focusStartRef = useRef(false);
 
   // ─── Validation ───────────────────────────────────────────────────────────
@@ -338,8 +345,11 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
     setErrorMsg("");
     try {
       if (payload.kind === "task") {
-        // Persist items and force the cell done + reflection in one write.
+        // Persist items, the status (done: every item is checked) and the reflection in one write.
         await completeTaskCell(track.id, cell.dayIndex, payload.items, payload.reflection);
+      } else if (payload.kind === "items") {
+        // The checklist as it is: the status follows its items (in progress).
+        await saveTasks(track.id, cell.dayIndex, payload.items);
       } else {
         // Persist session and force the cell done (never toggles it off).
         await completeSessionCell(track.id, cell.dayIndex, payload.session, payload.reflection);
@@ -369,6 +379,12 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
     }
 
     if (isTaskBased) {
+      if (countPendingItems(items) > 0) {
+        // Done rule: ask first (the question shows in the capture phase).
+        setPhase("capture");
+        setPendingConfirm("save");
+        return;
+      }
       void saveActivity({ kind: "task", items, reflection: buildReflection() });
       return;
     }
@@ -384,6 +400,30 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
 
   const retrySave = () => {
     if (pendingSave) void saveActivity(pendingSave);
+  };
+
+  // ─── Pending items (done rule, app/lib/cellStatus.ts) ────────────────────
+  // A task cell with items is done only when every item is checked.
+
+  const requestTaskCompletion = (next: "reflect" | "save") => {
+    if (countPendingItems(items) > 0) setPendingConfirm(next);
+    else if (next === "reflect") setPhase("reflect");
+    else completeActivity();
+  };
+  const checkPendingAndComplete = () => {
+    const checked = checkAllItems(items, Date.now());
+    setItems(checked);
+    setPendingConfirm(null);
+    if (pendingConfirm === "reflect") setPhase("reflect");
+    else void saveActivity({ kind: "task", items: checked, reflection: buildReflection() });
+  };
+  const saveWithoutCompleting = () => {
+    setPendingConfirm(null);
+    void saveActivity({ kind: "items", items });
+  };
+  const backFromPending = () => {
+    setPendingConfirm(null);
+    setTimeout(() => taskDoneRef.current?.focus(), 0);
   };
 
   // ─── Render ──────────────────────────────────────────────────────────────
@@ -405,8 +445,8 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           shown, so the running timer stays visible but can't be focused. */}
       <div
         ref={contentRef}
-        inert={closeConfirm}
-        className={`flex flex-col gap-4 transition-opacity ${closeConfirm ? "opacity-40" : ""}`}
+        inert={closeConfirm || pendingConfirm !== null}
+        className={`flex flex-col gap-4 transition-opacity ${closeConfirm || pendingConfirm ? "opacity-40" : ""}`}
       >
       {/* ─── HEADER ─────────────────────────────────────────────────────── */}
       {(headerStatus || phase === "saved") && (
@@ -817,13 +857,22 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
         </div>
       )}
 
+      {/* CAPTURE PHASE - TASK BASED: PENDING ITEMS (replaces the actions) */}
+      {phase === "capture" && isTaskBased && pendingConfirm && (
+        <PendingItemsConfirm
+          count={countPendingItems(items)}
+          onCheckAll={checkPendingAndComplete}
+          onSaveProgress={saveWithoutCompleting}
+          onBack={backFromPending}
+        />
+      )}
+
       {/* CAPTURE PHASE - TASK BASED */}
-      {phase === "capture" && isTaskBased && (
+      {phase === "capture" && isTaskBased && !pendingConfirm && (
         <div className="flex gap-2">
           <button
-            onClick={() =>
-              hasReflection ? setPhase("reflect") : completeActivity()
-            }
+            ref={taskDoneRef}
+            onClick={() => requestTaskCompletion(hasReflection ? "reflect" : "save")}
             className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             disabled={!canComplete()}
           >
@@ -831,7 +880,7 @@ export function ActivityModal({ track, cell }: ActivityModalProps) {
           </button>
           {hasReflection && config.reflectionLevel === "optional" && (
             <button
-              onClick={completeActivity}
+              onClick={() => requestTaskCompletion("save")}
               disabled={!canComplete()}
               className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >

@@ -1,11 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
-import { deriveItemStatus } from "@/app/db/queries/cells";
+import { describe, expect, it } from "vitest";
+import { deriveItemStatus } from "@/app/lib/cellStatus";
 import type { CellStatus, Item } from "@/app/lib/types";
-
-// cells.ts imports the Supabase client, which app/lib/supabase.ts creates at import time
-// from NEXT_PUBLIC_* env vars. deriveItemStatus is pure, so replace the client with a stub
-// (vi.mock is hoisted above the imports).
-vi.mock("@/app/lib/supabase", () => ({ supabase: {} }));
 
 const item = (id: string, done: boolean): Item => ({ id, text: `item ${id}`, done });
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { computeStreak } from "@/app/lib/streaks";
+import {
+  applyCellsToDoneIndex,
+  computeStreak,
+  computeStreaks,
+  indexDoneCells,
+  STREAK_MAX_WEEKS,
+  streakWindowStart,
+} from "@/app/lib/streaks";
 import { offsetWeek, type Cell, type CellStatus } from "@/app/lib/types";
 
 const TRACK = "trk";
@@ -128,5 +135,93 @@ describe("computeStreak", () => {
     const doneByWeek: Record<string, number> = { [CURRENT]: 3 };
     for (let i = 1; i <= 60; i++) doneByWeek[offsetWeek(CURRENT, -i)] = 3;
     expect(computeStreak(history(doneByWeek), TARGET, CURRENT)).toBe(53);
+  });
+});
+
+describe("streakWindowStart", () => {
+  it("is 52 weeks before the current week, across years and 2026-W53", () => {
+    expect(STREAK_MAX_WEEKS).toBe(52);
+    expect(streakWindowStart("2026-W52")).toBe("2025-W52");
+    expect(streakWindowStart("2027-W02")).toBe("2026-W03");
+  });
+
+  it("drops no week that can count: history before it never changes a streak", () => {
+    // 60 consecutive finished weeks met + the current week met (the 52-week cap test above)
+    const doneByWeek: Record<string, number> = { [CURRENT]: 3 };
+    for (let i = 1; i <= 60; i++) doneByWeek[offsetWeek(CURRENT, -i)] = 3;
+    const all = history(doneByWeek);
+    const start = streakWindowStart(CURRENT);
+    const windowed = all.filter((c) => c.weekId >= start); // the query's gte("week_id", start)
+    expect(windowed.length).toBeLessThan(all.length);
+    expect(computeStreak(windowed, TARGET, CURRENT)).toBe(computeStreak(all, TARGET, CURRENT));
+  });
+});
+
+describe("computeStreaks (one history for every track)", () => {
+  const OTHER = "trk2";
+  const mixed: Cell[] = [
+    ...history({ "2026-W49": 3, "2026-W50": 3, "2026-W51": 3, "2026-W52": 1 }),
+    // another track: 2 per week, target 2; W50 below it
+    ...["2026-W48", "2026-W49", "2026-W51"].flatMap((weekId) =>
+      [0, 1].map((dayIndex): Cell => ({ id: `${OTHER}_${weekId}_${dayIndex}`, trackId: OTHER, weekId, dayIndex, status: "done" }))
+    ),
+    { id: `${OTHER}_2026-W50_0`, trackId: OTHER, weekId: "2026-W50", dayIndex: 0, status: "done" },
+    { id: `${OTHER}_2026-W50_1`, trackId: OTHER, weekId: "2026-W50", dayIndex: 1, status: "in-progress" },
+  ];
+  const tracks = [
+    { id: TRACK, weeklyTarget: TARGET },
+    { id: OTHER, weeklyTarget: 2 },
+    { id: "empty-track", weeklyTarget: 1 },
+  ];
+  const index = applyCellsToDoneIndex({}, mixed);
+
+  it("gives each track exactly computeStreak's result", () => {
+    const streaks = computeStreaks(index, tracks, CURRENT);
+    for (const t of tracks) {
+      expect(streaks[t.id]).toBe(computeStreak(mixed.filter((c) => c.trackId === t.id), t.weeklyTarget, CURRENT));
+    }
+    expect(streaks).toEqual({ [TRACK]: 3, [OTHER]: 1, "empty-track": 0 });
+  });
+
+  it("only indexes done cells", () => {
+    expect(Object.keys(index)).toHaveLength(mixed.filter((c) => c.status === "done").length);
+    expect(index[`${OTHER}_2026-W50_1`]).toBeUndefined();
+  });
+
+  it("indexDoneCells builds the same index from the query's rows", () => {
+    const rows = mixed.filter((c) => c.status === "done").map(({ id, trackId, weekId }) => ({ id, trackId, weekId }));
+    expect(indexDoneCells(rows)).toEqual(index);
+  });
+
+  it("ignores done cells of tracks it isn't asked about (archived tracks)", () => {
+    expect(computeStreaks(index, [{ id: OTHER, weeklyTarget: 2 }], CURRENT)).toEqual({ [OTHER]: 1 });
+  });
+});
+
+describe("applyCellsToDoneIndex (local updates from the grid)", () => {
+  const base = applyCellsToDoneIndex({}, history({ "2026-W51": 3, "2026-W52": 2 }));
+  const streak = (index: ReturnType<typeof applyCellsToDoneIndex>) =>
+    computeStreaks(index, [{ id: TRACK, weeklyTarget: TARGET }], CURRENT)[TRACK];
+
+  it("a cell marked done is added: the current week reaches the target", () => {
+    expect(streak(base)).toBe(1);
+    const next = applyCellsToDoneIndex(base, [cell("2026-W52", 5, "done")]);
+    expect(streak(next)).toBe(2);
+    expect(base[`${TRACK}_2026-W52_5`]).toBeUndefined(); // base untouched
+  });
+
+  it("a done cell set back to in-progress or empty is removed", () => {
+    expect(streak(applyCellsToDoneIndex(base, [cell("2026-W51", 0, "in-progress")]))).toBe(0);
+    expect(streak(applyCellsToDoneIndex(base, [cell("2026-W51", 0, "empty")]))).toBe(0);
+  });
+
+  it("returns the same index when nothing changes (no re-render)", () => {
+    expect(applyCellsToDoneIndex(base, [cell("2026-W51", 0, "done"), cell("2026-W40", 3, "empty")])).toBe(base);
+    expect(applyCellsToDoneIndex(base, [])).toBe(base);
+  });
+
+  it("the last state of a cell wins when it comes more than once", () => {
+    const next = applyCellsToDoneIndex(base, [cell("2026-W52", 5, "done"), cell("2026-W52", 5, "empty")]);
+    expect(next[`${TRACK}_2026-W52_5`]).toBeUndefined();
   });
 });
