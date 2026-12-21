@@ -114,9 +114,11 @@ y `order`.
 
 **`cells`**: `id` (`${trackId}_${weekId}_${dayIndex}`), `user_id`, `track_id`, `week_id`
 (semana ISO, p. ej. `2026-W11`), `day_index` (0 = lunes … 6 = domingo), `status` (`empty`,
-`in-progress`, `done` o `ghost`), `completed_at`, `session`, `items`, `tasks` y `reflection`
-(los cuatro últimos en JSON). `tasks` es una columna legacy que el código sigue escribiendo con el
-mismo contenido que `items`.
+`in-progress`, `done` o `ghost`), `completed_at`, `session`, `items` y `reflection` (los tres
+últimos en JSON). La columna legada `tasks` ya no se escribe: la migración
+[`20261221_02`](supabase/migrations/20261221_02_cells_items_backfill.sql) copia su contenido a
+`items` y [`20261221_03`](supabase/migrations/20261221_03_drop_cells_tasks.sql) la borra (solo
+después de desplegar el código que ya no la usa).
 
 Notas:
 

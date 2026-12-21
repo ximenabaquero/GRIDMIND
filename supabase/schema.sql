@@ -38,8 +38,7 @@ create table if not exists public.cells (
                   check (status in ('empty', 'in-progress', 'done', 'ghost')),
   completed_at  bigint,                                   -- ms
   session       jsonb,                                    -- { duration, startedAt }
-  items         jsonb,                                    -- checklist
-  tasks         jsonb,                                    -- legacy: el código copia aquí `items`
+  items         jsonb,                                    -- checklist (la columna legada `tasks` ya no existe)
   reflection    jsonb,                                    -- { rating, feeling, notes, metric }
   -- La celda solo puede apuntar a un track del MISMO usuario.
   foreign key (user_id, track_id)

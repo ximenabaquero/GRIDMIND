@@ -25,10 +25,11 @@ function rowToCell(row: Record<string, unknown>): Cell {
     status: row.status as CellStatus,
     completedAt: (row.completed_at as number) ?? undefined,
     session: (row.session as Session) ?? undefined,
-    items:
-      (row.items as Item[] | undefined) ??
-      (row.tasks as Item[] | undefined) ??
-      undefined,
+    // The code reads and writes only `items`. Rows from before that column
+    // existed may still have their list only in the legacy `tasks` column:
+    // read it while the column is there (select * returns it until the
+    // migration 20261221_03 drops it; 20261221_02 copies it into `items`).
+    items: (row.items as Item[] | null | undefined) ?? (row.tasks as Item[] | null | undefined) ?? undefined,
     reflection: (row.reflection as Reflection) ?? undefined,
   };
 }
@@ -99,22 +100,12 @@ type CellWrite = (
   payload: Record<string, unknown>
 ) => PromiseLike<{ error: { code?: string; message?: string } | null }>;
 
-/** Runs a write on `cells`, retrying without the `items` column on legacy
- *  schemas that only have `tasks`. */
+/** Runs a write on `cells`. Lists go to `items` only: the legacy `tasks`
+ *  copy is no longer written (and there is no retry without `items` any more:
+ *  it would drop the list; migration 20261221_02 makes sure the column exists). */
 async function writeCellRow(data: Record<string, unknown>, write: CellWrite): Promise<void> {
   const { error } = await write(data);
-  if (!error) return;
-
-  const message = String(error.message ?? "");
-  if (message.includes("Could not find the 'items' column") || error.code === "PGRST204") {
-    const fallback = { ...data };
-    delete fallback.items;
-    const { error: fallbackError } = await write(fallback);
-    if (fallbackError) throw fallbackError;
-    return;
-  }
-
-  throw error;
+  if (error) throw error;
 }
 
 async function upsertCellRow(data: Record<string, unknown>): Promise<void> {
@@ -133,7 +124,6 @@ export async function upsertCell(cell: Cell): Promise<void> {
     completed_at: cell.completedAt ?? null,
     session: cell.session ?? null,
     items: cell.items ?? null,
-    tasks: cell.items ?? null,
     reflection: cell.reflection ?? null,
   });
 }
@@ -160,7 +150,6 @@ export async function markCellDone(
     completed_at: updated.completedAt ?? null,
     session: updated.session ?? null,
     items: updated.items ?? null,
-    tasks: updated.items ?? null,
     reflection: updated.reflection ?? null,
   });
   return updated;
@@ -185,7 +174,6 @@ export async function markCellEmpty(cell: Cell): Promise<Cell> {
     completed_at: null,
     session: null,
     items: updated.items ?? null,
-    tasks: updated.items ?? null,
     reflection: null,
   });
   return updated;
@@ -218,7 +206,7 @@ export async function ghostifyAllPastWeeks(currentWeekId: string): Promise<void>
 /** Saves a cell's checklist items without clobbering the rest of the row.
  *  The current row is read from the DB (callers may not have it, e.g. the
  *  calendar editing a week the grid isn't showing):
- *   - row exists → partial update of items/tasks, plus status/completed_at
+ *   - row exists → partial update of items, plus status/completed_at
  *     derived from the items unless `keepStatus`. session and reflection are
  *     never written.
  *   - no row → insert a new one.
@@ -241,7 +229,7 @@ export async function updateCellItems(
 
   if (row) {
     const existing = rowToCell(row);
-    const patch: Record<string, unknown> = { items, tasks: items };
+    const patch: Record<string, unknown> = { items };
     let status = existing.status;
     let completedAt = existing.completedAt;
     if (!keepStatus) {
@@ -268,7 +256,6 @@ export async function updateCellItems(
       status,
       completed_at: completedAt ?? null,
       items,
-      tasks: items,
     },
     (payload) => supabase.from("cells").insert(payload)
   );
