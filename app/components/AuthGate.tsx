@@ -3,13 +3,35 @@ import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/app/lib/supabase";
+import { toast } from "@/app/store/toastStore";
+
+async function signInWithGoogle() {
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  } catch (err) {
+    console.error("[AuthGate] Google sign-in failed:", err);
+    toast.error("No se pudo iniciar sesión con Google. Inténtalo de nuevo.");
+  }
+}
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSession(data.session))
+      .catch((err) => {
+        // Show the login screen instead of spinning forever.
+        console.error("[AuthGate] Failed to read the session:", err);
+        toast.error("No se pudo comprobar tu sesión. Vuelve a iniciar sesión.");
+        setSession(null);
+      });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, s) => {
       setSession(s);
     });
@@ -41,12 +63,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <p className="text-sm text-white/40">Tu semana, conquistada.</p>
         </div>
         <button
-          onClick={() =>
-            supabase.auth.signInWithOAuth({
-              provider: "google",
-              options: { redirectTo: window.location.origin },
-            })
-          }
+          onClick={signInWithGoogle}
           className="flex items-center gap-3 px-5 py-2.5 rounded-lg bg-white text-black text-sm font-medium hover:bg-white/90 transition-colors"
         >
           <svg width="18" height="18" viewBox="0 0 18 18">

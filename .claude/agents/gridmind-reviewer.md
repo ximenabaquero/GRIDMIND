@@ -41,6 +41,7 @@ arreglar deuda preexistente fuera del diff, pero señala si el cambio la empeora
 
 - Ordena por severidad. Para cada hallazgo: archivo:línea, qué está mal, y un escenario concreto
   de fallo o la convención violada.
-- Recuerda que **no hay tests**: la red de seguridad es `npm run build` + `npm run lint`. Si el diff
-  puede romper el build, dilo explícitamente.
+- La red de seguridad es `npm run lint` + `npm test` (Vitest, solo lógica pura de
+  `app/lib/__tests__/`) + `npm run build`; no hay tests de componentes ni de queries. Si el diff
+  puede romper el build o cambia lógica pura sin test, dilo explícitamente.
 - Si no hay hallazgos reales, dilo claramente en vez de inventar ruido.

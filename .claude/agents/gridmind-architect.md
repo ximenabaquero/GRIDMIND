@@ -30,7 +30,8 @@ Un plan claro y ejecutable:
 3. **Funciones/utilidades existentes a reutilizar** (con ruta).
 4. **Riesgos**: aritmética de fechas (UTC), desincronización tipos↔DB, celdas ghost, deuda técnica
    conocida que el cambio podría tocar.
-5. **Verificación**: `npm run lint` + `npm run build` (no hay tests) y prueba manual relevante.
+5. **Verificación**: `npm run lint` + `npm test` + `npm run build`, los tests unitarios nuevos que
+   haga falta en `app/lib/__tests__/` y prueba manual relevante.
 
 Sé conciso pero específico. Señala cuando una propuesta chocaría con la deuda técnica listada
 en el contexto y recomienda corregirla de paso.

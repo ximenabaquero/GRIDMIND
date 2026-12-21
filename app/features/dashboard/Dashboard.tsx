@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { isWeekBefore } from "@/app/lib/types";
-import { useTrackStore } from "@/app/store/trackStore";
+import { useTrackStore, TRACKS_LOAD_ERROR } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { BossCard } from "@/app/features/boss/BossCard";
 import { getTodayLocal } from "@/app/lib/today";
@@ -26,8 +26,34 @@ function DashboardSkeleton() {
   );
 }
 
+/** Shown instead of the stats when the tracks failed to load, so the page never sits
+ *  empty without a reason. Stays up (button busy) while a retry is in flight. */
+function TracksLoadError({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 bg-bg-surface border border-red-500/20 rounded-xl p-4">
+      <span
+        aria-hidden="true"
+        className="flex w-9 h-9 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400"
+      >
+        <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
+          <path d="M8 4.5v4M8 11.25v.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </span>
+      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="ml-auto px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait"
+      >
+        {retrying ? "Reintentando…" : "Reintentar"}
+      </button>
+    </div>
+  );
+}
+
 export function Dashboard() {
-  const { tracks, loaded } = useTrackStore();
+  const { tracks, status, error, retry } = useTrackStore();
   const { cells, weekId } = useGridStore();
 
   const stats = useMemo(() => {
@@ -57,7 +83,12 @@ export function Dashboard() {
     return { pct, doneCells: doneCells.length, totalTarget, practiceMinutes, remaining, weekState };
   }, [cells, tracks, weekId]);
 
-  if (!loaded) return <DashboardSkeleton />;
+  if (status === "error" || (status === "loading" && error)) {
+    return (
+      <TracksLoadError message={error ?? TRACKS_LOAD_ERROR} retrying={status === "loading"} onRetry={retry} />
+    );
+  }
+  if (status !== "ready") return <DashboardSkeleton />;
 
   const tiles = [
     {
