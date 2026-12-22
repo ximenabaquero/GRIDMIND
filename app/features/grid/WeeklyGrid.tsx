@@ -88,7 +88,7 @@ function WeekLoadError({ message, retrying, onRetry }: { message: string; retryi
 
 export function WeeklyGrid() {
   const { tracks, status: tracksStatus, load, reorder } = useTrackStore();
-  const { weekId, cells, loading, loadError, loadWeek, retryWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
+  const { weekId, cells, loading, loadError, retryWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
     useGridStore();
   const { openActivityModal, openAddTrackModal, openTrackTasksModal } = useUIStore();
 
@@ -108,16 +108,17 @@ export function WeeklyGrid() {
   // Sync when tracks load from DB
   useEffect(() => { setOrderedTracks(tracks); }, [tracks]);
 
-  // Load tracks + current week on mount. After a failure, reloading is up to the
-  // "Reintentar" button (Dashboard), not this effect.
+  // Load tracks on mount. After a failure, reloading is up to the "Reintentar" button
+  // (Dashboard), not this effect.
   useEffect(() => {
     if (tracksStatus === "idle") load();
   }, [tracksStatus, load]);
 
+  // Load the displayed week on mount, and only then: the store knows which one it is, so
+  // this doesn't depend on weekId (goToWeek already loads the week it opens).
   useEffect(() => {
-    loadWeek(weekId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    retryWeek();
+  }, [retryWeek]);
 
   const todayIndex = useCallback(() => {
     const today = getTodayLocal();
@@ -157,13 +158,13 @@ export function WeeklyGrid() {
             <button
               onClick={() => setIsReordering((v) => !v)}
               className={[
-                "sm:hidden whitespace-nowrap text-[10px] font-medium px-2 py-1 rounded-full border transition-colors",
+                "sm:hidden whitespace-nowrap text-[11px] font-medium px-2 py-1 rounded-full border transition-colors",
                 isReordering
                   ? "bg-violet-500/20 text-violet-300 border-violet-500/30"
                   : "bg-white/5 text-text-muted border-white/10 hover:text-text-primary",
               ].join(" ")}
             >
-              {isReordering ? "Done" : "Reorder"}
+              {isReordering ? "Listo" : "Reordenar"}
             </button>
           )
         }
@@ -171,7 +172,7 @@ export function WeeklyGrid() {
 
       {overplanning && (
         <div className="text-[11px] text-amber-400/70 bg-amber-400/5 border border-amber-400/15 rounded-md px-3 py-1.5">
-          Probability of suffering detected — {totalCells} squares this week.
+          Probabilidad de sufrimiento detectada: {totalCells} casillas esta semana.
         </div>
       )}
 
@@ -188,12 +189,12 @@ export function WeeklyGrid() {
         </div>
       ) : tracks.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-          <p className="text-text-muted text-sm">No tracks yet. Start by adding one.</p>
+          <p className="text-text-muted text-sm">Aún no tienes tracks. Empieza agregando uno.</p>
           <button
             onClick={openAddTrackModal}
             className="px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors"
           >
-            Add your first track →
+            Agrega tu primer track →
           </button>
         </div>
       ) : loadError ? (
