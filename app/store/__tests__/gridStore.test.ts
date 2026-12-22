@@ -183,3 +183,25 @@ describe("gridStore.loadWeek errors", () => {
     expect(messages()).toEqual([]);
   });
 });
+
+describe("gridStore.loadWeek and saves", () => {
+  it("a cell saved while its week loads isn't replaced by the older rows of that load", async () => {
+    const { getCells, useGridStore } = await setup();
+    const { saveCellItems } = await import("@/app/db/queries/cells");
+    const old = (id: string) => ({ id, text: id, done: false });
+    const stored: Cell = { ...cellOf(W51), status: "empty", items: [old("a")] };
+    const saved: Cell = { ...stored, items: [old("a"), old("scanned")] };
+    const other = cellOf(W51, 1);
+    vi.mocked(saveCellItems).mockResolvedValueOnce(saved);
+
+    const answer = deferred<Cell[]>();
+    getCells.mockReturnValueOnce(answer.promise);
+    const load = useGridStore.getState().loadWeek(W51);
+    await useGridStore.getState().saveTasksForWeek("t", W51, 0, saved.items ?? []);
+    answer.resolve([stored, other]); // read before the save
+    await load;
+
+    expect(useGridStore.getState()).toMatchObject({ loading: false, loadError: null });
+    expect(useGridStore.getState().cells).toEqual({ [saved.id]: saved, [other.id]: other });
+  });
+});

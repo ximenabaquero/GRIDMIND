@@ -19,3 +19,12 @@ export async function getUserId(): Promise<string> {
   if (!userId) throw new Error(NO_SESSION_ERROR);
   return userId;
 }
+
+/** The signed-in user's access token, to call our own API routes: the server
+ *  verifies it with Supabase. */
+export async function getAccessToken(): Promise<string> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session) throw new Error(NO_SESSION_ERROR);
+  return data.session.access_token;
+}
