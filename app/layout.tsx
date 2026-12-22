@@ -1,17 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { JetBrains_Mono, Silkscreen } from "next/font/google";
 import "./globals.css";
 import { AuthGate } from "@/app/components/AuthGate";
 import { Toaster } from "@/app/components/Toaster";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Bitmap face for titles, buttons, numbers and HUD labels. Without the metric-adjusted
+// fallback face: a glyph Silkscreen lacks falls through to the monospace body face (see
+// `font-pixel` in globals.css), not to an adjusted Arial.
+const silkscreen = Silkscreen({
+  variable: "--font-silkscreen",
+  weight: ["400", "700"],
   subsets: ["latin"],
+  adjustFontFallback: false,
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+// Body face: task text, descriptions and dialogs.
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  fallback: ["ui-monospace", "Cascadia Mono", "Consolas", "Menlo", "monospace"],
+  adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
@@ -21,7 +29,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0D0D0F",
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
 };
@@ -33,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className="dark">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className={`${silkscreen.variable} ${jetbrainsMono.variable}`}>
         <AuthGate>{children}</AuthGate>
         <Toaster />
       </body>

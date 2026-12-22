@@ -4,16 +4,47 @@
   /* Dark-only app: native controls (number spinners, selects, checkboxes) render dark too */
   color-scheme: dark;
 
-  --bg-base: #0D0D0F;
-  --bg-surface: #161618;
-  --bg-elevated: #1E1E22;
-  --border: #2A2A2E;
-  --border-subtle: #1E1E22;
-  /* WCAG contrast on bg-surface / bg-elevated: primary 15.9 / 14.6, secondary 7.1 / 6.5,
-     muted 4.95 / 4.55 (all ≥ 4.5:1 for normal text) */
-  --text-primary: #F0F0F2;
-  --text-secondary: #A1A1AA;
-  --text-muted: #85858F;
+  /* 16-bit RPG palette: pure black, lavender and violet, rose for danger and the boss's HP.
+     Every surface is black: a panel is told apart by its pixel frame, not by a fill. */
+  --bg-base: #000000;
+  --bg-surface: #000000;
+  --bg-elevated: #0B0914;
+  --border: #4B3F5C;
+  --border-subtle: #1E112A;
+  /* WCAG contrast on #000000 / #0B0914 (bg-elevated) / #1E112A (dim); normal text needs 4.5:1
+       text-primary   #FFFFFF  21.0 / 19.8 / 18.0
+       accent-soft    #E9E4FF  17.0 / 16.0 / 14.6
+       text-secondary #C4B5FD  11.4 / 10.7 /  9.7
+       accent         #A78BFA   7.7 /  7.3 /  6.6
+       text-muted     #8E84A8   6.0 /  5.7 /  5.2
+       danger         #F43F5E   5.7 /  5.4 /  4.9
+       accent-strong  #8B5CF6   5.0 /  4.7 /  4.2  (as text, only on the first two)
+     Never text: danger-strong #E11D48 (4.47 on black), border #4B3F5C (2.2), dim #1E112A (1.2);
+     they are fills, frames and empty slots.
+     Ink on fills: black on accent 7.7, on text-secondary 11.4, on danger 5.7; white on
+     accent-deep #4C1D95 10.9. White on accent is 2.7: never white text on a lavender fill. */
+  --text-primary: #FFFFFF;
+  --text-secondary: #C4B5FD;
+  --text-muted: #8E84A8;
+  --accent: #A78BFA;
+  --accent-strong: #8B5CF6;
+  --accent-soft: #E9E4FF;
+  --accent-deep: #4C1D95;
+  --accent-shadow: #2E1045;
+  --danger: #F43F5E;
+  --danger-strong: #E11D48;
+  --dim: #1E112A;
+
+  /* Pixel art as SVG data URIs, 1 art pixel = 2 CSS px, drawn with crispEdges.
+     Double frame (30×30, sliced at 10): outer line, black gap, inner line, corners cut in two steps. */
+  --px-frame-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 2h18v2h2v2h2v18h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z'/%3E%3Cpath fill='%23fff' d='M6 0h18v2H6zM6 28h18v2H6zM0 6h2v18H0zM28 6h2v18h-2zM4 2h2v2H4zM2 4h2v2H2zM24 2h2v2h-2zM26 4h2v2h-2zM2 24h2v2H2zM4 26h2v2H4zM26 24h2v2h-2zM24 26h2v2h-2z'/%3E%3Cpath fill='%23fff' d='M10 4h10v2H10zM10 24h10v2H10zM4 10h2v10H4zM24 10h2v10h-2zM8 6h2v2H8zM6 8h2v2H6zM20 6h2v2h-2zM22 8h2v2h-2zM6 20h2v2H6zM8 22h2v2H8zM22 20h2v2h-2zM20 22h2v2h-2z'/%3E%3C/svg%3E");
+  --px-frame-duo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 2h18v2h2v2h2v18h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z'/%3E%3Cpath fill='%23fff' d='M6 0h18v2H6zM6 28h18v2H6zM0 6h2v18H0zM28 6h2v18h-2zM4 2h2v2H4zM2 4h2v2H2zM24 2h2v2h-2zM26 4h2v2h-2zM2 24h2v2H2zM4 26h2v2H4zM26 24h2v2h-2zM24 26h2v2h-2z'/%3E%3Cpath fill='%23A78BFA' d='M10 4h10v2H10zM10 24h10v2H10zM4 10h2v10H4zM24 10h2v10h-2zM8 6h2v2H8zM6 8h2v2H6zM20 6h2v2h-2zM22 8h2v2h-2zM6 20h2v2H6zM8 22h2v2H8zM22 20h2v2h-2zM20 22h2v2h-2z'/%3E%3C/svg%3E");
+  --px-frame-lavender: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 2h18v2h2v2h2v18h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z'/%3E%3Cpath fill='%23A78BFA' d='M6 0h18v2H6zM6 28h18v2H6zM0 6h2v18H0zM28 6h2v18h-2zM4 2h2v2H4zM2 4h2v2H2zM24 2h2v2h-2zM26 4h2v2h-2zM2 24h2v2H2zM4 26h2v2H4zM26 24h2v2h-2zM24 26h2v2h-2z'/%3E%3Cpath fill='%234C1D95' d='M10 4h10v2H10zM10 24h10v2H10zM4 10h2v10H4zM24 10h2v10h-2zM8 6h2v2H8zM6 8h2v2H6zM20 6h2v2h-2zM22 8h2v2h-2zM6 20h2v2H6zM8 22h2v2H8zM22 20h2v2h-2zM20 22h2v2h-2z'/%3E%3C/svg%3E");
+  /* ▼ of a select (14×8), the two states of a checkbox "[ ]" / "[X]" (22×14) and the check of a done gem (18×14). */
+  --px-arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23A78BFA' d='M0 0h14v2H0zM2 2h10v2H2zM4 4h6v2H4zM6 6h2v2H6z'/%3E%3C/svg%3E");
+  --px-check-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23C4B5FD' d='M0 0h4v2H0zM18 0h4v2H18zM0 2h2v2H0zM20 2h2v2H20zM0 4h2v2H0zM20 4h2v2H20zM0 6h2v2H0zM20 6h2v2H20zM0 8h2v2H0zM20 8h2v2H20zM0 10h2v2H0zM20 10h2v2H20zM0 12h4v2H0zM18 12h4v2H18z'/%3E%3C/svg%3E");
+  --px-check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 0h4v2H0zM18 0h4v2H18zM0 2h2v2H0zM20 2h2v2H20zM0 4h2v2H0zM20 4h2v2H20zM0 6h2v2H0zM20 6h2v2H20zM0 8h2v2H0zM20 8h2v2H20zM0 10h2v2H0zM20 10h2v2H20zM0 12h4v2H0zM18 12h4v2H18z'/%3E%3Cpath fill='%23A78BFA' d='M6 2h2v2H6zM14 2h2v2H14zM8 4h2v2H8zM12 4h2v2H12zM10 6h2v2H10zM8 8h2v2H8zM12 8h2v2H12zM6 10h2v2H6zM14 10h2v2H14z'/%3E%3C/svg%3E");
+  --px-gem-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M14 0h2v2H14zM12 2h4v2H12zM0 4h2v2H0zM10 4h4v2H10zM0 6h4v2H0zM8 6h4v2H8zM2 8h8v2H2zM4 10h4v2H4z'/%3E%3Cpath fill='%234C1D95' d='M16 2h2v2H16zM14 4h2v2H14zM12 6h2v2H12zM10 8h2v2H10zM8 10h2v2H8zM6 12h2v2H6z'/%3E%3C/svg%3E");
 }
 
 @theme inline {
@@ -25,20 +56,66 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-shadow: var(--accent-shadow);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --color-dim: var(--dim);
+  /* The body face is monospace: `font-sans` and `font-mono` are the same family. */
+  --font-sans: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  /* Skeletons blink in two frames instead of fading. */
+  --animate-pulse: pixel-pulse 1s steps(1, end) infinite;
 }
+
+/* The colors of a pixel-box and a pixel-btn. Registered so they don't inherit: a button
+   inside a toned box keeps its own colors. */
+@property --box-frame { syntax: "<color>"; inherits: false; initial-value: #4B3F5C; }
+@property --box-fill { syntax: "<color>"; inherits: false; initial-value: #000000; }
+@property --btn-frame { syntax: "<color>"; inherits: false; initial-value: #FFFFFF; }
+@property --btn-fill { syntax: "<color>"; inherits: false; initial-value: #000000; }
+@property --btn-ink { syntax: "<color>"; inherits: false; initial-value: #FFFFFF; }
+@property --btn-shadow { syntax: "<color>"; inherits: false; initial-value: #4C1D95; }
+@property --btn-hover-fill { syntax: "<color>"; inherits: false; initial-value: #2E1045; }
+@property --btn-hover-ink { syntax: "<color>"; inherits: false; initial-value: #FFFFFF; }
 
 * {
   box-sizing: border-box;
 }
 
+/* Pixel art has no curves. Outside any layer, so it beats every rounded-* utility. */
+*, ::before, ::after {
+  border-radius: 0;
+}
+
 html, body {
   background: var(--bg-base);
   color: var(--text-primary);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  /* No code ligatures ("->", ">=") in interface text. */
+  font-variant-ligatures: none;
   -webkit-font-smoothing: antialiased;
   height: 100%;
+}
+
+::selection {
+  background: var(--accent-strong);
+  color: #FFFFFF;
+}
+
+/* One focus ring everywhere, also where a utility says outline-none (this is outside any
+   layer). Frames are drawn inside the box, never with clip-path: nothing cuts the ring. */
+:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Sprites, icons and pixelated emojis keep hard edges when scaled. */
+svg, canvas {
+  image-rendering: pixelated;
 }
 
 /* Prevent iOS auto-zoom on input focus */
@@ -48,13 +125,448 @@ input, textarea, select {
 
 /* Scrollbar minimalista */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border);
-  border-radius: 2px;
+  border-radius: 0;
+}
+
+/* The skeletons' blink (animate-pulse, see @theme) stops for whoever asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}
+
+@keyframes pixel-pulse {
+  0% { opacity: 1; }
+  50% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+/* Two frames: shown, hidden. With steps(1, end) each keyframe holds until the next one. */
+@keyframes pixel-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes pixel-bob {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+
+/* ── Pixel kit ───────────────────────────────────────────────────────────────
+   Everything is drawn on a 2px grid, inside the element's own box: no clip-path, no
+   overflow, so focus rings and shadows are never cut. */
+
+/* Bitmap face (Silkscreen), in capitals without touching the text itself. Its pixels are
+   1/8 em: keep it at 16, 24, 32 or 48px, where each one lands on whole screen pixels. */
+@utility font-pixel {
+  font-family: var(--font-silkscreen), var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* Sprite or icon that must not be smoothed when scaled. */
+@utility pixel-art {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+/* Double pixel frame, white on black, with cut corners: 10px of border that holds two
+   2px lines and 4px of black. The RPG panel. */
+@utility pixel-border {
+  border: 10px solid transparent;
+  border-image: var(--px-frame-white) 10 / 10px stretch;
+  background-color: #000000;
+  background-clip: padding-box;
+}
+/* The same frame with a lavender inner line (modals). */
+@utility pixel-border-duo {
+  border: 10px solid transparent;
+  border-image: var(--px-frame-duo) 10 / 10px stretch;
+  background-color: #000000;
+  background-clip: padding-box;
+}
+/* The same frame in lavender and dark violet (the boss, quieter panels). */
+@utility pixel-border-lavender {
+  border: 10px solid transparent;
+  border-image: var(--px-frame-lavender) 10 / 10px stretch;
+  background-color: #000000;
+  background-clip: padding-box;
+}
+
+/* Single 2px frame with one pixel cut from each corner. Colors: --box-frame, --box-fill.
+   It is all background: don't add a bg-* utility, and leave at least 2px of padding. */
+@utility pixel-box {
+  background:
+    linear-gradient(var(--box-frame) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--box-frame) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--box-frame) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--box-frame) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--box-fill) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat,
+    linear-gradient(var(--box-fill) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
+}
+/* Tones of a pixel-box. */
+@utility pixel-box-white {
+  --box-frame: var(--text-primary);
+}
+@utility pixel-box-lavender {
+  --box-frame: var(--accent);
+}
+@utility pixel-box-violet {
+  --box-frame: var(--accent-strong);
+}
+@utility pixel-box-danger {
+  --box-frame: var(--danger);
+}
+@utility pixel-box-panel {
+  --box-fill: var(--bg-elevated);
+}
+
+/* Menu button: bitmap text, cut-corner frame, stepped shadow, and it sinks into the shadow
+   when pressed. At least 40px tall. Colors: --btn-frame, --btn-fill, --btn-ink, --btn-shadow. */
+@utility pixel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  font-family: var(--font-silkscreen), var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 1rem;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--btn-ink);
+  cursor: pointer;
+  user-select: none;
+  background:
+    linear-gradient(var(--btn-frame) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--btn-frame) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--btn-frame) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--btn-frame) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--btn-fill) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat,
+    linear-gradient(var(--btn-fill) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
+  box-shadow: 2px 4px 0 0 var(--btn-shadow), 4px 2px 0 0 var(--btn-shadow);
+
+  &:hover {
+    --btn-fill: var(--btn-hover-fill);
+    --btn-ink: var(--btn-hover-ink);
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 0 var(--btn-shadow);
+  }
+  &:disabled, &[aria-disabled="true"] {
+    --btn-frame: var(--border);
+    --btn-fill: #000000;
+    --btn-ink: var(--text-muted);
+    --btn-shadow: transparent;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+/* The main action: lavender fill, black ink. */
+@utility pixel-btn-primary {
+  --btn-fill: var(--accent);
+  --btn-ink: #000000;
+  --btn-hover-fill: var(--text-secondary);
+  --btn-hover-ink: #000000;
+}
+/* White fill, black ink: a button that must stand out on its own (sign in). */
+@utility pixel-btn-light {
+  --btn-fill: #FFFFFF;
+  --btn-ink: #000000;
+  --btn-hover-fill: var(--accent-soft);
+  --btn-hover-ink: #000000;
+}
+/* Drops or deletes something: rose frame and ink, filled on hover. */
+@utility pixel-btn-danger {
+  --btn-frame: var(--danger);
+  --btn-ink: var(--danger);
+  --btn-shadow: var(--accent-shadow);
+  --btn-hover-fill: var(--danger);
+  --btn-hover-ink: #000000;
+}
+/* A quiet option of a menu: lavender frame and ink. */
+@utility pixel-btn-quiet {
+  --btn-frame: var(--accent-strong);
+  --btn-ink: var(--text-secondary);
+  --btn-shadow: var(--accent-shadow);
+}
+/* No frame and no shadow: the text alone, for menus that are just a row of words. */
+@utility pixel-btn-ghost {
+  --btn-frame: transparent;
+  --btn-ink: var(--text-secondary);
+  --btn-shadow: transparent;
+  --btn-hover-fill: var(--dim);
+}
+/* The selected option of a menu (aria-pressed, aria-current). */
+@utility pixel-btn-selected {
+  --btn-frame: var(--accent);
+  --btn-fill: var(--accent-shadow);
+  --btn-ink: #FFFFFF;
+}
+/* Compact size, for rows of small controls. Still 40px tall on touch screens. */
+@utility pixel-btn-sm {
+  min-height: 2rem;
+  padding: 0.125rem 0.5rem;
+  @media (pointer: coarse) {
+    min-height: 2.5rem;
+  }
+}
+/* "[" and "]" around the content, decorative: the empty alternative text keeps them out
+   of the accessible name. */
+@utility pixel-brackets {
+  &::before {
+    content: "[" / "";
+  }
+  &::after {
+    content: "]" / "";
+  }
+}
+/* A label that may take several lines: the brackets flow with the text, "[ two
+   lines ]", instead of standing at the edges. */
+@utility pixel-btn-wrap {
+  &.pixel-btn {
+    display: block;
+    align-content: center;
+  }
+  &::before {
+    margin-right: 0.5rem;
+  }
+  &::after {
+    margin-left: 0.5rem;
+  }
+}
+
+/* Text field, select or textarea: dark well with a violet 2px border, white when focused. */
+@utility pixel-input {
+  background-color: var(--bg-elevated);
+  border: 2px solid var(--accent-strong);
+  color: var(--text-primary);
+  &::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+  &:focus {
+    border-color: var(--text-primary);
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+}
+/* A select with the pixel ▼ instead of the native arrow. */
+@utility pixel-select {
+  appearance: none;
+  background-image: var(--px-arrow-down);
+  background-position: right 0.625rem center;
+  background-repeat: no-repeat;
+  background-size: 14px 8px;
+  padding-right: 2rem;
+}
+/* A native checkbox drawn as "[ ]" / "[X]". */
+@utility pixel-checkbox {
+  appearance: none;
+  flex: none;
+  width: 22px;
+  height: 14px;
+  margin: 0;
+  background: var(--px-check-off) center / 22px 14px no-repeat;
+  cursor: pointer;
+  &:checked {
+    background-image: var(--px-check-on);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+/* A range input as a pixel slider. --range-color: the thumb (default lavender). */
+@utility pixel-range {
+  appearance: none;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+  @media (pointer: coarse) {
+    height: 2.5rem;
+  }
+  &::-webkit-slider-runnable-track {
+    height: 8px;
+    background: var(--dim);
+    box-shadow: inset 0 0 0 2px var(--border);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 24px;
+    margin-top: -8px;
+    border: 2px solid #FFFFFF;
+    border-radius: 0;
+    background: var(--range-color, var(--accent));
+  }
+  &::-moz-range-track {
+    height: 8px;
+    background: var(--dim);
+    box-shadow: inset 0 0 0 2px var(--border);
+  }
+  &::-moz-range-thumb {
+    width: 8px;
+    height: 20px;
+    border: 2px solid #FFFFFF;
+    border-radius: 0;
+    background: var(--range-color, var(--accent));
+  }
+}
+
+/* Dimmed backdrop: black with a one-pixel checkerboard, the way 16-bit games fake transparency. */
+@utility pixel-dither {
+  background-color: rgb(0 0 0 / 0.7);
+  background-image: conic-gradient(#000000 25%, transparent 0 50%, #000000 0 75%, transparent 0);
+  background-size: 4px 4px;
+}
+
+/* Gems: the three states of a day's cell. Sizes that are a multiple of 4px (28 or 32)
+   keep every pixel whole. --gem: the color of the stone (default lavender). */
+/* Empty: black square, dotted dark-violet border. */
+@utility pixel-gem-empty {
+  background:
+    repeating-linear-gradient(90deg, var(--border) 0 2px, transparent 2px 4px) 0 0 / 100% 2px no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 2px, var(--border) 2px 4px) 100% 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 2px, var(--border) 2px 4px) 0 100% / 100% 2px no-repeat,
+    repeating-linear-gradient(180deg, var(--border) 0 2px, transparent 2px 4px) 0 0 / 2px 100% no-repeat,
+    #000000;
+}
+/* In progress: violet frame, bright diamond in the middle. */
+@utility pixel-gem-progress {
+  background:
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 12px 4px no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 8px 8px no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 4px 12px no-repeat,
+    linear-gradient(var(--accent-strong) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--accent-strong) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--accent-strong) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--accent-strong) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    #000000;
+}
+/* Done: filled stone with a light and a dark edge, and a white pixel check. */
+@utility pixel-gem-done {
+  background:
+    var(--px-gem-check) center / 18px 14px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.5) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.5) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(rgb(0 0 0 / 0.35) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(rgb(0 0 0 / 0.35) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
+}
+
+/* Retro motion: two frames, no easing. All of it stops under prefers-reduced-motion. */
+@utility pixel-blink {
+  animation: pixel-blink 1s steps(1, end) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility pixel-bob {
+  animation: pixel-bob 1s steps(1, end) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A task crossed out: a 2px line that blinks in. */
+@utility pixel-strike {
+  text-decoration: line-through 2px;
+  animation: pixel-strike 0.3s steps(1, end) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes pixel-strike {
+  0% { text-decoration-color: transparent; }
+  33% { text-decoration-color: currentColor; }
+  66% { text-decoration-color: transparent; }
+  100% { text-decoration-color: currentColor; }
+}
+
+/* A hit: three hard blinks, once. */
+@utility pixel-flash {
+  animation: pixel-flash 0.6s steps(1, end) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes pixel-flash {
+  0% { opacity: 0; }
+  17% { opacity: 1; }
+  33% { opacity: 0; }
+  50% { opacity: 1; }
+  67% { opacity: 0; }
+  83% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+/* The logo's letters: white at the top, lavender at the bottom, in bands one font pixel
+   tall (4px at 32px; the offsets follow the line box of `text-[2rem] leading-8`). */
+@utility pixel-logo {
+  color: var(--accent);
+  background-image: linear-gradient(
+    #FFFFFF 0 12px,
+    var(--accent-soft) 12px 16px,
+    var(--text-secondary) 16px 20px,
+    var(--accent) 20px 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* The boss's sprite (BossSprite): it floats up one art pixel while its hem swaps frame, and
+   blinks now and then. Plain classes: they live inside its <svg>. */
+.boss-float {
+  animation: boss-float 1.2s steps(1, end) infinite;
+}
+.boss-frame-a {
+  animation: pixel-blink 1.2s steps(1, end) infinite;
+}
+.boss-frame-b {
+  opacity: 0;
+  animation: boss-frame-b 1.2s steps(1, end) infinite;
+}
+.boss-eyes {
+  animation: boss-blink 4s steps(1, end) infinite;
+}
+@keyframes boss-float {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+  100% { transform: translateY(0); }
+}
+@keyframes boss-frame-b {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes boss-blink {
+  0% { opacity: 1; }
+  92% { opacity: 0; }
+  96% { opacity: 1; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-float, .boss-frame-a, .boss-frame-b, .boss-eyes {
+    animation: none;
+  }
 }
