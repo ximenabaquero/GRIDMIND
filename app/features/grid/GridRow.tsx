@@ -1,5 +1,6 @@
 "use client";
 import type { Track, Cell } from "@/app/lib/types";
+import { getWeekDates } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
 import { useActiveSessionStore, isSessionFor } from "@/app/store/activeSessionStore";
 import { GridCell, type CellSessionState } from "./GridCell";
@@ -36,6 +37,7 @@ export function GridRow({
   // this row (see activeSessionStore). Cells can be null (virtual), so the
   // match uses the displayed week.
   const weekId = useGridStore((s) => s.weekId);
+  const dates = getWeekDates(weekId);
   const activeSession = useActiveSessionStore((s) => s.session);
   const sessionStateOf = (dayIndex: number): CellSessionState => {
     if (!isSessionFor(activeSession, { trackId: track.id, weekId, dayIndex })) return null;
@@ -44,37 +46,11 @@ export function GridRow({
 
   return (
     <div className="flex items-center gap-2 sm:gap-3 group">
-      {/* Mobile ↑/↓ reorder buttons — only visible in reorder mode */}
-      {isReordering ? (
-        <div className="flex sm:hidden flex-col shrink-0">
-          <button
-            onClick={onMoveUp}
-            disabled={!onMoveUp}
-            className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors disabled:opacity-20"
-            aria-label="Move up"
-          >
-            <svg viewBox="0 0 10 10" fill="none" className="w-3 h-3">
-              <path d="M2 7l3-4 3 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <button
-            onClick={onMoveDown}
-            disabled={!onMoveDown}
-            className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors disabled:opacity-20"
-            aria-label="Move down"
-          >
-            <svg viewBox="0 0 10 10" fill="none" className="w-3 h-3">
-              <path d="M2 3l3 4 3-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </div>
-      ) : null}
-
       {/* Drag handle — hidden on mobile */}
       <div
         onPointerDown={onDragHandlePointerDown}
         className="hidden sm:flex opacity-0 group-hover:opacity-40 hover:!opacity-100 cursor-grab active:cursor-grabbing shrink-0 items-center touch-none"
-        title="Drag to reorder"
+        title="Arrastra para reordenar"
       >
         <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" className="text-text-muted">
           <circle cx="2.5" cy="2.5"  r="1.5"/>
@@ -86,22 +62,56 @@ export function GridRow({
         </svg>
       </div>
 
-      {/* Track label — compact on mobile (invisible during reorder to keep layout), full on desktop */}
-      <button
-        onClick={onTrackClick}
-        className={[
-          "flex flex-col items-center gap-0.5 min-w-[44px] sm:hidden shrink-0 rounded-md px-1 py-1 hover:bg-white/5 transition-colors",
-          isReordering ? "invisible" : "",
-        ].filter(Boolean).join(" ")}
-      >
-        <span className="text-xl leading-none">{track.icon}</span>
-        <p className="text-[9px] text-text-muted tabular-nums leading-tight">
-          {doneCount}/{track.weeklyTarget}
-        </p>
-        {streak >= 1 && (
-          <p className="text-[9px] text-orange-400 leading-tight">🔥{streak}</p>
+      {/* Track label on mobile: compact, exactly as wide as WeekNav's spacer so the cells sit
+          under their day. In reorder mode the icon and the ↑/↓ buttons go over it, not next to
+          it: the label stays, invisible, and the row keeps its size. */}
+      <div className="relative w-11 shrink-0 sm:hidden">
+        <button
+          onClick={onTrackClick}
+          className={[
+            "w-full flex flex-col items-center gap-0.5 rounded-md py-1 hover:bg-white/5 transition-colors",
+            isReordering ? "invisible" : "",
+          ].filter(Boolean).join(" ")}
+        >
+          <span className="text-xl leading-none">{track.icon}</span>
+          <span className="sr-only">{track.name}</span>
+          <p className="text-[11px] text-text-muted tabular-nums leading-tight">
+            {doneCount}/{track.weeklyTarget}
+          </p>
+          {streak >= 1 && (
+            <p className="text-[11px] text-orange-400 leading-tight">🔥{streak}</p>
+          )}
+        </button>
+        {isReordering && (
+          <div className="absolute inset-0 flex items-center justify-between">
+            <span aria-hidden="true" className="text-sm leading-none">{track.icon}</span>
+            <div className="flex flex-col">
+              <button
+                onClick={onMoveUp}
+                disabled={!onMoveUp}
+                className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors disabled:opacity-20"
+                aria-label={`Subir ${track.name}`}
+              >
+                <svg viewBox="0 0 10 10" fill="none" className="w-3 h-3">
+                  <path d="M2 7l3-4 3 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              <button
+                onClick={onMoveDown}
+                disabled={!onMoveDown}
+                className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors disabled:opacity-20"
+                aria-label={`Bajar ${track.name}`}
+              >
+                <svg viewBox="0 0 10 10" fill="none" className="w-3 h-3">
+                  <path d="M2 3l3 4 3-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
         )}
-      </button>
+      </div>
+
+      {/* Track label on desktop */}
       <button
         onClick={onTrackClick}
         className="hidden sm:flex items-center gap-1.5 min-w-[110px] text-left shrink-0 rounded-md px-1.5 py-1 hover:bg-white/5 transition-colors"
@@ -111,7 +121,7 @@ export function GridRow({
           <p className="text-xs font-medium text-text-primary truncate leading-tight">
             {track.name}
           </p>
-          <p className="text-[10px] text-text-muted leading-tight flex items-center gap-1">
+          <p className="text-[11px] text-text-muted leading-tight flex items-center gap-1">
             {doneCount}/{track.weeklyTarget}
             {streak >= 1 && (
               <span className="font-semibold text-orange-400">🔥{streak}</span>
@@ -135,6 +145,7 @@ export function GridRow({
               key={i}
               track={track}
               cell={virtualCell}
+              date={dates[i]}
               isToday={todayIndex === i}
               isBonus={i >= track.weeklyTarget}
               sessionState={sessionStateOf(i)}
