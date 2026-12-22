@@ -1,7 +1,7 @@
 "use client";
 import { useState, KeyboardEvent } from "react";
 import type { Track, Task } from "@/app/lib/types";
-import { DAY_LABELS } from "@/app/lib/types";
+import { DAY_ABBR, DAY_NAMES } from "@/app/features/calendar/dateLabels";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { nanoid } from "@/app/lib/nanoid";
@@ -33,7 +33,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       const updated = tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t));
       await saveTasks(track.id, dayIndex, updated);
     } catch {
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     }
   };
 
@@ -44,7 +44,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       const updated = tasks.filter((t) => t.id !== taskId);
       await saveTasks(track.id, dayIndex, updated);
     } catch {
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     }
   };
 
@@ -65,7 +65,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       setEditingTask(null);
       setEditText("");
     } catch {
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     }
   };
 
@@ -86,7 +86,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       await saveTasks(track.id, dayIndex, updated);
     } catch {
       setInputText(text); // restore on failure
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     }
   };
 
@@ -109,6 +109,8 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
     doneCount += t.filter((t) => t.done).length;
   }
 
+  const pendingCount = totalCount - doneCount;
+
   const daysWithTasks = Array.from({ length: 7 }, (_, i) => i).filter(
     (i) => getTasksForDay(i).length > 0
   );
@@ -123,17 +125,18 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       {/* Summary */}
       {totalCount > 0 ? (
         <p className="text-xs text-text-muted">
-          {totalCount - doneCount} pending · {doneCount} done this week
+          {pendingCount} {pendingCount === 1 ? "pendiente" : "pendientes"} · {doneCount}{" "}
+          {doneCount === 1 ? "hecha" : "hechas"} esta semana
         </p>
       ) : (
-        <p className="text-xs text-text-muted">No tasks added yet this week.</p>
+        <p className="text-xs text-text-muted">Aún no hay tareas esta semana.</p>
       )}
 
       {/* Days with tasks */}
       <div className="flex flex-col gap-4 max-h-[60vh] overflow-y-auto pr-1">
         {daysWithTasks.length === 0 && addingDay === null && (
           <p className="text-sm text-text-muted/50 text-center py-4">
-            Click a day below to add tasks.
+            Toca un día para agregar tareas.
           </p>
         )}
 
@@ -146,7 +149,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
           return (
             <div key={dayIndex}>
               <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide mb-1.5">
-                {DAY_LABELS[dayIndex]}
+                {DAY_NAMES[dayIndex]}
               </p>
 
               {tasks.length > 0 && (
@@ -162,7 +165,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
                             onKeyDown={handleEditKeyDown}
-                            className="flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
+                            className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
                           />
                           <button
                             onClick={saveEdit}
@@ -213,7 +216,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                           <button
                             onClick={() => removeTask(dayIndex, task.id)}
                             className="text-text-muted hover:text-text-secondary transition-colors text-xs px-2 py-1 rounded hover:bg-white/5"
-                            aria-label="Delete task"
+                            aria-label={`Borrar «${task.text}»`}
                           >
                             ✕
                           </button>
@@ -232,8 +235,8 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     onKeyDown={(e) => handleKeyDown(e, dayIndex)}
-                    placeholder="New task..."
-                    className="flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1.5 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
+                    placeholder="Nueva tarea…"
+                    className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1.5 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
                   />
                   <button
                     onClick={() => addTask(dayIndex)}
@@ -245,7 +248,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                       border: `1px solid ${track.color}44`,
                     }}
                   >
-                    Add
+                    Agregar
                   </button>
                 </div>
               ) : (
@@ -253,7 +256,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                   onClick={() => { setAddingDay(dayIndex); setInputText(""); }}
                   className="text-[11px] text-text-muted/50 hover:text-text-muted transition-colors"
                 >
-                  + add task
+                  + agregar tarea
                 </button>
               )}
             </div>
@@ -272,7 +275,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                 onClick={() => { setAddingDay(dayIndex); setInputText(""); }}
                 className="text-[11px] px-2 py-1 rounded border border-border text-text-muted/60 hover:text-text-muted hover:border-white/20 transition-colors"
               >
-                + {DAY_LABELS[dayIndex]}
+                + {DAY_ABBR[dayIndex]}
               </button>
             ))}
         </div>
@@ -284,13 +287,13 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
           onClick={() => { closeModal(); setTimeout(() => openEditTrackModal(track), 50); }}
           className="px-4 py-2.5 rounded-md text-sm font-medium bg-white/4 hover:bg-white/8 text-text-muted transition-colors"
         >
-          Edit track
+          Editar track
         </button>
         <button
           onClick={closeModal}
           className="flex-1 py-2.5 rounded-md text-sm font-medium bg-white/4 hover:bg-white/8 text-text-muted transition-colors"
         >
-          Close
+          Cerrar
         </button>
       </div>
     </div>

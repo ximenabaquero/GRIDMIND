@@ -1,15 +1,15 @@
 "use client";
 import { useState } from "react";
-import { useCalendarCells } from "./useCalendarCells";
+import { MONTH_LOAD_ERROR, useCalendarCells } from "./useCalendarCells";
 import { DayModal } from "./DayModal";
 import { getTodayLocal } from "@/app/lib/today";
+import { DAY_ABBR, formatMonth } from "./dateLabels";
+import { daySummaryLabel, getTrackDots } from "./daySummary";
 import type { DayTask } from "./useCalendarCells";
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-const DAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** Track dots a day shows on mobile: two rows of four, which fit at 360 px. With
+ *  more tracks, the last two dots leave their place to a "+N". */
+const MAX_TRACK_DOTS = 8;
 
 interface CalendarDay {
   dateKey: string;
@@ -53,13 +53,40 @@ function buildCalendarGrid(year: number, month: number): CalendarDay[] {
   return days;
 }
 
+/** Shown instead of the days when the month failed to load: their tasks are unknown, and
+ *  empty days would look like a month with nothing done. Stays up (button busy) while a
+ *  retry is in flight. Same look as the grid's WeekLoadError. */
+function MonthLoadError({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 bg-bg-surface border border-red-500/20 rounded-xl p-4">
+      <span
+        aria-hidden="true"
+        className="flex w-9 h-9 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400"
+      >
+        <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
+          <path d="M8 4.5v4M8 11.25v.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </span>
+      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{MONTH_LOAD_ERROR}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="ml-auto px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait"
+      >
+        {retrying ? "Reintentando…" : "Reintentar"}
+      </button>
+    </div>
+  );
+}
+
 export function CalendarMonth() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth()); // 0-indexed
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
 
-  const { dayTaskMap, dayStatusMap, loading } = useCalendarCells(year, month);
+  const { dayTaskMap, dayStatusMap, loading, failed, ready, retry } = useCalendarCells(year, month);
   const days = buildCalendarGrid(year, month);
 
   const prevMonth = () => {
@@ -77,16 +104,16 @@ export function CalendarMonth() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-text-primary">
-          {MONTH_NAMES[month]} {year}
+          {formatMonth(year, month)}
           {loading && (
-            <span className="ml-2 text-[10px] font-normal text-text-muted">…</span>
+            <span className="ml-2 text-xs font-normal text-text-muted">…</span>
           )}
         </h2>
         <div className="flex items-center gap-1">
           <button
             onClick={prevMonth}
             className="p-1.5 rounded-md hover:bg-white/8 text-text-secondary hover:text-text-primary transition-colors"
-            aria-label="Previous month"
+            aria-label="Mes anterior"
           >
             <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
               <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -95,7 +122,7 @@ export function CalendarMonth() {
           <button
             onClick={nextMonth}
             className="p-1.5 rounded-md hover:bg-white/8 text-text-secondary hover:text-text-primary transition-colors"
-            aria-label="Next month"
+            aria-label="Mes siguiente"
           >
             <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
               <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -106,95 +133,129 @@ export function CalendarMonth() {
 
       {/* Day-of-week headers */}
       <div className="grid grid-cols-7 gap-px">
-        {DAY_HEADERS.map((label) => (
+        {DAY_ABBR.map((label) => (
           <div
             key={label}
-            className="text-center text-[10px] font-semibold uppercase tracking-wide text-text-muted py-1"
+            className="text-center text-[11px] font-semibold tracking-wide text-text-muted py-1"
           >
             {label}
           </div>
         ))}
       </div>
 
-      {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-px">
-        {days.map((day) => {
-          const tasks: DayTask[] = dayTaskMap[day.dateKey] ?? [];
-          const visibleTasks = tasks.slice(0, 3);
-          const overflow = tasks.length - visibleTasks.length;
-          const doneStatuses = (dayStatusMap[day.dateKey] ?? []).slice(0, 7);
+      {/* Calendar grid. No day opens until the month's tasks are known: DayModal would show
+          it empty, and a task added there would replace the stored ones. */}
+      {failed ? (
+        <MonthLoadError retrying={loading} onRetry={retry} />
+      ) : (
+        <div
+          inert={!ready}
+          aria-busy={loading}
+          className={`grid grid-cols-7 gap-px transition-opacity ${ready ? "" : "opacity-50 delay-200"}`}
+        >
+          {days.map((day) => {
+            const tasks: DayTask[] = dayTaskMap[day.dateKey] ?? [];
+            const visibleTasks = tasks.slice(0, 3);
+            const overflow = tasks.length - visibleTasks.length;
+            const statuses = dayStatusMap[day.dateKey] ?? [];
+            const doneStatuses = statuses.slice(0, 7);
+            const trackDots = getTrackDots(tasks, statuses);
+            const visibleDots =
+              trackDots.length > MAX_TRACK_DOTS ? trackDots.slice(0, MAX_TRACK_DOTS - 2) : trackDots;
+            const hiddenDots = trackDots.length - visibleDots.length;
 
-          return (
-            <button
-              key={day.dateKey}
-              onClick={() => setSelectedDateKey(day.dateKey)}
-              className={[
-                "relative flex flex-col gap-0.5 p-1.5 rounded-md text-left transition-colors min-h-[56px]",
-                "hover:bg-white/5",
-                day.isToday
-                  ? "ring-1 ring-violet-500/40 bg-violet-500/5"
-                  : "bg-white/2",
-                !day.isCurrentMonth ? "opacity-30" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <span
+            return (
+              <button
+                key={day.dateKey}
+                onClick={() => { if (ready) setSelectedDateKey(day.dateKey); }}
+                aria-label={daySummaryLabel(day.dateKey, trackDots)}
+                aria-current={day.isToday ? "date" : undefined}
                 className={[
-                  "text-[11px] font-semibold leading-none",
-                  day.isToday ? "text-violet-300" : "text-text-secondary",
-                ].join(" ")}
+                  "relative flex flex-col gap-0.5 p-1 sm:p-1.5 rounded-md text-left transition-colors min-h-[56px]",
+                  "hover:bg-white/5",
+                  day.isToday
+                    ? "ring-1 ring-violet-500/40 bg-violet-500/5"
+                    : "bg-white/2",
+                  !day.isCurrentMonth ? "opacity-30" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
-                {day.dayOfMonth}
-              </span>
+                <span
+                  className={[
+                    "text-xs font-semibold leading-none",
+                    day.isToday ? "text-violet-300" : "text-text-secondary",
+                  ].join(" ")}
+                >
+                  {day.dayOfMonth}
+                </span>
 
-              <div className="flex flex-col gap-px mt-0.5">
-                {visibleTasks.map((dt) => (
-                  <div
-                    key={dt.task.id}
-                    className="flex items-center gap-0.5 overflow-hidden"
-                  >
-                    <div
-                      className="shrink-0 w-1 h-1 rounded-full"
-                      style={{ backgroundColor: dt.track.color }}
-                    />
-                    <span
-                      className="text-[9px] leading-tight truncate"
-                      style={{
-                        color: dt.task.done
-                          ? "rgba(255,255,255,0.3)"
-                          : "rgba(255,255,255,0.7)",
-                        textDecoration: dt.task.done ? "line-through" : "none",
-                      }}
-                    >
-                      {dt.task.text}
-                    </span>
+                {/* Mobile: only the tracks' dots, filled when done. Tapping the day
+                    opens DayModal with the detail. */}
+                {trackDots.length > 0 && (
+                  <div className="flex sm:hidden flex-wrap items-center gap-0.5 mt-1">
+                    {visibleDots.map(({ track, done }) => (
+                      <span
+                        key={track.id}
+                        className="w-2 h-2 rounded-full border-[1.5px]"
+                        style={{ borderColor: track.color, backgroundColor: done ? track.color : "transparent" }}
+                      />
+                    ))}
+                    {hiddenDots > 0 && (
+                      <span className="text-[11px] leading-none text-text-muted">+{hiddenDots}</span>
+                    )}
                   </div>
-                ))}
-                {overflow > 0 && (
-                  <span className="text-[9px] text-text-muted leading-tight">
-                    +{overflow} more
-                  </span>
                 )}
-              </div>
 
-              {/* Done-habit dots */}
-              {doneStatuses.length > 0 && (
-                <div className="flex flex-wrap gap-px mt-auto pt-0.5">
-                  {doneStatuses.map((s) => (
+                {/* sm+: the first tasks of the day */}
+                <div className="hidden sm:flex flex-col gap-px mt-0.5">
+                  {visibleTasks.map((dt) => (
                     <div
-                      key={s.track.id}
-                      className="w-1.5 h-1.5 rounded-sm"
-                      style={{ backgroundColor: s.track.color }}
-                      title={s.track.name}
-                    />
+                      key={dt.task.id}
+                      className="flex items-center gap-0.5 overflow-hidden"
+                    >
+                      <div
+                        className="shrink-0 w-1 h-1 rounded-full"
+                        style={{ backgroundColor: dt.track.color }}
+                      />
+                      <span
+                        className="text-[11px] leading-tight truncate"
+                        style={{
+                          color: dt.task.done
+                            ? "rgba(255,255,255,0.3)"
+                            : "rgba(255,255,255,0.7)",
+                          textDecoration: dt.task.done ? "line-through" : "none",
+                        }}
+                      >
+                        {dt.task.text}
+                      </span>
+                    </div>
                   ))}
+                  {overflow > 0 && (
+                    <span className="text-[11px] text-text-muted leading-tight">
+                      +{overflow} más
+                    </span>
+                  )}
                 </div>
-              )}
-            </button>
-          );
-        })}
-      </div>
+
+                {/* sm+: done-habit dots */}
+                {doneStatuses.length > 0 && (
+                  <div className="hidden sm:flex flex-wrap gap-px mt-auto pt-0.5">
+                    {doneStatuses.map((s) => (
+                      <div
+                        key={s.track.id}
+                        className="w-1.5 h-1.5 rounded-sm"
+                        style={{ backgroundColor: s.track.color }}
+                        title={s.track.name}
+                      />
+                    ))}
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Day detail modal — remounts per dateKey to reset local state */}
       {selectedDateKey && (

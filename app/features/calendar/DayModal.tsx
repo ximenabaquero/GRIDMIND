@@ -6,23 +6,14 @@ import { useGridStore } from "@/app/store/gridStore";
 import { nanoid } from "@/app/lib/nanoid";
 import { getWeekIdUTC, getDayIndexUTC } from "@/app/lib/types";
 import type { CellStatus, Task } from "@/app/lib/types";
+import { formatFullDate, parseDateKey } from "./dateLabels";
 import type { DayTask, DayStatus } from "./useCalendarCells";
-
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 interface DayModalProps {
   dateKey: string; // "YYYY-MM-DD"
   dayTasks: DayTask[];
   dayStatuses: DayStatus[];
   onClose: () => void;
-}
-
-function parseDateKey(dk: string): [number, number, number] {
-  const [y, m, d] = dk.split("-").map(Number);
-  return [y, m - 1, d];
 }
 
 export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalProps) {
@@ -32,7 +23,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
   const [y, m0, d] = parseDateKey(dateKey);
   const weekId = getWeekIdUTC(y, m0, d);
   const dayIndex = getDayIndexUTC(y, m0, d);
-  const title = `${MONTH_NAMES[m0]} ${d}, ${y}`;
+  const title = formatFullDate(dateKey);
 
   // Local task state, initialized once from props (component remounts per dateKey)
   const [tasksByTrack, setTasksByTrack] = useState<Record<string, Task[]>>(() => {
@@ -75,7 +66,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
       await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     } finally {
       setTogglingIds((prev) => { const s = new Set(prev); s.delete(taskId); return s; });
     }
@@ -98,7 +89,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
       // Revert optimistic update and restore input text
       setTasksByTrack((prev) => ({ ...prev, [selectedTrackId]: previous }));
       setNewTaskText(text);
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     } finally {
       setSaving(false);
     }
@@ -113,7 +104,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
       await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
-      setError("Failed to save — check your connection and try again.");
+      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
     }
   };
 
@@ -143,12 +134,12 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
               return (
                 <div
                   key={track.id}
-                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px]"
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px]"
                   style={{
                     backgroundColor: isDone ? `${track.color}22` : "rgba(255,255,255,0.04)",
                     border: `1px solid ${isDone ? track.color + "44" : "rgba(255,255,255,0.08)"}`,
                   }}
-                  title={isDone ? `${track.name}: done` : `${track.name}: not done`}
+                  title={isDone ? `${track.name}: hecho` : `${track.name}: sin hacer`}
                 >
                   <span className="leading-none">{track.icon}</span>
                   <span style={{ color: isDone ? track.color : "rgba(255,255,255,0.3)" }}>
@@ -211,7 +202,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                       <button
                         onClick={() => deleteTask(track.id, task.id)}
                         className="shrink-0 opacity-0 group-hover/task:opacity-100 focus-visible:opacity-100 w-4 h-4 flex items-center justify-center rounded transition-opacity text-text-muted hover:text-red-400"
-                        aria-label="Delete task"
+                        aria-label={`Borrar «${task.text}»`}
                       >
                         <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
                           <path d="M2 2l6 6M8 2L2 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -225,7 +216,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
           </div>
         ) : (
           <p className="text-sm text-text-muted text-center py-2">
-            No tasks yet — add one below.
+            Aún no hay tareas. Agrega una aquí abajo.
           </p>
         )}
 
@@ -234,14 +225,15 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
         {/* Add task */}
         <div className="flex flex-col gap-2">
           <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wide">
-            Add task
+            Agregar tarea
           </p>
-          {/* Mobile: track picker on its own row, then input + Add. sm+: a single row. */}
-          <div className="flex flex-col sm:flex-row gap-2 min-w-0">
+          {/* Track picker on its own row, then input + button: in one row, neither
+              the track's name nor the placeholder fits. */}
+          <div className="flex flex-col gap-2 min-w-0">
             <select
               value={selectedTrackId}
               onChange={(e) => setSelectedTrackId(e.target.value)}
-              className="w-full min-w-0 sm:w-auto sm:max-w-[130px] sm:shrink-0 bg-bg-elevated border border-border rounded-md px-2 py-2 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
+              className="w-full min-w-0 bg-bg-elevated border border-border rounded-md px-2 py-2 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
             >
               {sortedTracks.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -249,14 +241,14 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                 </option>
               ))}
             </select>
-            <div className="flex gap-2 min-w-0 sm:flex-1">
+            <div className="flex gap-2 min-w-0">
               <input
                 ref={inputRef}
                 type="text"
                 value={newTaskText}
                 onChange={(e) => setNewTaskText(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addTask()}
-                placeholder="Task description…"
+                placeholder="Descripción de la tarea…"
                 className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
               />
               <button
@@ -264,7 +256,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                 disabled={!newTaskText.trim() || saving}
                 className="shrink-0 px-3 py-2 rounded-md text-sm font-medium bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 transition-colors disabled:opacity-30"
               >
-                Add
+                Agregar
               </button>
             </div>
           </div>

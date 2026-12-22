@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import type { Cell, Track, Task, CellStatus } from "@/app/lib/types";
 import { getWeekIdUTC, getWeekDates } from "@/app/lib/types";
 import { getCellsForWeeks } from "@/app/db/queries/cells";
@@ -7,8 +7,10 @@ import { changedCells, overlayCells } from "@/app/lib/cellOverlay";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
+import { getMonthStatus } from "./monthStatus";
+import type { SettledLoad } from "./monthStatus";
 
-const MONTH_LOAD_ERROR = "No se pudo cargar el calendario de este mes. Revisa tu conexión.";
+export const MONTH_LOAD_ERROR = "No se pudo cargar el calendario de este mes. Revisa tu conexión.";
 
 export interface DayTask {
   task: Task;
@@ -85,23 +87,28 @@ function buildDayMaps(cells: Iterable<Cell>, tracks: Track[]): { dayTaskMap: Day
  *  One query per month shown (the cells of its weeks). Saves don't query it
  *  again: DayModal and the grid both save through gridStore, and the cells that
  *  change there are applied to the month in view, so a second edit in the same
- *  week shows up as well as the first. */
+ *  week shows up as well as the first.
+ *
+ *  A day may only be opened when `ready` (see MonthStatus). `retry` loads the month
+ *  in view again after a failure. */
 export function useCalendarCells(year: number, month: number) {
   const tracks = useTrackStore((s) => s.tracks);
+  const tracksStatus = useTrackStore((s) => s.status);
   const hasTracks = tracks.length > 0;
   const [monthCells, setMonthCells] = useState<MonthCells | null>(null);
-  // "year-month" of the last fetch that settled; the month in view is loading until its own fetch settles
-  const [settledMonthKey, setSettledMonthKey] = useState<string | null>(null);
-  const loading = hasTracks && settledMonthKey !== `${year}-${month}`;
+  const [attempt, setAttempt] = useState(0);
+  const [settled, setSettled] = useState<SettledLoad | null>(null);
+  const monthKey = `${year}-${month}`;
+  const status = getMonthStatus({ monthKey, attempt }, settled, { hasTracks, status: tracksStatus });
   // Changes made while the month's query is in flight: its result may predate them.
   const inFlightChanges = useRef<Cell[] | null>(null);
 
   useEffect(() => {
     if (!hasTracks) return;
-    const monthKey = `${year}-${month}`;
     const weekIds = getWeekIdsForMonth(year, month);
-    // A newer month supersedes this one: ignore its result.
+    // A newer month (or a retry) supersedes this load: ignore its result.
     let cancelled = false;
+    let errorToastId: string | null = null;
     inFlightChanges.current = [];
 
     getCellsForWeeks(weekIds)
@@ -113,18 +120,20 @@ export function useCalendarCells(year: number, month: number) {
         };
         setMonthCells(applyToMonth(loaded, inFlightChanges.current ?? []));
         inFlightChanges.current = null;
-        setSettledMonthKey(monthKey);
+        setSettled({ monthKey, attempt, failed: false });
       })
       .catch((err) => {
         if (cancelled) return;
         console.error(`[useCalendarCells] Failed to load month ${year}-${month + 1}:`, err);
-        toast.error(MONTH_LOAD_ERROR);
-        setSettledMonthKey(monthKey);
+        errorToastId = toast.error(MONTH_LOAD_ERROR);
+        setSettled({ monthKey, attempt, failed: true });
       });
     return () => {
       cancelled = true;
+      // The toast is about this load: it doesn't outlive a retry or a change of month.
+      if (errorToastId) toast.dismiss(errorToastId);
     };
-  }, [year, month, hasTracks]);
+  }, [year, month, monthKey, attempt, hasTracks]);
 
   useEffect(
     () =>
@@ -142,5 +151,7 @@ export function useCalendarCells(year: number, month: number) {
     [monthCells, tracks]
   );
 
-  return { dayTaskMap, dayStatusMap, loading };
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  return { dayTaskMap, dayStatusMap, ...status, retry };
 }
