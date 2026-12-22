@@ -48,7 +48,7 @@ export function ScanTaskRow({ row, number, tracks, onChange }: ScanTaskRowProps)
           aria-label={`Texto de la tarea ${number}`}
           aria-invalid={!textValid}
           placeholder="Escribe la tarea…"
-          className={`${fieldClass} ${borderClass(textValid)} field-sizing-content flex-1 max-h-32 resize-none px-2.5 py-2 leading-snug placeholder:text-text-muted ${
+          className={`${fieldClass} ${borderClass(textValid)} field-sizing-content flex-1 max-h-56 resize-none px-2.5 py-2 leading-snug placeholder:text-text-muted ${
             row.done ? "line-through text-text-secondary" : ""
           }`}
         />

@@ -45,9 +45,10 @@ async function rejectWithoutSession(request: Request): Promise<Response | null> 
     });
     const { data, error } = await supabase.auth.getUser(token);
     if (data.user) return null;
-    // Supabase couldn't be reached: the session may well be valid, so signing in again wouldn't help.
-    if (isAuthRetryableFetchError(error)) {
-      console.error("[scan-tasks] Supabase didn't answer the session check:", error.message);
+    // Supabase couldn't be reached, or failed: the session may well be valid, so signing in again wouldn't help.
+    const status = error?.status ?? 0;
+    if (isAuthRetryableFetchError(error) || status === 429 || status >= 500) {
+      console.error("[scan-tasks] Supabase didn't answer the session check:", error?.message);
       return fail(503, SESSION_CHECK_ERROR);
     }
     return fail(401, NO_SESSION_ERROR);
@@ -93,6 +94,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!apiKey) {
     console.error("[scan-tasks] GEMINI_API_KEY is not set");
     return fail(503, NO_KEY_ERROR);
+  }
+  // E.g. pasted with a line break: fetch would reject it with an error that quotes the whole key.
+  if (/[^\x21-\x7E]/.test(apiKey)) {
+    console.error("[scan-tasks] GEMINI_API_KEY has characters that can't be part of a key");
+    return fail(502, BAD_CONFIG_ERROR);
   }
   const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
 

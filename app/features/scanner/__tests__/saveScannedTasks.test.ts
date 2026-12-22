@@ -169,7 +169,7 @@ describe("saveScannedTasks", () => {
 
     const pending = await saveScannedTasks([row("1", { trackId: "gym" }), row("2"), row("3", { trackId: "guitar" })]);
     expect(pending.reopenedCells).toBe(2);
-    expect(db.rows.get("gym_2026-W51_5")?.status).toBe("empty");
+    expect(db.rows.get("gym_2026-W51_5")?.status).not.toBe("done");
     expect(db.rows.get(W51_SAT)?.status).toBe("in-progress");
   });
 

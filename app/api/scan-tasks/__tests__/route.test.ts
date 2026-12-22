@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { MAX_IMAGE_BASE64_LENGTH } from "@/app/features/scanner/scanPayload";
 import { POST } from "@/app/api/scan-tasks/route";
 
@@ -91,6 +91,11 @@ describe("POST /api/scan-tasks", () => {
     await expectError(await send(), 503, /No se pudo comprobar tu sesión/);
     getUser.mockRejectedValue(new Error("boom"));
     await expectError(await send(), 503, /No se pudo comprobar tu sesión/);
+    // Its own failures say nothing about the session either.
+    for (const status of [429, 500]) {
+      getUser.mockResolvedValue({ data: { user: null }, error: new AuthApiError("boom", status, undefined) });
+      await expectError(await send(), 503, /No se pudo comprobar tu sesión/);
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -113,6 +118,15 @@ describe("POST /api/scan-tasks", () => {
   it("explains that the key is missing", async () => {
     vi.stubEnv("GEMINI_API_KEY", undefined);
     await expectError(await send(), 503, /falta la clave de Gemini/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a key that can't be sent is a configuration error, and stays out of the log", async () => {
+    for (const key of [`${KEY}\n${KEY}`, `${KEY}\u200B`]) {
+      vi.stubEnv("GEMINI_API_KEY", key);
+      await expectError(await send(), 502, /revisa la clave y el modelo/);
+    }
+    expect(logged).toHaveBeenCalledTimes(2);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

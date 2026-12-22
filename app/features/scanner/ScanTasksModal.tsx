@@ -56,6 +56,7 @@ export function ScanTasksModal() {
   // The reading in flight: another photo, or closing the modal, cancels it.
   const readingRef = useRef<AbortController | null>(null);
   useEffect(() => () => readingRef.current?.abort(), []);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const read = async (source: File | CompressedImage) => {
     readingRef.current?.abort();
@@ -172,6 +173,7 @@ export function ScanTasksModal() {
           >
             {phase === "pick" ? "Elegir foto" : "Elegir otra foto"}
             <input
+              ref={fileInputRef}
               type="file"
               accept="image/*"
               disabled={saving}
@@ -200,7 +202,11 @@ export function ScanTasksModal() {
           {image && (
             <button
               type="button"
-              onClick={() => void read(image)}
+              onClick={() => {
+                // This button goes away: without the focus in the modal, Tab would reach the page behind it.
+                fileInputRef.current?.focus();
+                void read(image);
+              }}
               className="min-h-10 self-start px-4 rounded-md bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 font-medium transition-colors"
             >
               Reintentar
@@ -216,7 +222,12 @@ export function ScanTasksModal() {
             {found === MAX_TASKS && ` Se muestran las primeras ${MAX_TASKS}.`}
           </p>
           <fieldset disabled={saving} aria-label="Tareas detectadas" className="min-w-0">
-            <ul className="flex flex-col divide-y divide-border border-t border-border">
+            {/* The scroll margin keeps the focused field above the save button, which covers the end of the list. */}
+            <ul
+              className={`flex flex-col divide-y divide-border border-t border-border ${
+                error ? "**:scroll-mb-56" : "**:scroll-mb-28"
+              }`}
+            >
               {rows.map((row, i) => (
                 <ScanTaskRow
                   key={row.id}
@@ -243,8 +254,10 @@ export function ScanTasksModal() {
             <button
               type="button"
               onClick={() => void save()}
-              disabled={saving || included.length === 0 || incomplete}
-              className="w-full min-h-11 px-4 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-40 disabled:hover:bg-violet-500"
+              disabled={included.length === 0 || incomplete}
+              // Not disabled while saving (save() ignores the click): it would lose the focus.
+              aria-disabled={saving}
+              className="w-full min-h-11 px-4 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-40 disabled:hover:bg-violet-500 aria-disabled:opacity-40 aria-disabled:hover:bg-violet-500"
             >
               {saving ? "Guardando…" : `Agregar tareas (${included.length})`}
             </button>
