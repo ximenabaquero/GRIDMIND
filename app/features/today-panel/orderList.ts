@@ -45,3 +45,36 @@ export function applyOrder(result: OrderDayResult, toDo: readonly PanelTask[]): 
   const placed = new Set(ordered.map(({ task }) => task));
   return { ordered, rest: toDo.filter((task) => !placed.has(task)) };
 }
+
+/** The last order that arrived well, kept for as long as the page is open (see
+ *  orderMemory.ts): asking for it again would be paying for it again. */
+export interface SavedOrder {
+  /** The day it was asked on, "YYYY-MM-DD": an order is only of its day. */
+  todayKey: string;
+  /** What was sent to be ordered. */
+  sent: readonly OrderTask[];
+  result: OrderDayResult;
+  /** There were more tasks to do than one request orders. */
+  capped: boolean;
+}
+
+/** Whether `saved` answers what would be asked now, so nothing has to be sent again:
+ *  it is of today, every task of `tasks` (what buildOrderTasks would send now) was
+ *  sent then, by the same key and with the same text, track and lateness, and the order
+ *  still places at least one of them.
+ *
+ *  So checking, deleting or taking away tasks never asks again: what is left was all
+ *  ordered already. A new task, a renamed one, one taken to today (another key, and no
+ *  longer late) or one that didn't fit in the request then does: it was never ordered.
+ *  Neither does an order serve once every task it placed is gone. */
+export function canReuseOrder(saved: SavedOrder | null, todayKey: string, tasks: readonly OrderTask[]): boolean {
+  if (!saved || saved.todayKey !== todayKey) return false;
+  const sent = new Map(saved.sent.map((task) => [task.id, task]));
+  const allSent = tasks.every((task) => {
+    const then = sent.get(task.id);
+    return then !== undefined && then.text === task.text && then.track === task.track && then.overdue === task.overdue;
+  });
+  if (!allSent) return false;
+  const placed = new Set(saved.result.ordered.map((entry) => entry.id));
+  return tasks.some((task) => placed.has(task.id));
+}
