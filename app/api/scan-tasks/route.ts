@@ -1,35 +1,40 @@
 import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { MAX_BODY_LENGTH, parseScanPayload } from "@/app/features/scanner/scanPayload";
+import { MAX_BODY_LENGTH, isRecord, parseScanPayload } from "@/app/features/scanner/scanPayload";
 import type { ScanPayload } from "@/app/features/scanner/scanPayload";
-import { buildGeminiRequest } from "@/app/features/scanner/scanPrompt";
+import { buildClaudeRequest } from "@/app/features/scanner/scanPrompt";
 import { readModelAnswer, sanitizeTasks } from "@/app/features/scanner/scannedTasks";
 
-// Reads the tasks in a photo with Gemini. It runs on the server because the
+// Reads the tasks in a photo with Claude. It runs on the server because the
 // API key must never reach the browser, and only for signed-in users because
-// every call spends that key's quota.
+// every call is billed to that key.
 //
 // Every failure answers { error } with a short message for the user; the details
 // only go to the server log, without the token, the key or the image.
 
-/** Seconds the host lets this function run: more than GEMINI_TIMEOUT_MS, so
+/** Seconds the host lets this function run: more than CLAUDE_TIMEOUT_MS, so
  *  that a slow answer ends in our message and not in the host's error page. */
 export const maxDuration = 60;
-const GEMINI_TIMEOUT_MS = 45_000;
+const CLAUDE_TIMEOUT_MS = 45_000;
+const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
+const CLAUDE_API_VERSION = "2023-06-01";
 
 const NO_SESSION_ERROR = "Tu sesión no es válida. Vuelve a iniciar sesión.";
 const SESSION_CHECK_ERROR = "No se pudo comprobar tu sesión. Inténtalo de nuevo.";
 const TOO_LARGE_ERROR = "La imagen es demasiado grande. Prueba con una más pequeña.";
 const BAD_REQUEST_ERROR = "La solicitud no es válida.";
-const NO_KEY_ERROR = "El escáner aún no está configurado: falta la clave de Gemini en el servidor.";
-const BAD_CONFIG_ERROR = "El escáner no está bien configurado en el servidor: revisa la clave y el modelo de Gemini.";
-const QUOTA_ERROR = "Se agotó por ahora la cuota de lectura. Espera un momento e inténtalo de nuevo.";
-const NETWORK_ERROR = "No se pudo contactar a Gemini. Inténtalo de nuevo.";
-const TIMEOUT_ERROR = "Gemini tardó demasiado en leer la nota. Inténtalo de nuevo.";
-const OVERLOADED_ERROR = "Gemini no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
-const IMAGE_REJECTED_ERROR = "Gemini no pudo abrir esta imagen. Prueba con otra foto.";
-const BLOCKED_ERROR = "Gemini no quiso leer esta imagen. Prueba con otra foto.";
+const NO_KEY_ERROR = "El escáner aún no está configurado: falta la clave de Anthropic en el servidor.";
+const BAD_CONFIG_ERROR = "El escáner no está bien configurado en el servidor: revisa la clave y el modelo de Anthropic.";
+const BILLING_ERROR =
+  "La cuenta de Anthropic del escáner no tiene saldo o llegó a su límite de gasto. Revísala en la consola de Anthropic.";
+const QUOTA_ERROR = "Se alcanzó por ahora el límite de uso de Claude. Espera un momento e inténtalo de nuevo.";
+const NETWORK_ERROR = "No se pudo contactar a Claude. Inténtalo de nuevo.";
+const TIMEOUT_ERROR = "Claude tardó demasiado en leer la nota. Inténtalo de nuevo.";
+const OVERLOADED_ERROR = "Claude no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
+const REQUEST_REJECTED_ERROR =
+  "Claude no aceptó esta foto. Prueba con otra; si pasa con todas, revisa el saldo y el modelo de Anthropic.";
+const BLOCKED_ERROR = "Claude no quiso leer esta imagen. Prueba con otra foto.";
 const TRUNCATED_ERROR = "La nota tiene demasiado texto para una sola lectura. Prueba con una foto de una parte.";
-const UNREADABLE_ANSWER_ERROR = "No se entendió la respuesta de Gemini. Inténtalo de nuevo.";
+const UNREADABLE_ANSWER_ERROR = "No se entendió la respuesta de Claude. Inténtalo de nuevo.";
 
 function fail(status: number, error: string): Response {
   return Response.json({ error }, { status });
@@ -74,12 +79,41 @@ async function readPayload(request: Request): Promise<ScanPayload | Response> {
   return result.ok ? result.payload : fail(result.status, result.error);
 }
 
-/** The answer for an HTTP error of Gemini. `detail` is its body. */
-function failFromGemini(status: number, detail: string): Response {
+/** `error.type` and `error.details.error_code` of an error body of the Claude API. */
+function readClaudeError(detail: string): { type?: string; code?: string } {
+  try {
+    const body: unknown = JSON.parse(detail);
+    const error = isRecord(body) ? body.error : undefined;
+    if (!isRecord(error)) return {};
+    const { type, details } = error;
+    const code = isRecord(details) ? details.error_code : undefined;
+    return {
+      type: typeof type === "string" ? type : undefined,
+      code: typeof code === "string" ? code : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/** The answer for an HTTP error of the Claude API. `detail` is its body, of
+ *  which only the type and the code are read: its message may change. */
+function failFromClaude(status: number, detail: string): Response {
+  const { type, code } = readClaudeError(detail);
+  // A monthly spend cap is a 429 too, but waiting a moment doesn't lift it.
+  if (status === 402 || type === "billing_error" || code === "enforced_spend_limit_reached") {
+    return fail(502, BILLING_ERROR);
+  }
   if (status === 429) return fail(429, QUOTA_ERROR);
+  if (status === 413) return fail(413, TOO_LARGE_ERROR);
+  // The API gave up on the request: usually a 504, sometimes a 500.
+  if (status === 504 || type === "timeout_error") return fail(504, TIMEOUT_ERROR);
+  // 529 is "overloaded".
   if (status >= 500) return fail(503, OVERLOADED_ERROR);
-  // A wrong key is a 400 too; 403 and 404 are a key without access and an unknown model.
-  if (status === 400 && !/API[_ ]key/i.test(detail)) return fail(422, IMAGE_REJECTED_ERROR);
+  // Usually the picture, but a spend limit set on the account is a 400 as well:
+  // the message names both.
+  if (status === 400) return fail(422, REQUEST_REJECTED_ERROR);
+  // 401, 403 and 404: a wrong key, one without access, an unknown model.
   return fail(502, BAD_CONFIG_ERROR);
 }
 
@@ -90,37 +124,38 @@ export async function POST(request: Request): Promise<Response> {
   const payload = await readPayload(request);
   if (payload instanceof Response) return payload;
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
-    console.error("[scan-tasks] GEMINI_API_KEY is not set");
+    console.error("[scan-tasks] ANTHROPIC_API_KEY is not set");
     return fail(503, NO_KEY_ERROR);
   }
   // E.g. pasted with a line break: fetch would reject it with an error that quotes the whole key.
   if (/[^\x21-\x7E]/.test(apiKey)) {
-    console.error("[scan-tasks] GEMINI_API_KEY has characters that can't be part of a key");
+    console.error("[scan-tasks] ANTHROPIC_API_KEY has characters that can't be part of a key");
     return fail(502, BAD_CONFIG_ERROR);
   }
-  const model = process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+  const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
 
   let answer: unknown;
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(buildGeminiRequest(payload)),
-        // Also stops when the user closes the scanner. Covers reading the body too.
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(GEMINI_TIMEOUT_MS)]),
-      }
-    );
+    const response = await fetch(CLAUDE_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": CLAUDE_API_VERSION,
+      },
+      body: JSON.stringify(buildClaudeRequest(payload, model)),
+      // Also stops when the user closes the scanner. Covers reading the body too.
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(CLAUDE_TIMEOUT_MS)]),
+    });
     if (!response.ok) {
       const detail = await response.text();
       console.error(
-        `[scan-tasks] Gemini (${model}) answered HTTP ${response.status}:`,
+        `[scan-tasks] Claude (${model}) answered HTTP ${response.status}:`,
         detail.replaceAll(apiKey, "[key]").slice(0, 500)
       );
-      return failFromGemini(response.status, detail);
+      return failFromClaude(response.status, detail);
     }
     const text = await response.text();
     try {
@@ -130,10 +165,10 @@ export async function POST(request: Request): Promise<Response> {
     }
   } catch (err) {
     if (err instanceof Error && err.name === "TimeoutError") {
-      console.error(`[scan-tasks] Gemini (${model}) didn't answer in ${GEMINI_TIMEOUT_MS} ms`);
+      console.error(`[scan-tasks] Claude (${model}) didn't answer in ${CLAUDE_TIMEOUT_MS} ms`);
       return fail(504, TIMEOUT_ERROR);
     }
-    if (!request.signal.aborted) console.error("[scan-tasks] The request to Gemini failed:", err);
+    if (!request.signal.aborted) console.error("[scan-tasks] The request to Claude failed:", err);
     return fail(502, NETWORK_ERROR);
   }
 

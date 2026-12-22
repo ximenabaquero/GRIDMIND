@@ -1,9 +1,24 @@
 // The scanner's texts that depend on a number.
 
-/** Status after reading a photo. */
-export function foundTasksMessage(count: number): string {
+/** Status after reading a photo. `repeated`: how many of them their day already
+ *  had, which start left out. */
+export function foundTasksMessage(count: number, repeated = 0): string {
   if (count === 0) return "No se encontraron tareas en esta foto. Prueba con otra más nítida o más cercana.";
-  return count === 1 ? "Se encontró 1 tarea." : `Se encontraron ${count} tareas.`;
+  const found = count === 1 ? "Se encontró 1 tarea" : `Se encontraron ${count} tareas`;
+  if (repeated === 0) return `${found}.`;
+  if (repeated === count) {
+    return count === 1 ? `${found}, pero ya existe ese día.` : `${found}, pero las ${count} ya existen.`;
+  }
+  return repeated === 1
+    ? `${found}. 1 ya existe ese día y viene desmarcada.`
+    : `${found}. ${repeated} ya existen y vienen desmarcadas.`;
+}
+
+/** Every task of the list is repeated and none is included: why there is nothing to add. */
+export function nothingNewMessage(count: number): string {
+  return count === 1
+    ? "Esta tarea ya existe ese día. Márcala si igual quieres agregarla."
+    : "Todas ya existen. Marca las que igual quieras agregar.";
 }
 
 export function addedTasksMessage(count: number): string {

@@ -37,9 +37,16 @@ function nearbyDays(todayLocal: string): string {
   }).join("\n");
 }
 
-/** The body of the generateContent request: the picture, the tracks and today's
- *  date, with a schema that only allows the ids that were sent. */
-export function buildGeminiRequest({ imageBase64, mimeType, tracks, todayLocal, weekdayLocal }: ScanPayload) {
+/** Room for MAX_TASKS long tasks, and for the thinking of the models that think by default. */
+const MAX_OUTPUT_TOKENS = 16_000;
+
+/** The body of the Messages API request: the picture, the tracks and today's
+ *  date, with a schema that only allows the ids that were sent. The API enforces
+ *  the schema on every model; a forced tool call is a 400 on some of them. */
+export function buildClaudeRequest(
+  { imageBase64, mimeType, tracks, todayLocal, weekdayLocal }: ScanPayload,
+  model: string
+) {
   const text = [
     `Hoy es ${weekdayLocal} ${todayLocal}.`,
     `Calendario:\n${nearbyDays(todayLocal)}`,
@@ -49,28 +56,42 @@ export function buildGeminiRequest({ imageBase64, mimeType, tracks, todayLocal, 
   ].join("\n\n");
 
   return {
-    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-    contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: imageBase64 } }, { text }] }],
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: "OBJECT",
-        properties: {
-          tasks: {
-            type: "ARRAY",
-            items: {
-              type: "OBJECT",
-              properties: {
-                text: { type: "STRING" },
-                trackId: { type: "STRING", enum: tracks.map((t) => t.id) },
-                date: { type: "STRING", description: "YYYY-MM-DD" },
-                done: { type: "BOOLEAN" },
+    model,
+    max_tokens: MAX_OUTPUT_TOKENS,
+    system: SYSTEM_INSTRUCTION,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: mimeType, data: imageBase64 } },
+          { type: "text", text },
+        ],
+      },
+    ],
+    output_config: {
+      format: {
+        type: "json_schema",
+        schema: {
+          type: "object",
+          properties: {
+            tasks: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  text: { type: "string" },
+                  trackId: { type: "string", enum: tracks.map((t) => t.id) },
+                  date: { type: "string", description: "YYYY-MM-DD" },
+                  done: { type: "boolean" },
+                },
+                required: ["text", "trackId", "date", "done"],
+                additionalProperties: false,
               },
-              required: ["text", "trackId", "date", "done"],
             },
           },
+          required: ["tasks"],
+          additionalProperties: false,
         },
-        required: ["tasks"],
       },
     },
   };
