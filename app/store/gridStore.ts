@@ -94,7 +94,10 @@ export const useGridStore = create<GridState>((set, get) => ({
       if (load !== lastLoad) return;
       const map: Record<string, Cell> = {};
       for (const c of rows) map[c.id] = c;
-      set({ cells: map, loading: false, loadError: null });
+      // `cells` was emptied when this load started, so what it holds now was saved
+      // meanwhile (the photo scanner) and may be newer than the rows read: it wins.
+      // Otherwise the week would show, and later save, a checklist without it.
+      set((s) => ({ cells: { ...map, ...s.cells }, loading: false, loadError: null }));
       if (errorToastId) toast.dismiss(errorToastId);
       errorToastId = null;
     } catch (err) {

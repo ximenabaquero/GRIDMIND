@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getUserId, NO_SESSION_ERROR } from "@/app/db/queries/_auth";
+import { getAccessToken, getUserId, NO_SESSION_ERROR } from "@/app/db/queries/_auth";
 import { supabase } from "@/app/lib/supabase";
 
 // The real client is created at import time from NEXT_PUBLIC_* env vars: stub its auth API.
@@ -30,5 +30,22 @@ describe("getUserId", () => {
     const failure = new Error("refresh failed");
     auth.getSession.mockResolvedValue({ data: { session: null }, error: failure });
     await expect(getUserId()).rejects.toBe(failure);
+  });
+});
+
+describe("getAccessToken", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("returns the stored session's token", async () => {
+    auth.getSession.mockResolvedValue({ data: { session: { access_token: "token-1" } }, error: null });
+    await expect(getAccessToken()).resolves.toBe("token-1");
+  });
+
+  it("throws the same errors as getUserId", async () => {
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    await expect(getAccessToken()).rejects.toThrow(NO_SESSION_ERROR);
+    const failure = new Error("refresh failed");
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: failure });
+    await expect(getAccessToken()).rejects.toBe(failure);
   });
 });

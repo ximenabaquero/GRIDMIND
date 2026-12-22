@@ -9,7 +9,7 @@ import { ModalController } from "@/app/components/ModalController";
 type View = "grid" | "calendar";
 
 export default function Home() {
-  const { openAddTrackModal } = useUIStore();
+  const { openAddTrackModal, openScanTasksModal } = useUIStore();
   const [view, setView] = useState<View>("grid");
 
   return (
@@ -24,15 +24,33 @@ export default function Home() {
             </h1>
             <p className="text-xs text-text-muted mt-0.5">conquista el tablero</p>
           </div>
-          <button
-            onClick={openAddTrackModal}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors"
-          >
-            <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5">
-              <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            Agregar track
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={openScanTasksModal}
+              aria-label="Escanear tareas desde foto"
+              title="Escanear tareas desde foto"
+              className="flex items-center justify-center w-10 h-10 rounded-lg text-text-muted hover:text-violet-300 border border-border hover:border-violet-500/40 hover:bg-violet-500/10 transition-colors"
+            >
+              <svg viewBox="0 0 16 16" fill="none" className="w-[18px] h-[18px]" aria-hidden="true">
+                <path
+                  d="M2.5 5.5h2L5.7 3.6h4.6l1.2 1.9h2a1 1 0 0 1 1 1v5.4a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1Z"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <circle cx="8" cy="8.9" r="2.2" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
+            </button>
+            <button
+              onClick={openAddTrackModal}
+              className="flex items-center gap-1.5 px-3 h-10 rounded-lg text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors"
+            >
+              <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5">
+                <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              Agregar track
+            </button>
+          </div>
         </header>
 
         {/* Dashboard stats */}

@@ -5,6 +5,7 @@ import { ActivityModal } from "@/app/features/activity/ActivityModal";
 import { TrackForm } from "@/app/features/tracks/TrackForm";
 import { TrackTasksModal } from "@/app/features/tasks/TrackTasksModal";
 import { BossResultModal } from "@/app/features/boss/BossResultModal";
+import { ScanTasksModal } from "@/app/features/scanner/ScanTasksModal";
 
 export function ModalController() {
   const { modal, closeModal, requestCloseModal } = useUIStore();
@@ -57,6 +58,12 @@ export function ModalController() {
         title={modal?.kind === "bossResult" ? "Batalla semanal" : undefined}
       >
         {modal?.kind === "bossResult" && <BossResultModal data={modal.data} />}
+      </Modal>
+
+      {/* Photo scanner. Through requestCloseModal, which ignores the gesture
+          while the tasks are being saved. */}
+      <Modal open={modal?.kind === "scanTasks"} onClose={requestCloseModal} title="Escanear tareas">
+        {modal?.kind === "scanTasks" && <ScanTasksModal />}
       </Modal>
     </>
   );
