@@ -1,60 +1,82 @@
 "use client";
-import { useId } from "react";
+import { useRef, useState, type RefObject } from "react";
+import type { Item } from "@/app/lib/types";
+import { checkAllItems, countPendingItems } from "@/app/lib/cellStatus";
+import { ConfirmPanel } from "./ConfirmPanel";
+
+/** Where completing goes once every item is checked. */
+type NextStep = "reflect" | "save";
+
+interface PendingItemsOptions {
+  /** Only task tracks: a session cell's checklist never decides its status. */
+  enabled: boolean;
+  items: Item[];
+  setItems: (items: Item[]) => void;
+  /** Go to the reflection step. */
+  reflect: () => void;
+  /** Complete the activity with these items (useCompleteActivity.complete). */
+  complete: (items: Item[]) => void;
+  /** Save the checklist as it is: the cell stays in progress. */
+  saveProgress: () => void;
+}
+
+/** The done rule (app/lib/cellStatus.ts) in the activity modal: a task cell
+ *  with items is done only when every item is checked, so completing one with
+ *  unchecked items asks first. `finish` replaces "go to reflect" and "save"
+ *  in the capture actions; while `open`, PendingItemsConfirm replaces them. */
+export function usePendingItems({ enabled, items, setItems, reflect, complete, saveProgress }: PendingItemsOptions) {
+  const [next, setNext] = useState<NextStep | null>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const count = enabled ? countPendingItems(items) : 0;
+
+  const go = (step: NextStep, withItems: Item[]) => (step === "reflect" ? reflect() : complete(withItems));
+
+  return {
+    open: next !== null,
+    primaryRef,
+    /** Continue to `step`, or ask first while items are unchecked. */
+    finish: (step: NextStep) => (count > 0 ? setNext(step) : go(step, items)),
+    confirm: {
+      count,
+      next: next ?? "save",
+      primaryRef,
+      onCheckAll: () => {
+        const checked = checkAllItems(items, Date.now());
+        setItems(checked);
+        setNext(null);
+        go(next ?? "save", checked);
+      },
+      onSaveProgress: () => {
+        setNext(null);
+        saveProgress();
+      },
+      onBack: () => setNext(null),
+    },
+  };
+}
 
 interface PendingItemsConfirmProps {
   /** Items not checked yet (≥ 1). */
   count: number;
-  /** Check every pending item and complete the activity. */
+  /** What "check them all" leads to: the reflection step, or saving. */
+  next: NextStep;
+  primaryRef: RefObject<HTMLButtonElement | null>;
   onCheckAll: () => void;
-  /** Save the checklist as it is: the cell stays in progress. */
   onSaveProgress: () => void;
-  /** Go back to editing. */
   onBack: () => void;
 }
 
-/** Asked when completing a task cell that still has unchecked items: under the
- *  done rule (app/lib/cellStatus.ts) a cell with items is done only when every
- *  item is checked. Rendered in place of ActivityModal's actions. */
-export function PendingItemsConfirm({ count, onCheckAll, onSaveProgress, onBack }: PendingItemsConfirmProps) {
-  const id = useId();
+/** Asked when completing a task cell that still has unchecked items.
+ *  Rendered in place of the modal actions (see usePendingItems). */
+export function PendingItemsConfirm({ count, next, primaryRef, onCheckAll, onSaveProgress, onBack }: PendingItemsConfirmProps) {
   return (
-    <div
-      role="alertdialog"
-      data-pending-items={count}
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-desc`}
-      className="flex flex-col gap-3 rounded-md border border-violet-500/25 bg-violet-500/5 p-3"
-    >
-      <div className="flex flex-col gap-1">
-        <p id={`${id}-title`} className="text-sm font-medium text-text-primary">
-          {count === 1 ? "¿Marcar la pendiente como hecha?" : `¿Marcar las ${count} pendientes como hechas?`}
-        </p>
-        <p id={`${id}-desc`} className="text-xs text-text-muted">
-          Un día con tareas cuenta como hecho cuando todas están marcadas. También puedes guardar
-          el avance sin completarlo.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button
-          autoFocus
-          onClick={onCheckAll}
-          className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors whitespace-nowrap"
-        >
-          Marcar y completar
-        </button>
-        <button
-          onClick={onSaveProgress}
-          className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-primary hover:bg-white/10 transition-colors"
-        >
-          Guardar sin completar
-        </button>
-        <button
-          onClick={onBack}
-          className="px-4 py-2 rounded-md font-medium text-sm bg-white/5 text-text-muted hover:bg-white/10 transition-colors"
-        >
-          Volver
-        </button>
-      </div>
-    </div>
+    <ConfirmPanel
+      title={count === 1 ? "¿Marcar la pendiente como hecha?" : `¿Marcar las ${count} pendientes como hechas?`}
+      description="Un día con tareas cuenta como hecho cuando todas están marcadas. También puedes guardar el avance sin completarlo."
+      primary={{ label: next === "reflect" ? "Marcar y continuar" : "Marcar y guardar", onClick: onCheckAll }}
+      primaryRef={primaryRef}
+      secondary={{ label: "Guardar sin completar", onClick: onSaveProgress }}
+      cancel={{ label: "Volver", onClick: onBack }}
+    />
   );
 }

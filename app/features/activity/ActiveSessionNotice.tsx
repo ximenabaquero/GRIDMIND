@@ -1,8 +1,11 @@
 "use client";
-import { useId } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { Track } from "@/app/lib/types";
 import { getWeekDates } from "@/app/lib/types";
 import type { ActiveSession } from "@/app/store/activeSessionStore";
+import { useTrackStore } from "@/app/store/trackStore";
+import { formatTime, type SessionTimer } from "./activityLogic";
+import { openActiveSessionModal } from "./openActiveSession";
 
 const WEEKDAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
@@ -56,12 +59,13 @@ export function ActiveSessionNotice({
             : "Su actividad ya no existe (se archivó), así que solo puedes descartarla para empezar aquí."}
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      {/* Stacked on a phone (main action on top), one row from `sm`. */}
+      <div className="flex flex-col gap-2 sm:flex-row">
         {track && (
           <button
             onClick={onGoToSession}
             disabled={opening}
-            className="flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+            className="sm:flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {opening ? "Abriendo…" : "Ir a esa sesión"}
           </button>
@@ -69,11 +73,51 @@ export function ActiveSessionNotice({
         <button
           onClick={onDiscard}
           disabled={opening}
-          className={`${track ? "" : "flex-1 "}px-4 py-2 rounded-md font-medium text-sm bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed`}
+          className="sm:flex-1 px-4 py-2 rounded-md font-medium text-sm bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Descartar y empezar aquí
         </button>
       </div>
     </div>
   );
+}
+
+/** Another cell's session, which blocks starting a timed one here (one
+ *  session at a time), and the notice's actions on it. `session` is null when
+ *  nothing blocks. Once it's discarded, Start takes the place of the notice:
+ *  focus moves to `startRef` instead of being lost. */
+export function useBlockingSession(
+  timer: SessionTimer,
+  hasTimer: boolean,
+  startRef: RefObject<HTMLButtonElement | null>
+) {
+  const session = hasTimer ? timer.otherSession : null;
+  const track = useTrackStore((s) =>
+    session ? s.tracks.find((t) => t.id === session.trackId) : undefined
+  );
+  const [opening, setOpening] = useState(false);
+  const focusStartRef = useRef(false);
+
+  useEffect(() => {
+    if (!session && focusStartRef.current) {
+      focusStartRef.current = false;
+      startRef.current?.focus();
+    }
+  }, [session, startRef]);
+
+  return {
+    session,
+    track,
+    opening,
+    elapsedLabel: formatTime(timer.otherElapsedSeconds),
+    onGoToSession: async () => {
+      setOpening(true);
+      // On success this modal is replaced by that cell's (keyed by cell).
+      if (!(await openActiveSessionModal())) setOpening(false);
+    },
+    onDiscard: () => {
+      focusStartRef.current = true;
+      timer.discardOther();
+    },
+  };
 }
