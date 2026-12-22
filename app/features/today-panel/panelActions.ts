@@ -4,8 +4,11 @@ import type { Cell, Track } from "@/app/lib/types";
 import { normalizeTrackConfig } from "@/app/features/activity/activityLogic";
 import { taskDayActions } from "@/app/features/activity/taskDay";
 import { useGridStore } from "@/app/store/gridStore";
+import { toast } from "@/app/store/toastStore";
 import { dateKeyOf, taskKey } from "./panelTasks";
 import type { PanelTask } from "./panelTasks";
+import { movedTasksMessage } from "./suggestions";
+import type { RescheduleSuggestion } from "./suggestions";
 
 // What the panel does with a task, and what it shares with the grid while a task goes
 // from one to the other. Nothing is saved here: checking, editing, deleting and adding
@@ -20,6 +23,8 @@ interface TaskMovesState {
   overDay: number | null;
   /** Tasks on their way to another day, by taskKey: the panel stops listing them. */
   moving: Readonly<Record<string, true>>;
+  /** The suggestion whose tasks are being taken to their new day, one by one, if any. */
+  rescheduling: RescheduleSuggestion | null;
   startDrag: (task: PanelTask) => void;
   /** null: it left the day it was over. */
   dragOver: (dayIndex: number | null) => void;
@@ -31,6 +36,7 @@ export const useTaskMoves = create<TaskMovesState>((set) => ({
   dragged: null,
   overDay: null,
   moving: {},
+  rescheduling: null,
   startDrag: (dragged) => set({ dragged, overDay: null }),
   dragOver: (overDay) => set({ overDay }),
   endDrag: () => set({ dragged: null, overDay: null }),
@@ -66,6 +72,40 @@ export async function moveTask(task: PanelTask, toDate: string, to?: Cell): Prom
       return { moving };
     });
   }
+}
+
+/** Takes the pending tasks of a track to the day suggested for them (suggestions.ts), one
+ *  after another: each one is a moveTask, with its own undo and its own toast if it
+ *  fails, and the first that can't be moved stops the rest, which stay where they were.
+ *  They all leave their list at once, so none is changed while it waits for its turn.
+ *  One suggestion at a time: while one is on its way, asking again does nothing.
+ *  `to`: that day as last seen. Resolves to how many tasks were moved. */
+export async function rescheduleTasks(suggestion: RescheduleSuggestion, todayKey: string, to?: Cell): Promise<number> {
+  if (useTaskMoves.getState().rescheduling) return 0;
+  const keys = suggestion.tasks.map((task) => taskKey(task.cell.id, task.item.id));
+  useTaskMoves.setState((s) => {
+    const moving = { ...s.moving };
+    for (const key of keys) moving[key] = true;
+    return { rescheduling: suggestion, moving };
+  });
+  let moved = 0;
+  try {
+    for (const task of suggestion.tasks) {
+      // Only the first one needs the day as it was seen: the next ones find it in the
+      // store, with the tasks that arrived before them.
+      if (!(await moveTask(task, suggestion.toDate, moved === 0 ? to : undefined))) break;
+      moved++;
+    }
+  } finally {
+    // The ones that didn't go are listed again.
+    useTaskMoves.setState((s) => {
+      const moving = { ...s.moving };
+      for (const key of keys) delete moving[key];
+      return { rescheduling: null, moving };
+    });
+  }
+  if (moved === suggestion.tasks.length) toast.success(movedTasksMessage(suggestion, todayKey));
+  return moved;
 }
 
 /** The task being dragged was dropped on a day of the displayed week, in the row of
