@@ -59,9 +59,9 @@ Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Projec
 | `GEMINI_API_KEY` | Opcional. Clave de la API de Gemini ([Google AI Studio](https://aistudio.google.com/apikey)) para escanear tareas desde fotos |
 | `GEMINI_MODEL` | Opcional. Modelo que lee las fotos; por defecto, `gemini-3.8-flash` |
 
-El botón de la cámara del encabezado envía la foto de un cuaderno o un pantallazo a
-`app/api/scan-tasks`, que la lee con Gemini y devuelve las tareas para revisarlas antes de
-guardarlas. `GEMINI_API_KEY` vive **solo en el servidor** (nunca con el prefijo `NEXT_PUBLIC_`): en
+El botón de la cámara del encabezado envía la foto de un cuaderno o un pantallazo, con los nombres
+de los tracks, a `app/api/scan-tasks`, que la lee con Gemini y devuelve las tareas para revisarlas
+antes de guardarlas. `GEMINI_API_KEY` vive **solo en el servidor** (nunca con el prefijo `NEXT_PUBLIC_`): en
 producción, añádela también a las variables de entorno del hosting. Sin ella, el resto de la app
 funciona igual. En el plan gratuito de Gemini, Google puede usar lo que se envía para mejorar sus
 productos. Las otras dos variables, las de Supabase, son públicas:
