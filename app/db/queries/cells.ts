@@ -96,6 +96,7 @@ export type CellRef = Pick<Cell, "id" | "trackId" | "weekId" | "dayIndex">;
  *  the columns left out keep their stored value (a session save keeps the
  *  checklist, a checklist completion keeps the session; the reflection is
  *  only written when there is one); on a new row they take their default.
+ *  `null` in session or reflection erases the stored one (unmarking a day).
  *  Returns the row as stored. */
 export async function upsertCellFields(
   ref: CellRef,
@@ -103,8 +104,8 @@ export async function upsertCellFields(
     status: CellStatus;
     completedAt: number | null;
     items?: Item[];
-    session?: Session;
-    reflection?: Reflection;
+    session?: Session | null;
+    reflection?: Reflection | null;
   }
 ): Promise<Cell> {
   const userId = await getUserId();

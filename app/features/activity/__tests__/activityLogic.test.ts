@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { TrackConfig } from "@/app/lib/types";
+import type { Cell, Track, TrackConfig } from "@/app/lib/types";
 import {
   buildReflection,
+  describeRecord,
   EMPTY_DRAFT,
   formatDuration,
   formatTime,
@@ -147,6 +148,29 @@ describe("buildReflection", () => {
     expect(buildReflection(notesOnly, undefined, { ...EMPTY_DRAFT, notes: " Leí 20 páginas " })).toEqual({
       notes: "Leí 20 páginas",
     });
+  });
+});
+
+describe("describeRecord", () => {
+  const track = {
+    config: { kind: "session-based", reflectionLevel: "optional", reflectionFields: { hasMetric: true, metricLabel: "BPM" } },
+  } as Track;
+  const cell = (fields: Partial<Cell>): Cell => ({
+    id: "t_2026-W51_0", trackId: "t", weekId: "2026-W51", dayIndex: 0, status: "done", ...fields,
+  });
+
+  it("names the time, the metric and the notes", () => {
+    expect(
+      describeRecord(track, cell({ session: { duration: 1500, startedAt: 1 }, reflection: { metric: 92, notes: "bien" } }))
+    ).toEqual(["25 min", "92 BPM", "notas"]);
+  });
+
+  it("is empty when there is nothing to lose", () => {
+    expect(describeRecord(track, cell({}))).toEqual([]);
+    // A session without a timer, and the default rating.
+    expect(describeRecord(track, cell({ session: { duration: 0, startedAt: 1 }, reflection: { rating: 3, notes: " " } }))).toEqual([]);
+    // The checklist isn't a record: unmarking keeps it.
+    expect(describeRecord(track, cell({ items: [{ id: "a", text: "a", done: true }] }))).toEqual([]);
   });
 });
 

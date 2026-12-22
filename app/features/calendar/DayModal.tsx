@@ -37,8 +37,12 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
 
   // Status of each track's cell on this day, as loaded: a save needs the
   // previous status when the grid store doesn't hold that cell (another week).
+  // A day done without tasks is only in dayStatuses.
   const [statusByTrack] = useState<Record<string, CellStatus>>(() =>
-    Object.fromEntries(dayTasks.map((dt) => [dt.track.id, dt.cell.status]))
+    Object.fromEntries([
+      ...dayStatuses.map((s) => [s.track.id, s.status]),
+      ...dayTasks.map((dt) => [dt.track.id, dt.cell.status]),
+    ])
   );
 
   const [newTaskText, setNewTaskText] = useState("");

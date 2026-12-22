@@ -1,4 +1,5 @@
-import type { Reflection, TrackConfig } from "@/app/lib/types";
+import type { Cell, Reflection, Track, TrackConfig } from "@/app/lib/types";
+import { formatMetric } from "@/app/features/grid/gridLabels";
 import type { useSessionTimer } from "./useSessionTimer";
 
 // Pure helpers of the activity modal: no React, no stores (see __tests__).
@@ -78,6 +79,17 @@ export function formatTime(s: number): string {
 export function formatDuration(s: number): string {
   if (s < 60) return `${s} s`;
   return `${Math.floor(s / 60)} min`;
+}
+
+/** What a cell has saved besides its checklist, to name it before erasing it:
+ *  ["25 min", "92 BPM", "notas"]. Empty when there is nothing to lose. */
+export function describeRecord(track: Track, cell: Cell): string[] {
+  const duration = cell.session?.duration ?? 0;
+  return [
+    duration > 0 && formatDuration(duration),
+    formatMetric(track, cell),
+    !!cell.reflection?.notes?.trim() && "notas",
+  ].filter((part): part is string => !!part);
 }
 
 /** Session tracks take the metric (e.g. BPM) during the session; task tracks

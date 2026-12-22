@@ -18,8 +18,8 @@ describe("deriveItemStatus", () => {
   });
 
   describe("items, none done", () => {
-    it.each(ALL_STATUSES)("previous %s → empty", (prev) => {
-      expect(deriveItemStatus([item("a", false), item("b", false)], prev)).toBe("empty");
+    it.each(ALL_STATUSES)("previous %s → in-progress", (prev) => {
+      expect(deriveItemStatus([item("a", false), item("b", false)], prev)).toBe("in-progress");
     });
   });
 

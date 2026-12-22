@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Track, Cell, Item } from "@/app/lib/types";
 import { useUIStore } from "@/app/store/uiStore";
+import { useGridStore } from "@/app/store/gridStore";
 import { useSessionTimer } from "./useSessionTimer";
 import { useCompleteActivity } from "./useCompleteActivity";
 import { normalizeTrackConfig, hasReflectStep, metricInReflection, formatDuration, formatTime } from "./activityLogic";
@@ -15,6 +16,7 @@ import { useConfirmFocus } from "./ConfirmPanel";
 import { CloseSessionConfirm } from "./CloseSessionConfirm";
 import { PendingItemsConfirm, usePendingItems } from "./PendingItemsConfirm";
 import { ActiveSessionNotice, useBlockingSession } from "./ActiveSessionNotice";
+import { UnmarkDayConfirm, UnmarkDayRow, useUnmarkDay } from "./UnmarkDay";
 
 /** prepare: a session not started yet (task tracks open straight on capture).
  *  capture: the checklist, or the session in progress. reflect: rating and notes. */
@@ -51,13 +53,25 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
     saveProgress: activity.saveProgress,
   });
   const confirmingItems = pending.open && view === "capture";
-  const dimmed = closeConfirm || confirmingItems;
+
+  // The cell as stored now: the `cell` prop is from when the modal opened.
+  const stored = useGridStore((s) => s.cells[cell.id]) ?? cell;
+  const isDone = stored.status === "done";
+  // A day completed by its tasks and left without any: saving empties it, it doesn't
+  // complete it again as a day without tasks.
+  const emptied = isTaskBased && isDone && items.length === 0 && !!stored.items?.length;
+  // Offered on opening a done day, not in the middle of another session of it.
+  const unmark = useUnmarkDay({ track, stored, items: isTaskBased ? items : undefined });
+  const canUnmark = isDone && view === (isTaskBased ? "capture" : "prepare");
+  const confirmingUnmark = unmark.confirming && canUnmark;
+  const dimmed = closeConfirm || confirmingItems || confirmingUnmark;
 
   const contentRef = useRef<HTMLDivElement>(null);
   const keepSessionRef = useRef<HTMLButtonElement>(null);
   const mainActionRef = useRef<HTMLButtonElement>(null);
   useConfirmFocus(closeConfirm, keepSessionRef, contentRef);
   useConfirmFocus(confirmingItems, pending.primaryRef, contentRef, mainActionRef);
+  useConfirmFocus(confirmingUnmark, unmark.primaryRef, contentRef, unmark.triggerRef);
 
   const startSession = () => {
     // Another cell's session (e.g. started in another tab) blocks it: the notice shows instead.
@@ -73,25 +87,29 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
     setStep(isTaskBased ? "capture" : "prepare");
   };
 
-  const blocked = activity.blocker !== null || activity.saving;
+  const blocker = emptied ? null : activity.blocker;
+  const busy = activity.saving || unmark.saving;
+  const blocked = blocker !== null || busy;
   const saveLabel = activity.saving ? "Guardando…" : "Guardar";
   const skipLabel = fields.hasNotes ? "Guardar sin nota" : "Guardar sin valorar";
   const actions: Record<typeof view, (ActionSpec | false)[]> = {
     prepare: [
-      { label: hasTimer ? "Iniciar cronómetro" : "Empezar", onClick: startSession, ref: startButtonRef },
+      { label: hasTimer ? "Iniciar cronómetro" : "Empezar", onClick: startSession, disabled: busy, ref: startButtonRef },
       { label: "Cerrar", onClick: closeModal, variant: "secondary" },
     ],
-    capture: hasReflectStep(config)
-      ? [
-          { label: "Continuar", onClick: () => pending.finish("reflect"), disabled: blocked, ref: mainActionRef },
-          config.reflectionLevel === "optional" && {
-            label: activity.saving ? "Guardando…" : skipLabel,
-            onClick: () => pending.finish("save"),
-            variant: "secondary",
-            disabled: blocked,
-          },
-        ]
-      : [{ label: saveLabel, onClick: () => pending.finish("save"), disabled: blocked, ref: mainActionRef }],
+    capture: emptied
+      ? [{ label: saveLabel, onClick: activity.saveProgress, disabled: blocked, ref: mainActionRef }]
+      : hasReflectStep(config)
+        ? [
+            { label: "Continuar", onClick: () => pending.finish("reflect"), disabled: blocked, ref: mainActionRef },
+            config.reflectionLevel === "optional" && {
+              label: activity.saving ? "Guardando…" : skipLabel,
+              onClick: () => pending.finish("save"),
+              variant: "secondary",
+              disabled: blocked,
+            },
+          ]
+        : [{ label: saveLabel, onClick: () => pending.finish("save"), disabled: blocked, ref: mainActionRef }],
     reflect: [
       { label: saveLabel, onClick: activity.complete, disabled: blocked },
       { label: "Atrás", onClick: () => setStep("capture"), variant: "secondary", disabled: activity.saving },
@@ -134,9 +152,11 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
               onChange={setItems}
               color={track.color}
               emptyHint={
-                config.taskMode?.mustHaveItems
-                  ? null
-                  : "Agrega tareas con + y márcalas al terminarlas, o guarda el día directamente."
+                emptied
+                  ? "Sin tareas, el día dejará de estar completado al guardar."
+                  : config.taskMode?.mustHaveItems
+                    ? null
+                    : "Agrega tareas con + y márcalas al terminarlas, o guarda el día directamente."
               }
             />
           )}
@@ -162,17 +182,16 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
             />
           )}
           {view === "error" && <SaveErrorNotice />}
-          {view === "saved" && <SavedNotice progress={activity.savedProgress} />}
+          {view === "saved" && <SavedNotice kind={activity.savedKind} />}
         </PhaseTransition>
 
-        {(view === "capture" || view === "reflect") && activity.blocker && (
-          <BlockerHint message={activity.blocker} />
-        )}
+        {(view === "capture" || view === "reflect") && blocker && <BlockerHint message={blocker} />}
       </div>
 
       {/* Actions, or what replaces them: the close confirmation (see
-          uiStore.requestCloseModal), the pending-items question, or another
-          cell's session in place of Start. */}
+          uiStore.requestCloseModal), the pending-items question, what to do with
+          the record of a day being unmarked, or another cell's session in place
+          of Start. */}
       {closeConfirm ? (
         <CloseSessionConfirm
           elapsedLabel={formatTime(timer.elapsedSeconds)}
@@ -184,11 +203,14 @@ export function ActivityModal({ track, cell }: { track: Track; cell: Cell }) {
         />
       ) : confirmingItems ? (
         <PendingItemsConfirm {...pending.confirm} />
+      ) : confirmingUnmark ? (
+        <UnmarkDayConfirm {...unmark.confirm} />
       ) : view === "prepare" && blocking.session ? (
         <ActiveSessionNotice {...blocking} session={blocking.session} />
       ) : (
         <ActionRow phase={view} actions={actions[view]} />
       )}
+      {canUnmark && !dimmed && <UnmarkDayRow {...unmark.row} disabled={activity.saving} />}
     </div>
   );
 }

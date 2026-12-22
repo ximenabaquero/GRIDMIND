@@ -57,7 +57,10 @@ cada día.
   `boss_results`. `BossResultModal` se muestra una sola vez por semana, en cualquier dispositivo.
 - **Regla de «hecho»** (`app/lib/cellStatus.ts`): una sola para toda la app. Con lista de tareas, la
   celda está hecha cuando todas están marcadas; sin lista, cuando el usuario la completa; en los
-  tracks de sesión, al guardar la sesión.
+  tracks de sesión, al guardar la sesión. Con alguna tarea sin marcar (o ninguna marcada) está en
+  curso (`in-progress`): agregar una tarea a un día hecho lo reabre, y dejarlo sin tareas lo vacía.
+  «Desmarcar día» (`gridStore.unmarkCell`) solo borra la sesión y las notas si el usuario lo
+  confirma.
 - **Sesión en curso** (`activeSessionStore`): como máximo una a la vez. Se guarda en `localStorage`
   ligada al usuario, calcula el tiempo con marcas de tiempo (no con un intervalo) y se pausa sola a
   las 4 h.
