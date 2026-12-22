@@ -80,15 +80,6 @@ export interface Cell {
   reflection?: Reflection; // optional captured data from REFLECT phase
 }
 
-// ─── DayMood ─────────────────────────────────────────────────────────────────
-
-export type MoodEmoji = "🔥" | "🙂" | "😐" | "😵‍💫" | "💀";
-
-export interface DayMood {
-  date: string;            // "2026-03-14"
-  mood: MoodEmoji;
-}
-
 // ─── Boss Fight ───────────────────────────────────────────────────────────────
 
 /** Outcome of the weekly boss fight. The thresholds live in app/lib/bossTiers.ts. */
@@ -118,14 +109,24 @@ export interface BossResult extends BossResultData {
 
 // ─── Week helpers ─────────────────────────────────────────────────────────────
 
-/** Returns "YYYY-Www" for a given Date */
+/** ISO weekday of a UTC-midnight date: 1=Mon … 7=Sun */
+function isoWeekday(utcDate: Date): number {
+  return utcDate.getUTCDay() || 7;
+}
+
+/** ISO 8601 week ID of a UTC-midnight date. The only place with the week-number math:
+ *  a week belongs to the year of its Thursday, so W01/W52/W53 can cross New Year. */
+function isoWeekId(utcDate: Date): string {
+  const thursday = new Date(utcDate);
+  thursday.setUTCDate(utcDate.getUTCDate() + 4 - isoWeekday(utcDate));
+  const year = thursday.getUTCFullYear();
+  const dayOfYear = (thursday.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1;
+  return `${year}-W${String(Math.ceil(dayOfYear / 7)).padStart(2, "0")}`;
+}
+
+/** Returns "YYYY-Www" for the local calendar date of a given Date */
 export function getWeekId(date: Date): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = d.getUTCDay() || 7; // Mon=1 … Sun=7
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  return getWeekIdUTC(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 /** Returns Monday Date for a given weekId */
@@ -133,10 +134,9 @@ export function getMondayOfWeek(weekId: string): Date {
   const [yearStr, weekStr] = weekId.split("-W");
   const year = parseInt(yearStr);
   const week = parseInt(weekStr);
-  const jan4 = new Date(Date.UTC(year, 0, 4));
-  const dayOfWeek = jan4.getUTCDay() || 7;
+  const jan4 = new Date(Date.UTC(year, 0, 4)); // always in W01
   const monday = new Date(jan4);
-  monday.setUTCDate(jan4.getUTCDate() - (dayOfWeek - 1) + (week - 1) * 7);
+  monday.setUTCDate(jan4.getUTCDate() - (isoWeekday(jan4) - 1) + (week - 1) * 7);
   return monday;
 }
 
@@ -161,28 +161,17 @@ export function isWeekBefore(a: string, b: string): boolean {
 export function offsetWeek(weekId: string, n: number): string {
   const monday = getMondayOfWeek(weekId);
   monday.setUTCDate(monday.getUTCDate() + n * 7);
-  // getMondayOfWeek returns a UTC-midnight date, so read it with UTC methods
-  // (getDate() would give the wrong day in UTC-N timezones)
-  const d = new Date(Date.UTC(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  // monday is a UTC-midnight date: getWeekId would read its local day (Sunday in UTC-N)
+  return isoWeekId(monday);
 }
+
 /** Returns ISO week ID for a UTC calendar date (year, month 0-indexed, day).
  *  Safe to use with UTC midnight Date objects — does not read local components. */
 export function getWeekIdUTC(year: number, month0: number, day: number): string {
-  const d = new Date(Date.UTC(year, month0, day));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  return isoWeekId(new Date(Date.UTC(year, month0, day)));
 }
 
 /** Returns day index (0=Mon … 6=Sun) for a UTC calendar date */
 export function getDayIndexUTC(year: number, month0: number, day: number): number {
-  const utcDay = new Date(Date.UTC(year, month0, day)).getUTCDay();
-  return utcDay === 0 ? 6 : utcDay - 1;
+  return isoWeekday(new Date(Date.UTC(year, month0, day))) - 1;
 }
