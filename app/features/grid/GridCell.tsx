@@ -9,6 +9,15 @@ export type CellSessionState = "running" | "paused" | null;
 
 const SESSION_DOT_OUTLINE = "0 0 0 1px rgba(0, 0, 0, 0.6)";
 
+/** A cell that takes what is being dragged over the grid (a task of the side panel). */
+export interface CellDrop {
+  /** It is over this cell now. */
+  over: boolean;
+  onOver: () => void;
+  onLeave: () => void;
+  onDrop: () => void;
+}
+
 interface GridCellProps {
   track: Track;
   cell: Cell;
@@ -17,10 +26,12 @@ interface GridCellProps {
   isToday?: boolean;
   isBonus?: boolean;
   sessionState?: CellSessionState;
+  /** Set while something that can be dropped here is being dragged. */
+  drop?: CellDrop;
   onClick: () => void;
 }
 
-export function GridCell({ track, cell, date, isToday, isBonus, sessionState = null, onClick }: GridCellProps) {
+export function GridCell({ track, cell, date, isToday, isBonus, sessionState = null, drop, onClick }: GridCellProps) {
   const isDone = cell.status === "done";
   const isGhost = cell.status === "ghost";
   const dimmed = isBonus && !isDone && !isGhost;
@@ -58,6 +69,8 @@ export function GridCell({ track, cell, date, isToday, isBonus, sessionState = n
       didLongPress.current = false;
       return;
     }
+    // Only for the moment a task is dragged over it, when it isn't `disabled` (see below).
+    if (isGhost) return;
     onClick();
   };
 
@@ -67,7 +80,34 @@ export function GridCell({ track, cell, date, isToday, isBonus, sessionState = n
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchMove={handleTouchMove}
-      disabled={isGhost}
+      // Native drag and drop: framer-motion's own onDrag* are for its gestures, not these.
+      onDragOver={
+        drop &&
+        ((e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          if (!drop.over) drop.onOver();
+        })
+      }
+      onDragLeave={
+        drop &&
+        ((e) => {
+          // Not when it only moved over something inside the cell.
+          if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) drop.onLeave();
+        })
+      }
+      onDrop={
+        drop &&
+        ((e) => {
+          e.preventDefault();
+          drop.onDrop();
+        })
+      }
+      data-drop-target={drop ? (drop.over ? "over" : "ready") : undefined}
+      // A day left undone can't be opened, but it takes a task: it isn't disabled meanwhile,
+      // as a disabled button gets no drag events.
+      disabled={isGhost && !drop}
+      aria-disabled={isGhost && !!drop ? true : undefined}
       whileTap={!isGhost ? { scale: 0.88 } : undefined}
       className={[
         "relative w-full aspect-square rounded-md transition-all duration-150 outline-none",
@@ -76,6 +116,7 @@ export function GridCell({ track, cell, date, isToday, isBonus, sessionState = n
           ? "cursor-default"
           : "cursor-pointer hover:brightness-125 active:brightness-110",
         isToday && !isDone ? "ring-1 ring-white/20" : "",
+        drop?.over ? "z-10 scale-110 brightness-125" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -90,7 +131,11 @@ export function GridCell({ track, cell, date, isToday, isBonus, sessionState = n
         border: isDone
           ? "none"
           : `1.5px ${dimmed ? "dashed" : "solid"} ${track.color}${isGhost ? "22" : "55"}`,
-        boxShadow: isDone ? `0 0 12px ${track.color}55` : "none",
+        boxShadow: drop?.over
+          ? `0 0 0 2px ${track.color}, 0 0 16px ${track.color}aa`
+          : isDone
+            ? `0 0 12px ${track.color}55`
+            : "none",
       }}
       aria-label={cellAriaLabel({ trackName: track.name, date, status: cell.status, metric, sessionState })}
       title={metricTip ?? undefined}

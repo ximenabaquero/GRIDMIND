@@ -15,7 +15,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-bg-base">
-      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6">
+      <div className="relative max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6 lg:has-[[data-side-panel]]:max-w-[1132px] lg:has-[[data-side-panel]]:pr-[380px]">
 
         {/* Header */}
         <header className="flex items-center justify-between pt-2">
