@@ -24,24 +24,29 @@ de opinar.
 - Manejo de errores de Supabase incompleto (falta `if (error) throw error`) o mapper que no cubre
   un campo nuevo.
 - Rotura del scoping por `user_id` (query sin filtrar por usuario → fuga entre usuarios).
-- Rotura del fallback de schema-drift en `cells.ts` (`items`/`tasks`, `PGRST204`).
+- Guardados de celdas que dejan de ser atómicos (leer la fila y luego escribir) o que envían columnas
+  que no cambian y pisan `session`, `reflection` o `items`.
+- Pantallas que dejan abrir o editar celdas de una semana o un mes sin cargar o que falló: la lista se
+  guarda entera, así que borraría la que había.
+- Estado «hecho» decidido fuera de `app/lib/cellStatus.ts`.
 
 **Convenciones (prioridad media):**
 - Falta `"use client";`, `export default` en vez de named export, props sin `interface XProps`.
 - UI llamando a Supabase directo en vez de pasar por `app/db/queries/`.
 - Lógica de UI/store filtrándose a la capa de datos.
 - Tokens de Tailwind fuera del tema, o color dinámico de track no puesto en `style={{}}`.
-- Botones de acción que ignoran `ACTIONBUTTON_GUIDE.md`.
+- Botones de acción que no siguen «Botones de acción» del contexto.
+- Textos visibles o `aria-label` en inglés, o letra de menos de 11 px.
 
-**Deuda técnica:** marca cualquier `as any` nuevo, símbolo sin definir (recuerda `openTrackTasksModal`),
-o desincronización tipos↔DB (recuerda `track.type` ausente en la interfaz `Track`). No exijas
+**Deuda técnica:** marca cualquier `as any` o `eslint-disable` nuevo, símbolo sin definir o
+desincronización entre los tipos y la base de datos. No exijas
 arreglar deuda preexistente fuera del diff, pero señala si el cambio la empeora.
 
 ## Cómo reportas
 
 - Ordena por severidad. Para cada hallazgo: archivo:línea, qué está mal, y un escenario concreto
   de fallo o la convención violada.
-- La red de seguridad es `npm run lint` + `npm test` (Vitest, solo lógica pura de
-  `app/lib/__tests__/`) + `npm run build`; no hay tests de componentes ni de queries. Si el diff
+- La red de seguridad es `npm run lint` + `npm test` (Vitest: lógica y stores) + `npm run build`; no
+  hay tests de componentes, y de las queries solo se prueban `createTrack` y `getUserId`. Si el diff
   puede romper el build o cambia lógica pura sin test, dilo explícitamente.
 - Si no hay hallazgos reales, dilo claramente en vez de inventar ruido.

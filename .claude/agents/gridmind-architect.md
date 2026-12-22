@@ -20,7 +20,8 @@ proponer nada.
   Nombra las funciones exactas a reutilizar con su ruta.
 - Modela el dominio con precisión: `Track`/`TrackConfig` (task-based vs session-based, reflection),
   `Cell` (id compuesto, status, items/session/reflection), semanas ISO y `dayIndex` 0=Lun…6=Dom.
-- Considera los estados especiales: celdas `ghost`, jefes semanales, persistencia en `localStorage`.
+- Considera los estados especiales: celdas `ghost`, jefes semanales (tabla `boss_results`), la sesión
+  en curso (`localStorage`) y los datos que aún no han cargado o fallaron.
 
 ## Qué entregas
 
@@ -31,7 +32,7 @@ Un plan claro y ejecutable:
 4. **Riesgos**: aritmética de fechas (UTC), desincronización tipos↔DB, celdas ghost, deuda técnica
    conocida que el cambio podría tocar.
 5. **Verificación**: `npm run lint` + `npm test` + `npm run build`, los tests unitarios nuevos que
-   haga falta en `app/lib/__tests__/` y prueba manual relevante.
+   haga falta (en el `__tests__/` junto al código) y prueba manual relevante.
 
 Sé conciso pero específico. Señala cuando una propuesta chocaría con la deuda técnica listada
 en el contexto y recomienda corregirla de paso.

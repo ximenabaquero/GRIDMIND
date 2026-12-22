@@ -17,7 +17,7 @@ copiar el estilo local.
   Archivo PascalCase = componente PascalCase. Subcomponentes pueden vivir en el mismo archivo.
 - Props tipadas con una `interface XProps` **local, justo encima** del componente; destructura en
   la firma con defaults (`size = "md"`). Para variantes usa uniones de string literal
-  (`type ActionType = "primary" | "secondary" | "destructive" | "hidden"`).
+  (`variant?: "primary" | "secondary" | "success"`).
 - Importa tipos de dominio con `import type { Track, Cell } from "@/app/lib/types"`.
 
 ## Estilos (Tailwind v4, tema oscuro)
@@ -48,8 +48,11 @@ copiar el estilo local.
 
 - Reutiliza los helpers de semana ISO de `app/lib/types.ts` (`getWeekId`, `offsetWeek`, …); no
   reimplementes fechas. `dayIndex` 0=Lun…6=Dom. IDs con `nanoid()`.
-- Para botones de acción, respeta `ACTIONBUTTON_GUIDE.md` (usa `ActionButton`/`ActionButtonGroup`,
-  `disabledReason` obligatorio).
+- Para botones de acción, sigue «Botones de acción» del contexto. En el modal de actividad usa
+  `ActionRow` y `ConfirmPanel`.
+- No dejes abrir ni editar celdas de una semana o un mes que no ha cargado (ver «Datos sin cargar ≠
+  datos vacíos» en el contexto).
+- Textos en español y con nombre accesible: `aria-label` en los botones que solo tienen un icono.
 - No introduzcas `as any` nuevos; si tocas la deuda técnica del contexto, prefiere corregirla.
 
 ## Verificación

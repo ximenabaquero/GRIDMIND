@@ -20,20 +20,23 @@ cada día.
 - **Framer Motion 12** para animaciones
 - Alias de import: `@/*` → raíz del repo. Todo vive bajo `app/` (no hay `src/`).
 - Scripts: `dev`, `build`, `start`, `lint`, `test` (Vitest, una pasada), `test:watch`.
-- Tests unitarios (Vitest 4) de la lógica pura en `app/lib/__tests__/`, con la zona horaria fijada
-  a `America/Bogota` en `vitest.config.ts`. CI en `.github/workflows/ci.yml`.
+- Tests unitarios (Vitest 4) de la lógica y los stores, en carpetas `__tests__/` junto al código
+  (`app/lib/`, `app/store/`, `app/features/*/`), con la zona horaria fijada a `America/Bogota` en
+  `vitest.config.mts`. CI con Node 22 en `.github/workflows/ci.yml`.
 
 ## Layout
 
-- `app/components/` — UI genérica compartida: `Modal`, `ModalController`, `ActionButton`,
-  `ActionButtonGroup`, `AuthGate`.
+- `app/components/` — UI genérica compartida: `Modal`, `ModalController`, `Toaster`, `AuthGate`.
 - `app/features/<dominio>/` — módulos por feature: `grid`, `activity`, `boss`, `calendar`,
   `dashboard`, `tasks`, `tracks`.
-- `app/store/` — stores Zustand: `gridStore` (celdas + navegación de semana + trigger de jefe),
-  `trackStore` (CRUD de tracks), `uiStore` (máquina de estado de modales).
-- `app/db/queries/` — capa de acceso a Supabase: `cells.ts`, `tracks.ts`, `_auth.ts` (`getUserId`).
-- `app/lib/` — `types.ts` (tipos de dominio + helpers de fecha), `supabase.ts` (cliente),
-  `nanoid.ts` (IDs), `streaks.ts`.
+- `app/store/` — stores Zustand: `gridStore` (celdas de la semana visible, navegación y guardado),
+  `trackStore` (CRUD de tracks), `uiStore` (máquina de estado de modales), `bossStore` (resultados
+  del jefe), `activeSessionStore` (sesión con cronómetro en curso), `toastStore` (avisos).
+- `app/db/queries/` — capa de acceso a Supabase: `cells.ts`, `tracks.ts`, `bossResults.ts`,
+  `_auth.ts` (`getUserId`).
+- `app/lib/` — `types.ts` (tipos de dominio + helpers de semana), `today.ts` (`getTodayLocal`),
+  `cellStatus.ts` (regla de «hecho»), `cellOverlay.ts`, `streaks.ts`, `bossResults.ts`,
+  `bossTiers.ts`, `graphemes.ts`, `nanoid.ts` (IDs), `supabase.ts` (cliente).
 - Raíz de `app/`: `layout.tsx`, `page.tsx` (toggle grid/calendario + Dashboard + ModalController),
   `globals.css`.
 
@@ -49,8 +52,15 @@ cada día.
   Puede llevar `items` (task-based), `session` (session-based) y `reflection`.
   Las celdas vacías de semanas pasadas se "fantasmizan" (`ghost`) automáticamente.
 - **Jefes semanales**: `app/features/boss/bosses.ts` mapea cada semana ISO a un jefe temático.
-  Al salir de la semana actual, `gridStore` calcula % de cumplimiento y muestra `BossResultModal`
-  (victoria ≥100%, herido ≥70%, derrota <70%), persistido en `localStorage` por semana.
+  Al cargar, `bossStore.sync()` cierra las semanas **terminadas** a partir de `cells`
+  (`app/lib/bossResults.ts`; victoria ≥100%, herido ≥70%, derrota <70%) y las guarda en la tabla
+  `boss_results`. `BossResultModal` se muestra una sola vez por semana, en cualquier dispositivo.
+- **Regla de «hecho»** (`app/lib/cellStatus.ts`): una sola para toda la app. Con lista de tareas, la
+  celda está hecha cuando todas están marcadas; sin lista, cuando el usuario la completa; en los
+  tracks de sesión, al guardar la sesión.
+- **Sesión en curso** (`activeSessionStore`): como máximo una a la vez. Se guarda en `localStorage`
+  ligada al usuario, calcula el tiempo con marcas de tiempo (no con un intervalo) y se pausa sola a
+  las 4 h.
 - **Calendario mensual** (`app/features/calendar/`): por día muestra las tareas (`items`) de las
   celdas y una marca de color por cada track completado; `DayModal` permite añadir/marcar tareas.
   No hay registro de estado de ánimo.
@@ -59,39 +69,49 @@ cada día.
 - Semana ISO como string `"YYYY-Www"` (p.ej. `"2026-W11"`). Ordena correctamente como string
   (incluso cruzando años).
 - `dayIndex`: `0=Lunes … 6=Domingo`.
+- «Hoy» es la fecha **local** del usuario: usa `getTodayLocal()` de `app/lib/today.ts`.
 - Timestamps: **números** (`Date.now()`), no objetos `Date`.
 
 ## Reglas — reutilizar SIEMPRE
 
 - **Helpers de semana ISO** en `app/lib/types.ts`: `getWeekId`, `getMondayOfWeek`, `getWeekDates`,
-  `offsetWeek`, `isWeekBefore`, `getWeekIdUTC`, `getDayIndexUTC`, `DAY_LABELS`. Son **UTC-sensibles
-  y sutiles** — NO reimplementar aritmética de fechas a mano; usar estos.
+  `offsetWeek`, `isWeekBefore`, `getWeekIdUTC`, `getDayIndexUTC`. Son **UTC-sensibles y sutiles** —
+  NO reimplementar aritmética de fechas a mano; usar estos.
+- **Nombres de días y meses en español**: `app/features/calendar/dateLabels.ts` y
+  `app/features/grid/gridLabels.ts`.
 - **IDs**: `nanoid()` desde `@/app/lib/nanoid`.
 - **Cliente Supabase**: `import { supabase } from "@/app/lib/supabase"`.
 - **Flujo de datos**: componente → store Zustand → `app/db/queries` → Supabase. La UI **no** llama
   a Supabase directamente; pasa por la capa de queries.
+- **Datos sin cargar ≠ datos vacíos.** Las listas de tareas se guardan enteras: guardar desde una
+  semana o un mes que no ha cargado (o que falló) borra lo que había. No dejes abrir ni editar una
+  celda hasta que su carga termine bien (`loading`/`loadError` en `gridStore`, `ready` en
+  `useCalendarCells`), y ofrece «Reintentar» si falla.
+- **Textos de la UI en español**, tuteando, con letra de 11 px o más. «Track» se queda en inglés.
+  Los comentarios del código van en inglés.
 
 ## Deuda técnica
 
 ### Resuelta (no reintroducir)
 - `Track.type` ya está declarado en `types.ts` como `type?: TrackType` (opcional; solo los tracks
-  sembrados lo llevan). `getUserId` está centralizado en `app/db/queries/_auth.ts` (versión endurecida
-  con fallback a `getSession()`); no vuelvas a definir una local. El cast `(track.config as any)` de
-  `GridCell.tsx` se eliminó. `openTrackTasksModal` ya está cableado (uiStore → ModalController →
-  WeeklyGrid); clic en el track abre `TrackTasksModal`.
+  sembrados lo llevan). `getUserId` está centralizado en `app/db/queries/_auth.ts` (lee la sesión
+  guardada con `getSession()`, sin ir a la red); no vuelvas a definir una local. El cast
+  `(track.config as any)` de `GridCell.tsx` se eliminó. `openTrackTasksModal` ya está cableado
+  (uiStore → ModalController → WeeklyGrid); clic en el track abre `TrackTasksModal`.
 - `Item` es el tipo de checklist; `Cell.items` la propiedad. `Task` es solo un **alias
   de compatibilidad** (`export type Task = Item`) — para código nuevo usa `Item`/`items`.
+- El cálculo de la semana ISO vive en una sola función privada de `types.ts` (`isoWeekId`), que usan
+  `getWeekId`, `offsetWeek` y `getWeekIdUTC`.
+- No queda ningún `eslint-disable` en `app/`.
 
 ### Pendiente (no propagar)
-- `ActivityModal.tsx` normaliza configs legacy (`"practice"/"habit"/"effort"`, campos planos)
-  dentro de la vista (memoizado por `track.config`), tipadas con la interfaz `LegacyTrackConfig`
-  definida en ese mismo archivo. Idealmente el normalizador viviría en la capa de queries.
-- `DayMood` / `MoodEmoji` siguen declarados en `types.ts` pero no se usan en ningún sitio (no hay
-  feature de ánimo).
-- Los `// eslint-disable-next-line react-hooks/exhaustive-deps` de `WeeklyGrid.tsx` y
-  `useStreaks.ts` hacen que el React Compiler (y sus reglas de lint, p. ej.
-  `set-state-in-effect`) se salte ese componente/hook entero.
-- Copy de UI mezcla español/inglés.
+- Las configs legacy (`"practice"/"habit"/"effort"`, campos planos) se normalizan en la vista:
+  `ActivityModal.tsx` llama a `normalizeTrackConfig` (`app/features/activity/activityLogic.ts`), y
+  `gridStore`, `TrackForm` y `gridLabels` las contemplan por su cuenta. Idealmente el normalizador
+  viviría en la capa de queries.
+- `DAY_LABELS` (`types.ts`, días en inglés) ya no se usa en ningún sitio: se puede borrar.
+- `scripts/screenshots.mjs` busca textos en inglés del modal de actividad antiguo (`Add a task...`,
+  `Start`, `Done`), así que falla en las capturas de ese modal.
 
 Al tocar código cercano, prefiere **corregir** estos puntos (o al menos no empeorarlos).
 
@@ -100,15 +120,16 @@ Al tocar código cercano, prefiere **corregir** estos puntos (o al menos no empe
 - `npm run lint` — ESLint 9 + `eslint-config-next` (incluye las reglas del React Compiler). Está en
   0 errores / 0 avisos: mantenlo así y no uses `eslint-disable` para esconder errores.
 - `npx tsc --noEmit` — comprobación de tipos (incluye los tests).
-- `npm test` — tests unitarios de `app/lib/__tests__/` (semanas ISO, `getTodayLocal`, rachas,
-  `deriveItemStatus`, umbrales del jefe). Si tocas esa lógica, añade o ajusta su test.
+- `npm test` — tests unitarios de `app/lib/`, `app/store/` y `app/features/*/` (semanas ISO, rachas,
+  regla de «hecho», jefe, stores, etiquetas). Si tocas esa lógica, añade o ajusta su test.
 - `npm run build` — compila Next.js/TypeScript.
-- CI (GitHub Actions) ejecuta eslint, tsc, tests y build en cada PR y push a `main`.
+- CI (GitHub Actions, Node 22) ejecuta eslint, tsc, tests y build en cada PR y push a `main`. `main`
+  está protegida: solo se entra por PR y con el CI en verde.
 - Prueba manual: `npm run dev` en http://localhost:3000.
 
-## Docs de diseño a respetar
+## Botones de acción
 
-- `ACTIONBUTTON_GUIDE.md` — spec del sistema `ActionButton`/`ActionButtonGroup`
-  (tipos `primary`/`secondary`/`destructive`/`hidden`, estados `idle`/`loading`/`success`/`error`,
-  `disabledReason` obligatorio). Úsalo para cualquier botón de acción.
-- `REDESIGN_BEFORE_AFTER.md` — racional UX (una acción primaria obvia por fase, constraints visibles).
+- Una sola acción principal por fase, con un texto que diga qué hace.
+- En el modal de actividad, los botones de abajo van con `ActionRow`
+  (`app/features/activity/ActionRow.tsx`; variantes `primary`, `secondary` y `success`) y las
+  confirmaciones con `ConfirmPanel`.
