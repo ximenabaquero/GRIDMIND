@@ -13,7 +13,41 @@ const BOSSES: Boss[] = [
   { name: "El Miedo",           emoji: "👻", flavor: "¿Y si no puedo?" },
 ];
 
-export function getBossForWeek(weekId: string): Boss {
+export type BossEyes = "sleepy" | "uneven" | "droopy" | "content" | "angry" | "round" | "cyclops" | "hollow" | "wide";
+export type BossTint = "violet" | "deep" | "bright";
+
+/** What tells one boss's sprite from another's: every boss is the same shadow (BossSprite),
+ *  with its own eyes and tint. */
+export interface BossLook {
+  eyes: BossEyes;
+  tint: BossTint;
+  /** Rose eyes instead of white ones. */
+  fierce?: boolean;
+}
+
+/** In the order of BOSSES. */
+const LOOKS: BossLook[] = [
+  { eyes: "sleepy", tint: "violet" },
+  { eyes: "uneven", tint: "bright" },
+  { eyes: "droopy", tint: "deep" },
+  { eyes: "content", tint: "violet" },
+  { eyes: "angry", tint: "deep", fierce: true },
+  { eyes: "round", tint: "bright" },
+  { eyes: "cyclops", tint: "violet" },
+  { eyes: "hollow", tint: "deep" },
+  { eyes: "sleepy", tint: "bright" },
+  { eyes: "wide", tint: "violet", fierce: true },
+];
+
+function bossIndex(weekId: string): number {
   const weekNum = parseInt(weekId.split("-W")[1]);
-  return BOSSES[weekNum % BOSSES.length];
+  return weekNum % BOSSES.length;
+}
+
+export function getBossForWeek(weekId: string): Boss {
+  return BOSSES[bossIndex(weekId)];
+}
+
+export function getBossLookForWeek(weekId: string): BossLook {
+  return LOOKS[bossIndex(weekId)];
 }

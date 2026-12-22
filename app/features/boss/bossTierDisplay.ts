@@ -1,12 +1,14 @@
 import type { BossTier } from "@/app/lib/types";
+import type { PixelIconName } from "@/app/components/pixel/PixelIcon";
+import type { BossSpriteState } from "./BossSprite";
 
 export interface BossTierDisplay {
-  /** Accent color of the tier. */
+  /** Accent color of the tier (text on black: all three pass 4.5:1). */
   color: string;
   /** Mark in BossCard's mini history. */
-  icon: string;
+  mark: PixelIconName;
   /** The boss after the fight. */
-  emoji: string;
+  sprite: BossSpriteState;
   /** BossCard, past week. */
   cardLabel: string;
   /** BossResultModal title and button. */
@@ -18,25 +20,25 @@ export interface BossTierDisplay {
  *  by getBossTier (app/lib/bossTiers.ts), the only place with the thresholds. */
 export const BOSS_TIER_DISPLAY: Record<BossTier, BossTierDisplay> = {
   victory: {
-    color: "#10B981",
-    icon: "✓",
-    emoji: "💀",
+    color: "#A78BFA",
+    mark: "check",
+    sprite: "defeated",
     cardLabel: "Derrotado",
     modalTitle: "¡Jefe derrotado!",
     modalButton: "¡Genial! 🎉",
   },
   wounded: {
-    color: "#F59E0B",
-    icon: "~",
-    emoji: "🩸",
+    color: "#C4B5FD",
+    mark: "tilde",
+    sprite: "wounded",
     cardLabel: "Herido",
     modalTitle: "¡Jefe herido!",
     modalButton: "La próxima lo derroto 💪",
   },
   defeat: {
-    color: "#EF4444",
-    icon: "✗",
-    emoji: "😈",
+    color: "#F43F5E",
+    mark: "close",
+    sprite: "escaped",
     cardLabel: "Escapó",
     modalTitle: "¡Derrota!",
     modalButton: "Entendido 💪",

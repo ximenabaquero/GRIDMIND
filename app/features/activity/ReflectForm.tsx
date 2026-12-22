@@ -22,19 +22,17 @@ export function ReflectForm({ fields, showMetric, draft, onFeeling, onNotes, onM
     <div className="flex flex-col gap-3">
       {fields.hasRating && (
         <div role="group" aria-labelledby={`${id}-feeling`} className="flex flex-col gap-2">
-          <span id={`${id}-feeling`} className="text-xs font-medium text-text-muted">
+          <span id={`${id}-feeling`} className="text-xs font-bold text-text-secondary">
             ¿Cómo te fue?
           </span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-3 pr-1 pb-1">
             {FEELINGS.map((f) => (
               <button
                 key={f.key}
                 onClick={() => onFeeling(f.key)}
                 aria-pressed={draft.feeling === f.key}
-                className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  draft.feeling === f.key
-                    ? "bg-violet-500 text-white"
-                    : "bg-white/5 text-text-muted hover:bg-white/10"
+                className={`pixel-btn flex-1 px-2 ${
+                  draft.feeling === f.key ? "pixel-btn-primary" : "pixel-btn-quiet"
                 }`}
               >
                 {f.label}
@@ -48,7 +46,7 @@ export function ReflectForm({ fields, showMetric, draft, onFeeling, onNotes, onM
 
       {fields.hasNotes && (
         <div className="flex flex-col gap-2">
-          <label htmlFor={`${id}-notes`} className="text-xs font-medium text-text-muted">
+          <label htmlFor={`${id}-notes`} className="text-xs font-bold text-text-secondary">
             Notas (opcional)
           </label>
           <textarea
@@ -56,7 +54,7 @@ export function ReflectForm({ fields, showMetric, draft, onFeeling, onNotes, onM
             value={draft.notes}
             onChange={(e) => onNotes(e.target.value)}
             placeholder="¿Algo que quieras recordar?"
-            className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors resize-none h-20"
+            className="pixel-input px-3 py-2 text-sm resize-none h-20"
           />
         </div>
       )}

@@ -1,10 +1,12 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
+import { PixelEmoji } from "@/app/components/pixel/PixelEmoji";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 const PRESET_COLORS = [
   { hex: "#8B5CF6", name: "morado" },
@@ -16,6 +18,9 @@ const PRESET_COLORS = [
   { hex: "#06B6D4", name: "cian" },
   { hex: "#F97316", name: "naranja" },
 ];
+
+/** A checkbox with its text: tall enough to tap on a touch screen. */
+const checkLabelClass = "flex items-center gap-2 cursor-pointer pointer-coarse:min-h-10";
 
 const PRESET_ICONS = ["🎸", "💪", "📚", "🏃", "🎨", "🎯", "📖", "🧘", "💻", "🎵", "🏋️", "🌱"];
 
@@ -200,13 +205,14 @@ export function TrackForm({ existing }: TrackFormProps) {
     <div className="flex flex-col gap-4">
       {/* Name + Icon */}
       <div className="flex gap-2">
-        <div className="relative">
+        <div className="relative shrink-0">
           {/* Shows the icon; the transparent input on top receives the typing. */}
           <span
             aria-hidden="true"
-            className={`w-10 h-10 flex items-center justify-center text-xl bg-bg-elevated border rounded-md ${iconValid ? "border-border" : "border-red-400/60"}`}
+            className="pixel-input size-11 flex items-center justify-center has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-white"
+            style={iconValid ? undefined : { borderColor: "var(--danger)" }}
           >
-            {icon}
+            {iconValid ? <PixelEmoji emoji={icon} scale={2} /> : <span className="text-xl">{icon}</span>}
           </span>
           {/* No maxLength: it counts UTF-16 units and cuts compound emojis
               (🏋️‍♀️, 😵‍💫, flags). Typing or pasting keeps the newest grapheme. */}
@@ -229,24 +235,28 @@ export function TrackForm({ existing }: TrackFormProps) {
           placeholder="Nombre del track…"
           aria-label="Nombre del track"
           autoFocus
-          className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/25 transition-colors"
+          className="pixel-input min-w-0 flex-1 px-3 py-2 text-sm"
         />
       </div>
 
       {/* Quick icon picker */}
       <div>
-        <p className="text-xs text-text-muted mb-1.5">Ícono</p>
+        <p className="text-xs font-bold text-text-secondary mb-1.5">Ícono</p>
         {!iconValid && (
-          <p className="text-xs text-red-400 mb-1.5">Elige un solo emoji para el ícono.</p>
+          <p className="text-xs text-danger mb-1.5">Elige un solo emoji para el ícono.</p>
         )}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1">
           {PRESET_ICONS.map((e) => (
             <button
               key={e}
               onClick={() => setIcon(e)}
               aria-label={`Ícono ${e}`}
               aria-pressed={icon === e}
-              className={`text-lg p-1 rounded-md transition-colors ${icon === e ? "bg-white/12" : "hover:bg-white/6"}`}
+              className={`flex size-9 items-center justify-center text-lg pointer-coarse:size-10 ${
+                icon === e
+                  ? "pixel-box [--box-frame:var(--accent)] [--box-fill:var(--accent-shadow)]"
+                  : "hover:bg-dim"
+              }`}
             >
               {e}
             </button>
@@ -256,19 +266,18 @@ export function TrackForm({ existing }: TrackFormProps) {
 
       {/* Track type presets */}
       <div>
-        <p className="text-xs text-text-muted mb-1.5">Tipo</p>
-        <div className="flex flex-col gap-2">
+        <p className="text-xs font-bold text-text-secondary mb-1.5">Tipo</p>
+        <div className="flex flex-col gap-3 pr-1 pb-1">
           {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, (typeof TRACK_PRESETS)[TrackTypePreset]][]).map(([key, { name: presetName }]) => (
             <button
               key={key}
               onClick={() => setPreset(key)}
               aria-pressed={preset === key}
-              className={`py-2 px-3 rounded-md text-xs font-medium text-left transition-colors ${
-                preset === key
-                  ? "bg-white/12 text-text-primary"
-                  : "bg-white/4 text-text-muted hover:bg-white/8"
+              className={`pixel-btn justify-start text-left ${
+                preset === key ? "pixel-btn-selected" : "pixel-btn-quiet"
               }`}
             >
+              <PixelIcon name="arrowRight" className={preset === key ? "text-accent" : "invisible"} />
               {presetName}
             </button>
           ))}
@@ -277,31 +286,31 @@ export function TrackForm({ existing }: TrackFormProps) {
 
       {/* Color */}
       <div>
-        <p className="text-xs text-text-muted mb-1.5">Color</p>
-        <div className="flex gap-2 flex-wrap">
+        <p className="text-xs font-bold text-text-secondary mb-1.5">Color</p>
+        <div className="flex gap-3 flex-wrap p-1">
           {PRESET_COLORS.map(({ hex: c, name: colorName }) => (
             <button
               key={c}
               onClick={() => setColor(c)}
               aria-label={`Color ${colorName}`}
               aria-pressed={color === c}
-              className="w-7 h-7 rounded-full transition-transform"
-              style={{
-                backgroundColor: c,
-                transform: color === c ? "scale(1.25)" : "scale(1)",
-                outline: color === c ? `2px solid ${c}` : "none",
-                outlineOffset: "2px",
-              }}
-            />
+              // The chosen one: a white frame around it and a check inside. The focus ring goes outside that frame.
+              className={`flex size-7 items-center justify-center text-black pointer-coarse:size-10 focus-visible:outline-offset-[6px]! ${
+                color === c ? "shadow-[0_0_0_2px_#000000,0_0_0_4px_#FFFFFF]" : ""
+              }`}
+              style={{ backgroundColor: c }}
+            >
+              {color === c && <PixelIcon name="check" />}
+            </button>
           ))}
         </div>
       </div>
 
       {/* Weekly target */}
       <div>
-        <p className="text-xs text-text-muted mb-1.5">
+        <p className="text-xs font-bold text-text-secondary mb-1.5">
           Meta semanal:{" "}
-          <span className="text-text-primary font-medium">
+          <span className="text-text-primary">
             {weeklyTarget} {weeklyTarget === 1 ? "día" : "días"}
           </span>
         </p>
@@ -313,54 +322,54 @@ export function TrackForm({ existing }: TrackFormProps) {
           onChange={(e) => setWeeklyTarget(Number(e.target.value))}
           aria-label="Meta semanal"
           aria-valuetext={`${weeklyTarget} ${weeklyTarget === 1 ? "día" : "días"}`}
-          className="w-full accent-current"
-          style={{ accentColor: color }}
+          className="pixel-range w-full"
+          style={{ "--range-color": color } as CSSProperties}
         />
       </div>
 
       {/* Advanced task-based config */}
       {preset === "task-gym" && (
-        <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
-          <p className="text-xs text-text-muted font-medium">Lista de tareas</p>
-          
-          <label className="flex items-center gap-2 cursor-pointer">
+        <div className="pixel-box pixel-box-panel flex flex-col gap-2 p-3">
+          <p className="text-xs text-text-secondary font-bold">Lista de tareas</p>
+
+          <label className={checkLabelClass}>
             <input
               type="checkbox"
               checked={mustHaveItems}
               onChange={(e) => setMustHaveItems(e.target.checked)}
-              className="w-4 h-4"
+              className="pixel-checkbox"
             />
-            <span className="text-xs text-text-muted">Exigir al menos una tarea</span>
+            <span className="text-xs text-accent-soft">Exigir al menos una tarea</span>
           </label>
 
-          <p className="text-xs text-text-muted font-medium">Reflexión al terminar</p>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <p className="text-xs text-text-secondary font-bold">Reflexión al terminar</p>
+          <label className={checkLabelClass}>
             <input
               type="checkbox"
               checked={includeRating}
               onChange={(e) => setIncludeRating(e.target.checked)}
-              className="w-4 h-4"
+              className="pixel-checkbox"
             />
-            <span className="text-xs text-text-muted">Preguntar «¿Cómo te fue?»</span>
+            <span className="text-xs text-accent-soft">Preguntar «¿Cómo te fue?»</span>
           </label>
 
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className={checkLabelClass}>
             <input
               type="checkbox"
               checked={includeNotes}
               onChange={(e) => setIncludeNotes(e.target.checked)}
-              className="w-4 h-4"
+              className="pixel-checkbox"
             />
-            <span className="text-xs text-text-muted">Permitir notas</span>
+            <span className="text-xs text-accent-soft">Permitir notas</span>
           </label>
         </div>
       )}
 
       {/* Advanced session-based config */}
       {preset === "session-guitar" && (
-        <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
+        <div className="pixel-box pixel-box-panel flex flex-col gap-3 p-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-min`} className="text-xs text-text-muted">Sesión mínima (minutos)</label>
+            <label htmlFor={`${id}-min`} className="text-xs font-bold text-text-secondary">Sesión mínima (minutos)</label>
             <input
               id={`${id}-min`}
               type="number"
@@ -368,49 +377,48 @@ export function TrackForm({ existing }: TrackFormProps) {
               min={1}
               max={120}
               onChange={(e) => setMinDurationMinutes(Number(e.target.value))}
-              className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary outline-none focus:border-white/20"
+              className="pixel-input bg-black! px-3 py-2 text-sm"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-metric`} className="text-xs text-text-muted">Etiqueta de métrica (ej. BPM, páginas, km)</label>
+            <label htmlFor={`${id}-metric`} className="text-xs font-bold text-text-secondary">Etiqueta de métrica (ej. BPM, páginas, km)</label>
             <input
               id={`${id}-metric`}
               type="text"
               value={metricLabel}
               onChange={(e) => setMetricLabel(e.target.value)}
               placeholder="BPM…"
-              className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20"
+              className="pixel-input bg-black! px-3 py-2 text-sm"
             />
           </div>
         </div>
       )}
 
       {/* Actions. They wrap: with a long track name, the archive question takes its own row. */}
-      <div className="flex flex-wrap gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-3 pt-1 pr-1 pb-1">
         <button
           onClick={handleSave}
           disabled={!name.trim() || !iconValid || busy}
-          className="flex-1 py-2.5 rounded-md text-sm font-semibold text-white transition-opacity disabled:opacity-40"
-          style={{ backgroundColor: color }}
+          className="pixel-btn pixel-btn-primary pixel-brackets flex-[2_1_auto]"
         >
           {existing ? "Guardar cambios" : "Agregar track"}
         </button>
         {existing && (
           confirmDelete ? (
-            <div className="flex items-center gap-2 flex-1">
-              <span className="text-xs text-text-muted flex-1">¿Archivar «{existing.name}»?</span>
+            <div className="flex flex-wrap items-center gap-3 flex-[1_1_100%]">
+              <span className="text-xs text-text-secondary flex-1 min-w-[8rem] break-words">¿Archivar «{existing.name}»?</span>
               <button
                 onClick={handleDelete}
                 disabled={busy}
-                className="px-3 py-2 rounded-md text-sm font-medium bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors disabled:opacity-40"
+                className="pixel-btn pixel-btn-danger pixel-brackets"
               >
                 Sí
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
                 disabled={busy}
-                className="px-3 py-2 rounded-md text-sm font-medium bg-white/5 hover:bg-white/10 text-text-muted transition-colors disabled:opacity-40"
+                className="pixel-btn pixel-btn-quiet pixel-brackets"
               >
                 Cancelar
               </button>
@@ -419,7 +427,7 @@ export function TrackForm({ existing }: TrackFormProps) {
             <button
               onClick={() => setConfirmDelete(true)}
               disabled={busy}
-              className="px-4 py-2.5 rounded-md text-sm font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors disabled:opacity-40"
+              className="pixel-btn pixel-btn-danger pixel-brackets flex-[1_1_auto]"
             >
               Archivar
             </button>

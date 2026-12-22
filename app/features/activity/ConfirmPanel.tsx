@@ -19,7 +19,7 @@ interface ConfirmPanelProps {
   cancel: ConfirmAction;
 }
 
-const buttonClass = "w-full px-4 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-colors";
+const buttonClass = "pixel-btn pixel-btn-wrap pixel-brackets w-full";
 
 /** A question the activity modal asks in place of its actions (closing a
  *  session, completing with unchecked items). Buttons by weight: the
@@ -34,35 +34,31 @@ export function ConfirmPanel({ title, description, primary, primaryRef, secondar
       role="alertdialog"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-desc`}
-      className="flex flex-col gap-3 rounded-md border border-violet-500/25 bg-violet-500/5 p-3"
+      className="pixel-box pixel-box-panel pixel-box-violet flex flex-col gap-3 p-3"
     >
       <div className="flex flex-col gap-1">
-        <p id={`${id}-title`} className="text-sm font-medium text-text-primary">
+        <p id={`${id}-title`} className="text-sm font-bold text-text-primary">
           {title}
         </p>
-        <p id={`${id}-desc`} className="text-xs text-text-muted">
+        <p id={`${id}-desc`} className="text-xs text-text-secondary">
           {description}
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 pr-1 pb-1 sm:grid-cols-2">
         <button
           ref={primaryRef}
           onClick={primary.onClick}
-          className={`${buttonClass} sm:col-span-2 bg-violet-500 text-white hover:bg-violet-600`}
+          className={`${buttonClass} pixel-btn-primary sm:col-span-2`}
         >
           {primary.label}
         </button>
         <button
           onClick={secondary.onClick}
-          className={`${buttonClass} ${
-            secondary.tone === "danger"
-              ? "bg-red-500/10 text-red-400 hover:bg-red-500/20"
-              : "bg-white/5 text-text-primary hover:bg-white/10"
-          }`}
+          className={`${buttonClass} ${secondary.tone === "danger" ? "pixel-btn-danger" : ""}`}
         >
           {secondary.label}
         </button>
-        <button onClick={cancel.onClick} className={`${buttonClass} bg-white/5 text-text-muted hover:bg-white/10`}>
+        <button onClick={cancel.onClick} className={`${buttonClass} pixel-btn-quiet`}>
           {cancel.label}
         </button>
       </div>

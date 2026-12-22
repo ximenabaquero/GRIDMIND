@@ -4,6 +4,7 @@ import type { Track } from "@/app/lib/types";
 import { MAX_TASK_TEXT_LENGTH, cleanTaskText } from "./scannedTasks";
 import { isDateKey } from "./scanPayload";
 import type { ScanRow } from "./scanRows";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface ScanTaskRowProps {
   row: ScanRow;
@@ -15,9 +16,8 @@ interface ScanTaskRowProps {
   onChange: (changes: Partial<Omit<ScanRow, "id">>) => void;
 }
 
-const fieldClass =
-  "min-h-10 min-w-0 bg-bg-elevated border rounded-md text-text-primary outline-none focus:border-white/20 transition-colors";
-const borderClass = (valid: boolean) => (valid ? "border-border" : "border-red-500/50");
+// A field that isn't valid turns rose by its aria-invalid (see pixel-input).
+const fieldClass = "pixel-input min-h-10 min-w-0";
 
 /** One detected task, editable before it is saved. */
 export function ScanTaskRow({ row, number, tracks, repeated, onChange }: ScanTaskRowProps) {
@@ -39,7 +39,7 @@ export function ScanTaskRow({ row, number, tracks, repeated, onChange }: ScanTas
             onChange={(e) => onChange({ include: e.target.checked })}
             aria-label={`Incluir: ${name}`}
             aria-describedby={repeated ? repeatedId : undefined}
-            className="w-5 h-5 accent-violet-500"
+            className="pixel-checkbox"
           />
         </label>
         {/* A textarea that grows with its text: in an <input> a long task is cut, and
@@ -53,8 +53,8 @@ export function ScanTaskRow({ row, number, tracks, repeated, onChange }: ScanTas
           aria-label={`Texto de la tarea ${number}`}
           aria-invalid={!textValid}
           placeholder="Escribe la tarea…"
-          className={`${fieldClass} ${borderClass(textValid)} field-sizing-content flex-1 max-h-56 resize-none px-2.5 py-2 leading-snug placeholder:text-text-muted ${
-            row.done ? "line-through text-text-secondary" : ""
+          className={`${fieldClass} field-sizing-content flex-1 max-h-56 resize-none px-2.5 py-1.5 leading-snug ${
+            row.done ? "line-through decoration-2 text-text-secondary" : ""
           }`}
         />
         <button
@@ -62,26 +62,26 @@ export function ScanTaskRow({ row, number, tracks, repeated, onChange }: ScanTas
           onClick={() => onChange({ done: !row.done })}
           aria-label={row.done ? `Desmarcar: ${name}` : `Marcar como hecha: ${name}`}
           title={row.done ? "Ya hecha" : "Pendiente"}
-          className="flex w-10 h-10 -mr-2 shrink-0 items-center justify-center rounded-md hover:bg-white/5 transition-colors"
+          className="flex w-10 h-10 -mr-2 shrink-0 items-center justify-center hover:bg-dim"
         >
+          {/* A stone like the grid's: filled with its check when done, an empty socket when not. */}
           <span
-            className={`flex w-6 h-6 items-center justify-center rounded-full border transition-colors ${
-              row.done ? "bg-emerald-500/20 border-emerald-500/60 text-emerald-400" : "border-white/20 text-white/25"
+            className={`flex size-6 items-center justify-center ${
+              row.done ? "pixel-gem-done" : "pixel-gem-empty text-border"
             }`}
           >
-            <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5" aria-hidden="true">
-              <path d="M4 8.5l2.5 2.5L12 5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            {!row.done && <PixelIcon name="check" />}
           </span>
         </button>
       </div>
 
-      <div className={`flex gap-1.5 ${fade}`}>
+      {/* On a narrow phone the track takes its own line: next to the date, the monospace name is cut. */}
+      <div className={`flex flex-wrap gap-2 ${fade}`}>
         <select
           value={row.trackId}
           onChange={(e) => onChange({ trackId: e.target.value })}
           aria-label={`Track de la tarea ${number}`}
-          className={`${fieldClass} border-border flex-1 px-1`}
+          className={`${fieldClass} pixel-select min-w-0 flex-1 pl-1.5 max-[419px]:basis-full`}
         >
           {tracks.map((t) => (
             <option key={t.id} value={t.id}>
@@ -95,14 +95,14 @@ export function ScanTaskRow({ row, number, tracks, repeated, onChange }: ScanTas
           onChange={(e) => onChange({ date: e.target.value })}
           aria-label={`Fecha de la tarea ${number}`}
           aria-invalid={!dateValid}
-          className={`${fieldClass} ${borderClass(dateValid)} w-34 shrink-0 px-2`}
+          className={`${fieldClass} w-36 shrink-0 px-1.5 max-[419px]:w-full`}
         />
       </div>
 
       {repeated && (
         <p
           id={repeatedId}
-          className="self-start whitespace-nowrap rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-medium text-text-secondary"
+          className="self-start whitespace-nowrap bg-dim px-2 py-0.5 text-[11px] font-bold text-text-secondary"
         >
           Ya existe ese día
         </p>

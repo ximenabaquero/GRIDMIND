@@ -47,26 +47,26 @@ export function ActiveSessionNotice({
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-desc`}
       data-active-session-notice
-      className="flex flex-col gap-3 rounded-md border border-amber-400/25 bg-amber-400/5 p-3"
+      className="pixel-box pixel-box-panel pixel-box-lavender flex flex-col gap-3 p-3"
     >
       <div className="flex flex-col gap-1">
-        <p id={`${id}-title`} className="text-sm font-medium text-text-primary">
+        <p id={`${id}-title`} className="text-sm font-bold text-text-primary break-words">
           {session.isPaused ? "Ya tienes una sesión en pausa" : "Ya tienes una sesión en curso"}:{" "}
           {track ? `${track.icon} ${track.name} · ${where}` : where}
         </p>
-        <p id={`${id}-desc`} className="text-xs text-text-muted">
+        <p id={`${id}-desc`} className="text-xs text-text-secondary">
           {track
             ? "Solo puede haber una sesión a la vez. Termínala o descártala para empezar aquí."
             : "Su actividad ya no existe (se archivó), así que solo puedes descartarla para empezar aquí."}
         </p>
       </div>
       {/* Stacked on a phone (main action on top), one row from `sm`. */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-col gap-3 pr-1 pb-1 sm:flex-row">
         {track && (
           <button
             onClick={onGoToSession}
             disabled={opening}
-            className="sm:flex-1 px-4 py-2 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+            className="pixel-btn pixel-btn-primary pixel-brackets sm:flex-1"
           >
             {opening ? "Abriendo…" : "Ir a esa sesión"}
           </button>
@@ -74,7 +74,7 @@ export function ActiveSessionNotice({
         <button
           onClick={onDiscard}
           disabled={opening}
-          className="sm:flex-1 px-4 py-2 rounded-md font-medium text-sm bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+          className="pixel-btn pixel-btn-danger pixel-brackets sm:flex-1"
         >
           Descartar y empezar aquí
         </button>

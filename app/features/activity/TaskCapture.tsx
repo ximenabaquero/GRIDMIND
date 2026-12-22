@@ -3,6 +3,8 @@ import { useRef, useState } from "react";
 import type { Item } from "@/app/lib/types";
 import type { TaskDayActions } from "./taskDay";
 import type { UnsavedTask } from "./unsavedStore";
+import { PixelCheck } from "@/app/components/pixel/PixelCheck";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface TaskCaptureProps {
   items: Item[];
@@ -15,11 +17,10 @@ interface TaskCaptureProps {
   actions: Pick<TaskDayActions, "addTask" | "toggleTask" | "renameTask" | "removeTask">;
 }
 
-const inputClass =
-  "min-w-0 flex-1 bg-bg-elevated border border-border rounded-md text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors";
+const inputClass = "pixel-input min-w-0 flex-1 text-sm";
 /** The buttons of each task: a comfortable size to tap on touch screens. */
 const iconButtonClass =
-  "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded text-xs transition-colors";
+  "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center";
 
 /** "«A»", "«A» y «B»", "«A», «B» y «C»" */
 function quoteAll(texts: string[]): string {
@@ -64,7 +65,7 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2">
+      <div className="flex gap-3 pr-1 pb-1">
         <input
           ref={newItemRef}
           type="text"
@@ -86,14 +87,14 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
         <button
           onClick={addItem}
           aria-label="Agregar tarea"
-          className="shrink-0 px-3 py-2 pointer-coarse:min-w-10 pointer-coarse:min-h-10 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+          className="pixel-btn pixel-btn-primary pixel-brackets shrink-0 px-2"
         >
-          +
+          <PixelIcon name="plus" />
         </button>
       </div>
 
       {unsaved.length > 0 && (
-        <p className="text-xs text-amber-300 bg-amber-400/10 border border-amber-400/20 rounded-md px-3 py-2 break-words">
+        <p className="pixel-box pixel-box-panel pixel-box-lavender text-xs text-accent-soft px-3 py-2 break-words">
           {unsaved.length === 1
             ? `No se guardó ${quoteAll([unsaved[0].text])}. Agrégala de nuevo.`
             : `No se guardaron ${quoteAll(unsaved.map((task) => task.text))}. Agrégalas de nuevo, una por una.`}
@@ -126,16 +127,16 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => void saveEdit()}
                     aria-label="Guardar cambio"
-                    className={`${iconButtonClass} text-emerald-400 hover:bg-emerald-400/10`}
+                    className={`${iconButtonClass} text-accent hover:bg-dim`}
                   >
-                    ✓
+                    <PixelIcon name="check" />
                   </button>
                   <button
                     onClick={() => setEdit(null)}
                     aria-label="Cancelar edición"
-                    className={`${iconButtonClass} text-text-muted hover:text-text-secondary hover:bg-white/5`}
+                    className={`${iconButtonClass} text-text-muted hover:text-text-primary hover:bg-dim`}
                   >
-                    ✕
+                    <PixelIcon name="close" />
                   </button>
                 </>
               ) : (
@@ -144,32 +145,14 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => void actions.toggleTask(item.id)}
                     aria-label={item.done ? `Desmarcar: ${item.text}` : `Marcar como hecha: ${item.text}`}
-                    className={`${iconButtonClass} -ml-1.5 pointer-coarse:-ml-3 hover:bg-white/5`}
+                    className={`${iconButtonClass} -ml-0.5 pointer-coarse:-ml-2 hover:bg-dim`}
                   >
-                    <span
-                      className="w-4 h-4 rounded border flex items-center justify-center transition-colors"
-                      style={{
-                        backgroundColor: item.done ? color : "transparent",
-                        borderColor: item.done ? color : "rgba(255,255,255,0.2)",
-                      }}
-                    >
-                      {item.done && (
-                        <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5" aria-hidden>
-                          <path
-                            d="M2 5.5L4 7.5L8 3"
-                            stroke="white"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      )}
-                    </span>
+                    <PixelCheck checked={item.done} color={color} />
                   </button>
                   <span
                     onClick={() => void actions.toggleTask(item.id)}
-                    className={`min-w-0 flex-1 break-words text-sm cursor-pointer select-none transition-colors ${
-                      item.done ? "line-through text-text-muted" : "text-text-primary"
+                    className={`min-w-0 flex-1 break-words text-sm cursor-pointer select-none ${
+                      item.done ? "pixel-strike text-text-muted" : "text-text-primary"
                     }`}
                   >
                     {item.text}
@@ -177,16 +160,16 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => setEdit({ id: item.id, text: item.text })}
                     aria-label={`Editar «${item.text}»`}
-                    className={`${iconButtonClass} text-text-muted hover:text-text-secondary hover:bg-white/5`}
+                    className={`${iconButtonClass} text-text-muted hover:text-text-primary hover:bg-dim`}
                   >
-                    ✎
+                    <PixelIcon name="pencil" />
                   </button>
                   <button
                     onClick={() => void actions.removeTask(item.id)}
                     aria-label={`Borrar «${item.text}»`}
-                    className={`${iconButtonClass} text-text-muted hover:text-red-400 hover:bg-white/5`}
+                    className={`${iconButtonClass} text-text-muted hover:text-danger hover:bg-dim`}
                   >
-                    ✕
+                    <PixelIcon name="close" />
                   </button>
                 </>
               )}

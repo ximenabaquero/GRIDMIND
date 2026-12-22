@@ -120,7 +120,7 @@ function SessionActivity({ track, config, cell }: { track: Track; config: TrackC
       <div
         ref={contentRef}
         inert={dimmed}
-        className={`flex flex-col gap-4 transition-opacity duration-150 ${dimmed ? "opacity-40" : ""}`}
+        className={`flex flex-col gap-4 ${dimmed ? "opacity-40" : ""}`}
       >
         <ActivityHeader status={headerStatus} saved={view === "saved"} />
 

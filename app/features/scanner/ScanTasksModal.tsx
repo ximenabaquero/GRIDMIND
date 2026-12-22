@@ -23,6 +23,8 @@ import {
 } from "./scanMessages";
 import { ScanTaskRow } from "./ScanTaskRow";
 import { readStoredTasks } from "./storedCells";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { PixelLoader } from "@/app/components/pixel/PixelLoader";
 
 type Phase = "pick" | "reading" | "error" | "review";
 
@@ -36,7 +38,7 @@ function ErrorNotice({ children }: { children: React.ReactNode }) {
   return (
     <div
       role="alert"
-      className="flex flex-col gap-2.5 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2.5"
+      className="pixel-box pixel-box-panel pixel-box-danger flex flex-col gap-2.5 text-sm text-danger px-3 py-2.5"
     >
       {children}
     </div>
@@ -163,23 +165,15 @@ export function ScanTasksModal() {
     <div className="flex flex-col gap-3">
       {/* The photo and its button keep their place in every phase, so the focus isn't lost. */}
       <div className="flex items-center gap-3">
-        <div className="relative flex w-20 h-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-bg-elevated text-text-muted">
+        <div className="relative flex w-20 h-20 shrink-0 items-center justify-center overflow-hidden border-2 border-accent-strong bg-bg-elevated text-text-muted">
           {image ? (
             <Image src={image.dataUrl} alt="Foto elegida" fill unoptimized className="object-cover" />
           ) : (
-            <svg viewBox="0 0 16 16" fill="none" className="w-7 h-7" aria-hidden="true">
-              <path
-                d="M4 1.8h5.5L13 5.3v8.2a.7.7 0 0 1-.7.7H4a.7.7 0 0 1-.7-.7v-11a.7.7 0 0 1 .7-.7ZM5.5 7.5h5M5.5 10h5M5.5 5h2"
-                stroke="currentColor"
-                strokeWidth="1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <PixelIcon name="page" scale={3} />
           )}
           {phase === "reading" && (
-            <span className="absolute inset-0 flex items-center justify-center bg-black/50">
-              <span className="w-6 h-6 rounded-full border-2 border-white/25 border-t-white/80 animate-spin" />
+            <span className="pixel-dither absolute inset-0 flex items-center justify-center text-text-primary">
+              <PixelLoader />
             </span>
           )}
         </div>
@@ -188,10 +182,8 @@ export function ScanTasksModal() {
             {status}
           </p>
           <label
-            className={`relative inline-flex min-h-10 cursor-pointer items-center rounded-md border px-3 text-sm font-medium transition-colors has-focus-visible:ring-2 has-focus-visible:ring-violet-400/60 has-disabled:cursor-not-allowed has-disabled:opacity-40 ${
-              phase === "pick"
-                ? "bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border-violet-500/30"
-                : "bg-white/5 hover:bg-white/10 text-text-secondary border-white/10"
+            className={`pixel-btn pixel-btn-wrap pixel-brackets relative mr-1 mb-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white has-disabled:cursor-not-allowed has-disabled:opacity-40 ${
+              phase === "pick" ? "pixel-btn-primary" : "pixel-btn-quiet"
             }`}
           >
             {phase === "pick" ? "Elegir foto" : "Elegir otra foto"}
@@ -231,7 +223,7 @@ export function ScanTasksModal() {
                 fileInputRef.current?.focus();
                 void read(image);
               }}
-              className="min-h-10 self-start px-4 rounded-md bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 font-medium transition-colors"
+              className="pixel-btn pixel-brackets self-start mr-1 mb-1"
             >
               Reintentar
             </button>
@@ -245,11 +237,11 @@ export function ScanTasksModal() {
             Corrige lo que haga falta y desmarca las que no quieras. El ✓ de la derecha indica que ya está hecha.
             {found === MAX_TASKS && ` Se muestran las primeras ${MAX_TASKS}.`}
           </p>
-          {stored === null && <p className="text-xs text-amber-400">{REPEATED_UNKNOWN}</p>}
+          {stored === null && <p className="text-xs text-accent-soft">{REPEATED_UNKNOWN}</p>}
           <fieldset disabled={saving} aria-label="Tareas detectadas" className="min-w-0">
             {/* The scroll margin keeps the focused field above the save button, which covers the end of the list. */}
             <ul
-              className={`flex flex-col divide-y divide-border border-t border-border ${
+              className={`flex flex-col divide-y-2 divide-border border-t-2 border-border ${
                 error ? "**:scroll-mb-56" : "**:scroll-mb-28"
               }`}
             >
@@ -268,9 +260,9 @@ export function ScanTasksModal() {
 
           {/* Stays at the bottom of the modal, which scrolls, however long the list is.
               The negative offsets cover the padding of the modal's scroll area. */}
-          <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-col gap-2.5 px-5 pt-3 pb-5 bg-bg-surface border-t border-border">
+          <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-2.5 px-3 pt-3 pb-4 bg-black border-t-2 border-border">
             {incomplete && (
-              <p className="text-xs text-amber-400">Hay tareas incluidas sin texto o sin una fecha válida.</p>
+              <p className="text-xs text-danger">Hay tareas incluidas sin texto o sin una fecha válida.</p>
             )}
             {nothingNew && <p className="text-xs text-text-secondary">{nothingNewMessage(rows.length)}</p>}
             {error && (
@@ -284,7 +276,7 @@ export function ScanTasksModal() {
               disabled={included.length === 0 || incomplete}
               // Not disabled while saving (save() ignores the click): it would lose the focus.
               aria-disabled={saving}
-              className="w-full min-h-11 px-4 rounded-md font-medium text-sm bg-violet-500 text-white hover:bg-violet-600 transition-colors disabled:opacity-40 disabled:hover:bg-violet-500 aria-disabled:opacity-40 aria-disabled:hover:bg-violet-500"
+              className="pixel-btn pixel-btn-primary pixel-brackets w-full min-h-11"
             >
               {saving ? "Guardando…" : `Agregar tareas (${included.length})`}
             </button>
