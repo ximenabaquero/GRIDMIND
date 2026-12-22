@@ -107,6 +107,22 @@ mismo resultado en cualquier máquina.
 ejecuta con Node 22 `npx eslint .`, `npx tsc --noEmit`, `npm test` y `npx next build` (este con
 valores de ejemplo para las variables de Supabase).
 
+### Service worker (solo en builds de producción)
+
+`public/sw.js` hace que la app abra más rápido y muestra una página propia, `/offline`, cuando no
+hay conexión. No usa ninguna librería.
+
+- Responde desde su caché los archivos de `/_next/static/`, `/icons/` y `/sprites/`. Las páginas
+  se piden siempre primero a la red; si la red falla, redirige a `/offline`.
+- No toca nada más: ni las peticiones que no son `GET`, ni `/api/*`, ni `/auth/*`, ni lo que va a
+  Supabase o a Google. La app sigue necesitando conexión para leer y guardar datos.
+- Solo se registra en un build de producción (`npm run build` y `npm run start`, y en Vercel).
+  Con `npm run dev` no se registra, y se quita el que haya dejado un build de producción en la
+  misma dirección.
+- Cada build tiene su propio caché (`gridmind-static-v1-<id del build>`) y borra los anteriores,
+  así que un deploy nunca sirve archivos viejos. Si cambias las reglas de `sw.js`, sube
+  `CACHE_VERSION`.
+
 ### Herramientas de QA (solo desarrollo)
 
 - **`/preview`**: arnés que renderiza los componentes reales (filas del grid y modales) con datos
@@ -172,14 +188,17 @@ Notas:
 
 ```
 app/
-  components/      UI compartida: Modal, ModalController, Toaster, AuthGate
+  components/      UI compartida: Modal, ModalController, Toaster, AuthGate,
+                   ServiceWorkerRegister
   features/        Módulos por dominio: grid, activity, boss, calendar, dashboard, tasks, tracks
   store/           Stores de Zustand: gridStore, trackStore, uiStore, bossStore,
                    activeSessionStore, toastStore
   db/queries/      Acceso a Supabase (cells, tracks, bossResults, _auth)
   lib/             Tipos de dominio y helpers de semana ISO, cliente Supabase, nanoid, rachas,
                    regla de «hecho», resultados del jefe
+  offline/         Página sin conexión que muestra el service worker
   preview/         Arnés de QA (solo desarrollo)
+public/            sw.js (service worker) e iconos
 scripts/           screenshots.mjs (Playwright)
 supabase/          schema.sql y migraciones
 ```
