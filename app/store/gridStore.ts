@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { CaptureMode, Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 import { getWeekId, offsetWeek } from "@/app/lib/types";
 import { getCellsForWeek, upsertCellFields, saveCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
-import { nextCellStatus } from "@/app/lib/cellStatus";
+import { nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useBossStore } from "@/app/store/bossStore";
 import { toast } from "@/app/store/toastStore";
@@ -39,6 +39,15 @@ interface GridState {
   saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[], prevStatus?: CellStatus) => Promise<Cell>;
   completeTaskCell: (trackId: string, dayIndex: number, items: Item[], reflection?: Reflection) => Promise<Cell>;
   completeSessionCell: (trackId: string, dayIndex: number, session: Session, reflection?: Reflection) => Promise<Cell>;
+  unmarkCell: (trackId: string, dayIndex: number, options?: UnmarkOptions) => Promise<Cell>;
+}
+
+interface UnmarkOptions {
+  /** The checklist to keep, if it was being edited. Default: the stored one. */
+  items?: Item[];
+  /** Also erase the saved session and reflection (time, BPM, notes). Only when the
+   *  user asked for it: by default they stay in the cell. */
+  clearRecord?: boolean;
 }
 
 /** How a track's cells are captured, which the done rule depends on
@@ -182,11 +191,26 @@ export const useGridStore = create<GridState>((set, get) => ({
 
   // ActivityModal's session save: the cell is done with the given session
   // (+ optional reflection); saving a session on an already-done cell never
-  // un-marks it. The checklist isn't sent, so it keeps its stored value.
+  // un-marks it (that is unmarkCell). The checklist isn't sent, so it keeps its
+  // stored value.
   completeSessionCell: async (trackId, dayIndex, session, reflection) => {
     const cell = get().ensureCell(trackId, dayIndex);
     const status = nextCellStatus("session-based", cell.status, { type: "complete" });
     const updated = await upsertCellFields(cell, { status, completedAt: Date.now(), session, reflection });
+    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
+    return updated;
+  },
+
+  // "Desmarcar día": the cell stops being done (see unmarkDay for what it becomes).
+  // Streaks, the weekly summary, the boss and the calendar follow from the changed cell.
+  unmarkCell: async (trackId, dayIndex, { items, clearRecord = false } = {}) => {
+    const cell = get().ensureCell(trackId, dayIndex);
+    const unmarked = unmarkDay(trackKind(trackId), items ?? cell.items);
+    const updated = await upsertCellFields(cell, {
+      ...unmarked,
+      completedAt: null,
+      ...(clearRecord ? { session: null, reflection: null } : {}),
+    });
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
   },

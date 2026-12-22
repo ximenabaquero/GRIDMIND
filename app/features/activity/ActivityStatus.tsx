@@ -1,5 +1,6 @@
 "use client";
 import { formatDuration } from "./activityLogic";
+import type { SavedKind } from "./useCompleteActivity";
 
 /** Above the content: the checklist progress or the session time, and
  *  "Guardado" once saved. Hidden when there is nothing to show. */
@@ -48,14 +49,19 @@ export function SaveErrorNotice() {
   );
 }
 
-/** `progress`: only the checklist was saved, so the day isn't done yet. */
-export function SavedNotice({ progress = false }: { progress?: boolean }) {
+const SAVED_TEXT: Record<SavedKind, string> = {
+  activity: "✓ Actividad guardada",
+  progress: "✓ Avance guardado: el día sigue en curso",
+  cleared: "✓ Guardado: el día ya no está completado",
+};
+
+export function SavedNotice({ kind }: { kind: SavedKind }) {
   return (
     <p
       role="status"
       className="text-sm text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 rounded-md px-3 py-2 text-center"
     >
-      {progress ? "✓ Avance guardado: el día sigue en curso" : "✓ Actividad guardada"}
+      {SAVED_TEXT[kind]}
     </p>
   );
 }

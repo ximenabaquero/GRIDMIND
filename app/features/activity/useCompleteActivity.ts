@@ -18,6 +18,10 @@ type SavePayload =
   | { kind: "items"; items: Item[] } // checklist saved without completing (done rule)
   | { kind: "session"; session: Session; reflection?: Reflection };
 
+/** What the last successful save was. "progress": the checklist only, the day isn't
+ *  completed. "cleared": the checklist left without tasks, the day is empty again. */
+export type SavedKind = "activity" | "progress" | "cleared";
+
 /** "idle" until a save ends: then "saved", or "error" (kept for a retry). */
 export type SaveResult = "idle" | "saved" | "error";
 
@@ -57,8 +61,7 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
   const [result, setResult] = useState<SaveResult>("idle");
   const [saving, setSaving] = useState(false);
   const [pendingSave, setPendingSave] = useState<SavePayload | null>(null);
-  // What the last successful save was: "progress" = the checklist only.
-  const [savedKind, setSavedKind] = useState<"activity" | "progress">("activity");
+  const [savedKind, setSavedKind] = useState<SavedKind>("activity");
   // Guards against a second save while one is in flight (double click).
   const savingRef = useRef(false);
 
@@ -104,7 +107,7 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
         timer.reset();
       }
       setPendingSave(null);
-      setSavedKind(payload.kind === "items" ? "progress" : "activity");
+      setSavedKind(payload.kind !== "items" ? "activity" : payload.items.length > 0 ? "progress" : "cleared");
       if ("vibrate" in navigator) navigator.vibrate(50);
       setResult("saved");
     } catch (err: unknown) {
@@ -139,10 +142,8 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
   };
   const complete = () => completeWith(items);
 
-  /** Saves the checklist without completing the day (it stays in progress). */
-  const saveProgress = () => {
-    if (!blocker) void save({ kind: "items", items });
-  };
+  /** Saves the checklist without completing the day: its status follows the items. */
+  const saveProgress = () => void save({ kind: "items", items });
 
   const retry = () => {
     if (pendingSave) void save(pendingSave);
@@ -164,8 +165,7 @@ export function useCompleteActivity({ track, cell, config, timer, items }: Compl
     blocker,
     saving,
     result,
-    /** The last save was the checklist only ("Guardar sin completar"). */
-    savedProgress: savedKind === "progress",
+    savedKind,
     canRetry: pendingSave !== null,
     complete,
     completeWith,

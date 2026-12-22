@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAllItems, countPendingItems, nextCellStatus } from "@/app/lib/cellStatus";
+import { checkAllItems, countPendingItems, nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
 import type { CellStatus, Item } from "@/app/lib/types";
 
 const item = (id: string, done: boolean): Item => ({ id, text: `item ${id}`, done });
@@ -16,7 +16,17 @@ describe("nextCellStatus: the done rule", () => {
 
     it.each(ALL_STATUSES)("completing with pending items is NOT done (previous %s)", (prev) => {
       expect(nextCellStatus("task-based", prev, { type: "complete", items: PARTIAL })).toBe("in-progress");
-      expect(nextCellStatus("task-based", prev, { type: "complete", items: NONE })).toBe("empty");
+      expect(nextCellStatus("task-based", prev, { type: "complete", items: NONE })).toBe("in-progress");
+    });
+
+    it("adding an unchecked task to a done day reopens it: in-progress", () => {
+      // Done without tasks (a habit), and done with its tasks checked.
+      expect(nextCellStatus("task-based", "done", { type: "items", items: [item("new", false)] })).toBe("in-progress");
+      expect(nextCellStatus("task-based", "done", { type: "items", items: [...ALL, item("new", false)] })).toBe("in-progress");
+    });
+
+    it.each(ALL_STATUSES)("unchecked tasks only → in-progress (previous %s)", (prev) => {
+      expect(nextCellStatus("task-based", prev, { type: "items", items: NONE })).toBe("in-progress");
     });
 
     it("an edit gives the same status as a completion with the same items", () => {
@@ -56,6 +66,31 @@ describe("nextCellStatus: the done rule", () => {
         expect(nextCellStatus("session-based", prev, { type: "items", items })).toBeNull();
       }
     });
+  });
+});
+
+describe("unmarkDay", () => {
+  it("a day without tasks → empty", () => {
+    expect(unmarkDay("task-based", undefined)).toEqual({ status: "empty" });
+    expect(unmarkDay("task-based", [])).toEqual({ status: "empty", items: [] });
+  });
+
+  it("with unchecked tasks → in-progress, tasks as they are", () => {
+    expect(unmarkDay("task-based", PARTIAL)).toEqual({ status: "in-progress", items: PARTIAL });
+  });
+
+  it("with every task checked → in-progress, and the tasks stay unchecked", () => {
+    const checked = ALL.map((i) => ({ ...i, completedAt: 5 }));
+    const { status, items } = unmarkDay("task-based", checked);
+    expect(status).toBe("in-progress");
+    expect(items).toEqual(NONE);
+    // The rule agrees: an edit afterwards doesn't mark the day again.
+    expect(nextCellStatus("task-based", status, { type: "items", items: items! })).toBe("in-progress");
+  });
+
+  it("a session day → empty whatever its checklist, which isn't written", () => {
+    expect(unmarkDay("session-based", PARTIAL)).toEqual({ status: "empty" });
+    expect(unmarkDay("session-based", ALL)).toEqual({ status: "empty" });
   });
 });
 

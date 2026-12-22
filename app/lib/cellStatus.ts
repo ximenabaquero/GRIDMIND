@@ -5,15 +5,16 @@ import type { CaptureMode, CellStatus, Item } from "./types";
 // track tasks modal and the calendar's day modal, all through gridStore.
 //
 //  · Task-based cell WITH items: its status always comes from the items. All
-//    checked → done, some → in-progress, none → empty. So completing it means
-//    checking them all: ActivityModal asks first ("¿Marcar las N pendientes
-//    como hechas?") instead of storing "done" next to unchecked items, which
-//    the task views would later turn back into "in-progress".
+//    checked → done; any unchecked, even all of them → in-progress. So a new
+//    task added to a completed day reopens it, and completing a day means
+//    checking them all: ActivityModal asks first ("¿Marcar las N pendientes como
+//    hechas?") instead of storing "done" next to unchecked items.
 //  · Task-based cell WITHOUT items (a habit such as Gym): done when the user
 //    completes it. Removing the last item of a cell leaves it empty (a ghost
 //    cell stays a ghost).
 //  · Session-based cell: done when a session is saved. Its checklist never
 //    changes its status.
+//  · Unmarking a done day ("Desmarcar día") undoes any of them: see unmarkDay.
 //
 // Rows saved before this rule may be done with unchecked items. They keep
 // their stored status (rewriting them would break past streaks) until their
@@ -25,14 +26,11 @@ export type CellChange =
   /** The checklist was edited (task views, the calendar's day modal). */
   | { type: "items"; items: Item[] };
 
-/** Status of a cell from its checklist items: all done → "done", some done →
- *  "in-progress", none or no items → "empty" (a "ghost" cell with no items
- *  stays "ghost"). */
+/** Status of a cell from its checklist items: all done → "done", any pending →
+ *  "in-progress", no items → "empty" (a "ghost" cell with no items stays "ghost"). */
 export function deriveItemStatus(items: Item[], prevStatus: CellStatus): CellStatus {
   if (items.length === 0) return prevStatus === "ghost" ? "ghost" : "empty";
-  if (items.every((i) => i.done)) return "done";
-  if (items.some((i) => i.done)) return "in-progress";
-  return "empty";
+  return items.every((i) => i.done) ? "done" : "in-progress";
 }
 
 /** The status a cell must be stored with after `change`. For a checklist edit
@@ -60,4 +58,18 @@ export function countPendingItems(items: readonly Item[] | undefined): number {
  *  are kept as they are. */
 export function checkAllItems(items: readonly Item[], now: number): Item[] {
   return items.map((i) => (i.done ? i : { ...i, done: true, completedAt: now }));
+}
+
+/** What a done cell is left with when the user unmarks it.
+ *  · Without items: empty.
+ *  · Task-based with items: in-progress, as the rule says for a list with pending
+ *    items. If they are all checked they stay in the list unchecked: left checked,
+ *    the rule would mark the day again on the next edit.
+ *  · Session-based: empty. Its checklist never counts, so it isn't returned: there
+ *    is nothing to write. */
+export function unmarkDay(kind: CaptureMode, items: Item[] | undefined): { status: CellStatus; items?: Item[] } {
+  if (kind === "session-based") return { status: "empty" };
+  if (!items?.length) return { status: "empty", items };
+  if (countPendingItems(items) > 0) return { status: "in-progress", items };
+  return { status: "in-progress", items: items.map((i) => ({ ...i, done: false, completedAt: undefined })) };
 }
