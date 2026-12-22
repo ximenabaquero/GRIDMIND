@@ -22,7 +22,7 @@ export default function Home() {
             <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent">
               GridMind
             </h1>
-            <p className="text-xs text-text-muted mt-0.5">conquer the board</p>
+            <p className="text-xs text-text-muted mt-0.5">conquista el tablero</p>
           </div>
           <button
             onClick={openAddTrackModal}
@@ -31,7 +31,7 @@ export default function Home() {
             <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5">
               <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            Add track
+            Agregar track
           </button>
         </header>
 
@@ -48,7 +48,7 @@ export default function Home() {
                 : "text-text-muted hover:text-text-base"
             }`}
           >
-            Grid
+            Grilla
           </button>
           <button
             onClick={() => setView("calendar")}
@@ -58,12 +58,12 @@ export default function Home() {
                 : "text-text-muted hover:text-text-base"
             }`}
           >
-            Calendar
+            Calendario
           </button>
         </div>
 
         {/* Active view */}
-        <section aria-label={view === "grid" ? "Weekly grid" : "Monthly calendar"}>
+        <section aria-label={view === "grid" ? "Grilla semanal" : "Calendario mensual"}>
           {view === "grid" ? <WeeklyGrid /> : <CalendarMonth />}
         </section>
 
