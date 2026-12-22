@@ -9,28 +9,69 @@ interface ModalProps {
   title?: string;
 }
 
+/** Whether `field` is a text field with something typed that closing the modal would lose:
+ *  not empty, and not what it had when it was first focused (`initialValue`). */
+export function hasUnsavedText(
+  field: { type?: string; value?: string },
+  initialValue: string = ""
+): boolean {
+  const { type = "", value = "" } = field;
+  return ["text", "number", "textarea"].includes(type) && value.trim() !== "" && value !== initialValue;
+}
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Content can be made inert (e.g. ActivityModal's close confirmation): skip it.
+function getFocusables(panel: HTMLElement): HTMLElement[] {
+  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.closest("[inert]")
+  );
+}
+
 export function Modal({ open, onClose, children, title }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const titleId = useId();
 
+  // Focus the first focusable element when the modal opens. Only then: a new onClose (an
+  // inline function of the parent) must not take the focus from what the user is typing.
+  useEffect(() => {
+    if (open && panelRef.current) getFocusables(panelRef.current)[0]?.focus();
+  }, [open]);
+
+  // The value each text field had when it was first focused (see hasUnsavedText).
+  const initialValues = useRef(new WeakMap<EventTarget, string>());
+  useEffect(() => {
+    if (!open) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const field = e.target;
+      if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+      if (!initialValues.current.has(field)) initialValues.current.set(field, field.value);
+    };
+    document.addEventListener("focusin", onFocusIn);
+    return () => document.removeEventListener("focusin", onFocusIn);
+  }, [open]);
+
   // Close on Escape + focus trap
   useEffect(() => {
     if (!open) return;
-    // Focus first focusable element when modal opens
-    const panel = panelRef.current;
-    const focusableSelector =
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    // Content can be made inert (e.g. ActivityModal's close confirmation): skip it.
-    const getFocusables = (p: HTMLElement) =>
-      Array.from(p.querySelectorAll<HTMLElement>(focusableSelector)).filter(
-        (el) => !el.closest("[inert]")
-      );
-    if (panel) {
-      getFocusables(panel)[0]?.focus();
-    }
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { onClose(); return; }
+      if (e.key === "Escape") {
+        if (e.isComposing) return; // it cancels the input method's text, nothing else
+        // With unsaved text, the first Escape only leaves the field (the text stays) and
+        // the second one closes.
+        const field = e.target;
+        if (
+          (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
+          hasUnsavedText(field, initialValues.current.get(field))
+        ) {
+          field.blur();
+          return;
+        }
+        onClose();
+        return;
+      }
       if (e.key !== "Tab") return;
       const p = panelRef.current;
       if (!p) return;
@@ -82,23 +123,24 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             dragSnapToOrigin
             dragMomentum={false}
             onDragEnd={(_, info) => { if (info.offset.y > 80) onClose(); }}
-            className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md z-50"
+            className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md z-50 flex flex-col max-h-[90dvh]"
           >
             {/* Swipe-down handle pill — mobile only, initiates drag */}
             <div
               onPointerDown={(e) => dragControls.start(e)}
-              className="flex justify-center pb-1 sm:hidden touch-none cursor-grab active:cursor-grabbing"
+              className="shrink-0 flex justify-center pb-1 sm:hidden touch-none cursor-grab active:cursor-grabbing"
             >
               <div className="w-8 h-1 rounded-full bg-white/25" />
             </div>
-            <div className="bg-bg-surface border border-border rounded-xl p-5 shadow-2xl overflow-hidden">
+            {/* The title and ✕ stay put; on a short screen only the content scrolls. */}
+            <div className="flex flex-col min-h-0 bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
               {title && (
-                <div className="flex items-center justify-between mb-4">
-                  <h3 id={titleId} className="font-semibold text-text-primary">{title}</h3>
+                <div className="shrink-0 flex items-center justify-between gap-2 px-5 pt-5 pb-4">
+                  <h3 id={titleId} className="min-w-0 font-semibold text-text-primary">{title}</h3>
                   <button
                     onClick={onClose}
                     aria-label="Cerrar"
-                    className="p-1 rounded-md hover:bg-white/8 text-text-muted hover:text-text-primary transition-colors"
+                    className="shrink-0 p-1 rounded-md hover:bg-white/8 text-text-muted hover:text-text-primary transition-colors"
                   >
                     <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
                       <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -106,7 +148,9 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
                   </button>
                 </div>
               )}
-              {children}
+              <div className={`min-h-0 overflow-x-hidden overflow-y-auto px-5 pb-5 ${title ? "" : "pt-5"}`}>
+                {children}
+              </div>
             </div>
           </motion.div>
         </>

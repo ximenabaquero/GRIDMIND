@@ -6,6 +6,10 @@ import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { nanoid } from "@/app/lib/nanoid";
 
+/** The ✓ and ✕ of each task: a comfortable size to tap on touch screens. */
+const iconButtonClass =
+  "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded text-xs transition-colors";
+
 interface TrackTasksModalProps {
   track: Track;
   weekId: string;
@@ -91,13 +95,17 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   };
 
   const handleKeyDown = async (e: KeyboardEvent<HTMLInputElement>, dayIndex: number) => {
+    // Escape is up to Modal: it leaves the field if it has text, and closes otherwise.
     if (e.key === "Enter") await addTask(dayIndex);
-    if (e.key === "Escape") { setAddingDay(null); setInputText(""); }
   };
 
   const handleEditKeyDown = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") await saveEdit();
-    if (e.key === "Escape") cancelEdit();
+    if (e.key === "Escape") {
+      // Cancels the edit only, not the whole modal.
+      e.stopPropagation();
+      cancelEdit();
+    }
   };
 
   // Summary
@@ -155,7 +163,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
               {tasks.length > 0 && (
                 <ul className="flex flex-col gap-1 mb-2">
                   {tasks.map((task) => (
-                    <li key={task.id} className="flex items-center gap-2 group">
+                    <li key={task.id} className="flex items-center gap-2">
                       {editingTask?.dayIndex === dayIndex && editingTask?.taskId === task.id ? (
                         <>
                           <div className="shrink-0 w-4" />
@@ -165,18 +173,21 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                             value={editText}
                             onChange={(e) => setEditText(e.target.value)}
                             onKeyDown={handleEditKeyDown}
+                            aria-label="Editar tarea"
                             className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
                           />
                           <button
                             onClick={saveEdit}
-                            className="text-xs px-2 py-1 rounded transition-colors"
+                            aria-label="Guardar cambio"
+                            className={iconButtonClass}
                             style={{ backgroundColor: `${track.color}22`, color: track.color }}
                           >
                             ✓
                           </button>
                           <button
                             onClick={cancelEdit}
-                            className="text-text-muted hover:text-text-secondary transition-colors text-xs px-2 py-1 rounded hover:bg-white/5"
+                            aria-label="Cancelar edición"
+                            className={`${iconButtonClass} text-text-muted hover:text-text-secondary hover:bg-white/5`}
                           >
                             ✕
                           </button>
@@ -185,6 +196,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                         <>
                           <button
                             onClick={() => toggleTask(dayIndex, task.id)}
+                            aria-label={task.done ? `Desmarcar: ${task.text}` : `Marcar como hecha: ${task.text}`}
                             className="shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors"
                             style={{
                               backgroundColor: task.done ? track.color : "transparent",
@@ -215,7 +227,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                           </span>
                           <button
                             onClick={() => removeTask(dayIndex, task.id)}
-                            className="text-text-muted hover:text-text-secondary transition-colors text-xs px-2 py-1 rounded hover:bg-white/5"
+                            className={`${iconButtonClass} text-text-muted hover:text-red-400 hover:bg-white/5`}
                             aria-label={`Borrar «${task.text}»`}
                           >
                             ✕
@@ -236,6 +248,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                     onChange={(e) => setInputText(e.target.value)}
                     onKeyDown={(e) => handleKeyDown(e, dayIndex)}
                     placeholder="Nueva tarea…"
+                    aria-label={`Nueva tarea, ${DAY_NAMES[dayIndex]}`}
                     className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1.5 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
                   />
                   <button
@@ -254,6 +267,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
               ) : (
                 <button
                   onClick={() => { setAddingDay(dayIndex); setInputText(""); }}
+                  aria-label={`Agregar tarea, ${DAY_NAMES[dayIndex]}`}
                   className="text-[11px] text-text-muted/50 hover:text-text-muted transition-colors"
                 >
                   + agregar tarea
@@ -273,6 +287,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
               <button
                 key={dayIndex}
                 onClick={() => { setAddingDay(dayIndex); setInputText(""); }}
+                aria-label={`Agregar tarea, ${DAY_NAMES[dayIndex]}`}
                 className="text-[11px] px-2 py-1 rounded border border-border text-text-muted/60 hover:text-text-muted hover:border-white/20 transition-colors"
               >
                 + {DAY_ABBR[dayIndex]}
