@@ -7,7 +7,7 @@ por día.
 - **Tracks configurables**: cada track tiene objetivo semanal (días), color, icono y un tipo:
   - *task-based*: checklist de ítems por día (opcionalmente obligatorio tener al menos uno).
   - *session-based*: sesión con temporizador y duración mínima opcional.
-  - Reflexión opcional al completar: sensación (Rough / Solid / Flow), métrica (BPM, páginas, km…)
+  - Reflexión opcional al completar: sensación (Difícil / Bien / En flow), métrica (BPM, páginas, km…)
     y notas.
 - **Grid semanal** con navegación entre semanas. Las celdas vacías de semanas pasadas se marcan
   como "fantasma".
@@ -16,7 +16,7 @@ por día.
   resultado se muestra una sola vez, en cualquier dispositivo.
 - **Calendario mensual** con las tareas y los hábitos completados de cada día.
 - Login con **Google** (Supabase Auth). Al cargar, si el usuario no tiene ningún track, se crean
-  tres de ejemplo (Guitar, Gym, University).
+  tres de ejemplo (Guitarra, Gym, Universidad).
 
 ## Stack
 
@@ -27,11 +27,13 @@ por día.
 - [Tailwind CSS v4](https://tailwindcss.com) (tema en `app/globals.css`, sin `tailwind.config`)
 - [Framer Motion 12](https://motion.dev) para animaciones
 - ESLint 9 con `eslint-config-next`
-- [Vitest 4](https://vitest.dev) para los tests unitarios de la lógica pura (`app/lib/__tests__/`)
+- [Vitest 4](https://vitest.dev) para los tests unitarios de la lógica y los stores (carpetas
+  `__tests__/` dentro de `app/`)
 
 ## Requisitos
 
-- **Node.js ≥ 20.19** y npm (Next.js 16 pide ≥ 20.9; Vitest 4, con Vite 8, pide ^20.19 o ≥ 22.12).
+- **Node.js 22** (≥ 22.12) y npm: es la versión que usa el CI. También sirve Node 20 desde la 20.19
+  (Next.js 16 pide ≥ 20.9; Vitest 4, con Vite 8, pide ^20.19 o ≥ 22.12).
 - Un proyecto de **Supabase** con:
   - El proveedor **Google** activado en *Authentication → Providers*.
   - La URL de la app (p. ej. `http://localhost:3000`) permitida en *Authentication → URL
@@ -79,11 +81,11 @@ una carpeta profunda. Clona el repo en una ruta corta, por ejemplo `C:\dev\gridm
 | `npm test` | Tests unitarios con Vitest (una pasada) |
 | `npm run test:watch` | Vitest en modo watch |
 
-Los tests fijan la zona horaria a `America/Bogota` (UTC-5) en `vitest.config.ts`, así que dan el
+Los tests fijan la zona horaria a `America/Bogota` (UTC-5) en `vitest.config.mts`, así que dan el
 mismo resultado en cualquier máquina.
 
 **CI** (`.github/workflows/ci.yml`): en cada pull request y en cada push a `main`, GitHub Actions
-ejecuta con Node 20 `npx eslint .`, `npx tsc --noEmit`, `npm test` y `npx next build` (este con
+ejecuta con Node 22 `npx eslint .`, `npx tsc --noEmit`, `npm test` y `npx next build` (este con
 valores de ejemplo para las variables de Supabase).
 
 ### Herramientas de QA (solo desarrollo)
@@ -127,9 +129,16 @@ resultado). Una fila por usuario y semana ISO **terminada**, clave primaria `(us
 app la calcula a partir de `cells` al cargar (`app/lib/bossResults.ts`) y nunca guarda la semana en
 curso; si la tabla aún no existe, la app sigue funcionando sin el historial.
 
-Para añadir una tabla a un proyecto que ya existe, ejecuta en el *SQL Editor* su migración de
-[`supabase/migrations/`](supabase/migrations/) (por ahora, `20261221_01_boss_results.sql`). Cada
-migración se puede ejecutar más de una vez, y `schema.sql` ya las incluye al final.
+Un proyecto nuevo solo necesita `schema.sql`, que ya incluye las migraciones. En uno que ya existe,
+ejecuta en el *SQL Editor* las de [`supabase/migrations/`](supabase/migrations/) que le falten.
+Todas se pueden ejecutar más de una vez:
+
+| Migración | Qué hace |
+| --- | --- |
+| `20261221_01_boss_results.sql` | Crea la tabla `boss_results` |
+| `20261221_02_cells_items_backfill.sql` | Copia a `items` las listas que solo estaban en `tasks` |
+| `20261221_04_cells_atomic_writes.sql` | Crea la función `save_cell_items`. Sin ella no se guardan las listas de tareas |
+| `20261221_03_drop_cells_tasks.sql` | Borra la columna `tasks`. Va la última, con el código actual ya desplegado |
 
 Notas:
 
@@ -144,13 +153,16 @@ Notas:
 
 ```
 app/
-  components/      UI compartida: Modal, ModalController, ActionButton, AuthGate…
+  components/      UI compartida: Modal, ModalController, Toaster, AuthGate
   features/        Módulos por dominio: grid, activity, boss, calendar, dashboard, tasks, tracks
-  store/           Stores de Zustand: gridStore, trackStore, uiStore
-  db/queries/      Acceso a Supabase (cells, tracks, _auth)
-  lib/             Tipos de dominio y helpers de semana ISO, cliente Supabase, nanoid, rachas
+  store/           Stores de Zustand: gridStore, trackStore, uiStore, bossStore,
+                   activeSessionStore, toastStore
+  db/queries/      Acceso a Supabase (cells, tracks, bossResults, _auth)
+  lib/             Tipos de dominio y helpers de semana ISO, cliente Supabase, nanoid, rachas,
+                   regla de «hecho», resultados del jefe
   preview/         Arnés de QA (solo desarrollo)
 scripts/           screenshots.mjs (Playwright)
+supabase/          schema.sql y migraciones
 ```
 
 Flujo de datos: componentes y hooks → stores de Zustand / `app/db/queries` → Supabase. Las
@@ -158,7 +170,5 @@ consultas a la base de datos pasan siempre por `app/db/queries`.
 
 ## Más documentación
 
-- `ACTIONBUTTON_GUIDE.md`: guía del sistema `ActionButton` / `ActionButtonGroup`.
-- `REDESIGN_BEFORE_AFTER.md`: razonamiento UX del rediseño de acciones.
 - `.claude/agents/`: contexto del proyecto y subagentes para Claude Code
   (`gridmind-context.md` es la descripción canónica).
