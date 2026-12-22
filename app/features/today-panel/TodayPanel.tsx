@@ -2,12 +2,14 @@
 import { useId, useMemo, useRef } from "react";
 import { useTrackStore } from "@/app/store/trackStore";
 import { MAX_ORDER_TASKS, MIN_ORDER_TASKS } from "./orderDay/orderPayload";
-import { applyOrder, tasksToDo } from "./orderList";
+import { tasksToDo } from "./orderList";
+import { MiniSuggestions } from "./MiniSuggestions";
 import { moveTask, usePanelMemory, useTaskMoves } from "./panelActions";
 import { cellOn, gridDayOf, panelSummary, selectOverdueTasks, selectTodayTasks, taskKey } from "./panelTasks";
 import type { PanelTask } from "./panelTasks";
 import { desktopCardClass, focusRing, primaryButtonClass, sectionTitleClass } from "./panelStyles";
 import { QuickAdd } from "./QuickAdd";
+import { buildSuggestions } from "./suggestions";
 import { TaskRow } from "./TaskRow";
 import { useOrderDay } from "./useOrderDay";
 import { usePanelCells } from "./usePanelCells";
@@ -16,22 +18,25 @@ const TITLE = "Hoy y Pendientes";
 const LOAD_ERROR = "No se pudieron cargar tus tareas de hoy ni tus pendientes.";
 
 /** Today's tasks and the ones left unchecked in the days before, to work on them without
- *  opening anything: check, edit, delete, add, take to another day. And, only when asked
- *  for with its button, an order to do them in ("Ordéname el día").
+ *  opening anything: check, edit, delete, add, take to another day. Between them, one or
+ *  two suggestions worked out here, which cost nothing (MiniSuggestions). And, only when
+ *  asked for with its button, an order to do them in ("Ordéname el día").
+ *
+ *  `streaks`: per track id, as the grid computes them (useStreaks); empty until known.
  *
  *  From `lg` up it is a column to the right of the page: the page's container makes
  *  room for it (see app/page.tsx, which looks for `data-side-panel`) and this places
  *  itself there, so it must stay inside that container without a positioned element in
  *  between. Below `lg` it is a card above the grid, folded until it is opened. */
-export function TodayPanel() {
+export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, number>> }) {
   const tracks = useTrackStore((s) => s.tracks);
   const tracksStatus = useTrackStore((s) => s.status);
   const { cells, loading, failed, todayKey, retry } = usePanelCells();
   const moving = useTaskMoves((s) => s.moving);
+  const rescheduling = useTaskMoves((s) => s.rescheduling);
   const open = usePanelMemory((s) => s.open);
   const bodyId = useId();
   const orderHintId = useId();
-  const { state: orderState, order, clear } = useOrderDay();
   // Ordering and going back each replace the button that was pressed with the other one:
   // the focus goes to the one that comes, unless the user has taken it elsewhere meanwhile.
   const focusNext = useRef<"order" | "back" | null>(null);
@@ -50,11 +55,15 @@ export function TodayPanel() {
     [cells, tracks, todayKey, moving]
   );
   const toDo = useMemo(() => tasksToDo(today, overdue), [today, overdue]);
-
-  const suggested = orderState.status === "done" ? applyOrder(orderState.result, toDo) : null;
-  // Nothing of the order is left to do: back to the lists.
-  if (suggested && suggested.ordered.length === 0) clear();
-  const ordered = suggested && suggested.ordered.length > 0 ? suggested : null;
+  const suggestions = useMemo(
+    () => (cells ? buildSuggestions({ overdue, tracks, cells, todayKey, streaks, rescheduling }) : []),
+    [overdue, tracks, cells, todayKey, streaks, rescheduling]
+  );
+  // Until the tasks are known there is nothing to lay an order over.
+  const { shown: ordered, ordering, error: orderError, ready: orderReady, order, clear } = useOrderDay(
+    todayKey,
+    cells && tracks.length > 0 ? toDo : null
+  );
 
   const tracksPending = tracksStatus === "idle" || tracksStatus === "loading";
   if (tracks.length === 0 && !tracksPending) return null;
@@ -93,7 +102,6 @@ export function TodayPanel() {
   } else {
     const doneToday = today.filter((task) => task.item.done).length;
     const canOrder = toDo.length >= MIN_ORDER_TASKS;
-    const ordering = orderState.status === "loading";
     content = (
       // One card on a phone; from `lg` up its parts are the cards of the column.
       <div className="rounded-xl border border-border bg-bg-surface lg:contents">
@@ -140,9 +148,14 @@ export function TodayPanel() {
                   Volver a la vista normal
                 </button>
               </div>
-              {orderState.status === "done" && orderState.result.tip && (
+              {ordered.reused && (
+                <p data-order-reused className="text-[11px] leading-snug text-text-muted">
+                  Orden guardado: no se volvió a consultar a Claude.
+                </p>
+              )}
+              {ordered.tip && (
                 <p data-order-tip className="rounded-lg bg-violet-500/10 px-2.5 py-2 text-xs leading-snug text-violet-200">
-                  {orderState.result.tip}
+                  {ordered.tip}
                 </p>
               )}
               <ol className="flex flex-col gap-1">
@@ -156,7 +169,7 @@ export function TodayPanel() {
                   </ul>
                 </>
               )}
-              {orderState.status === "done" && orderState.capped && (
+              {ordered.capped && (
                 <p className="text-[11px] leading-snug text-text-muted">Se ordenaron las primeras {MAX_ORDER_TASKS}.</p>
               )}
             </div>
@@ -170,7 +183,7 @@ export function TodayPanel() {
                   onClick={() => {
                     if (!canOrder) return;
                     focusNext.current = "back";
-                    void order(toDo);
+                    void order();
                   }}
                   // Without enough tasks it can still take the focus, and says why (the line
                   // below): a `disabled` button would be skipped by the keyboard.
@@ -182,20 +195,33 @@ export function TodayPanel() {
                 >
                   {ordering ? "Ordenando…" : "Ordéname el día"}
                 </button>
-                {orderState.status === "error" && (
+                {orderError && (
                   <p
                     role="alert"
                     className="break-words rounded-md border border-red-500/20 bg-red-500/10 px-2 py-1.5 text-xs leading-snug text-red-200"
                   >
-                    {orderState.message}
+                    {orderError}
                   </p>
                 )}
-                <p id={orderHintId} className="text-[11px] leading-snug text-text-muted">
-                  {canOrder
-                    ? "Envía a Claude (Anthropic) el texto de tus tareas sin marcar y el nombre de su track."
-                    : `Con al menos ${MIN_ORDER_TASKS} tareas sin marcar, Claude te sugiere en qué orden hacerlas.`}
+                <p
+                  id={orderHintId}
+                  data-order-hint={canOrder && orderReady ? "saved" : "ask"}
+                  className="text-[11px] leading-snug text-text-muted"
+                >
+                  {!canOrder
+                    ? `Con al menos ${MIN_ORDER_TASKS} tareas sin marcar, Claude te sugiere en qué orden hacerlas.`
+                    : orderReady
+                      ? "Ya tienes un orden de hoy guardado: verlo no vuelve a consultar a Claude."
+                      : "Envía a Claude (Anthropic) el texto de tus tareas sin marcar y el nombre de su track."}
                 </p>
               </div>
+
+              <MiniSuggestions
+                suggestions={suggestions}
+                cells={cells}
+                todayKey={todayKey}
+                rescheduling={rescheduling !== null}
+              />
 
               <div data-panel-part="today" className={`flex flex-col gap-2 ${desktopCardClass}`}>
                 <h2 className={`flex items-center justify-between gap-2 ${sectionTitleClass}`}>
