@@ -33,6 +33,9 @@ interface TrackState {
   addTrack: (data: Omit<Track, "id" | "createdAt" | "order">) => Promise<Track>;
   editTrack: (id: string, data: Partial<Omit<Track, "id" | "createdAt">>) => Promise<void>;
   removeTrack: (id: string) => Promise<void>;
+  /** Shows the new order at once and saves it. If the save fails, the tracks go back to
+   *  the last saved order and it rejects. A failure that a newer reorder supersedes
+   *  doesn't reject: the newer one saves the whole order again. */
   reorder: (ids: string[]) => Promise<void>;
 }
 
@@ -41,6 +44,20 @@ interface TrackState {
 let inFlight: Promise<void> | null = null;
 // The error toast of the last failed load: a successful retry takes it down.
 let errorToastId: string | null = null;
+
+// Reorders are saved one at a time: each one writes the position of every track, so two at
+// once could leave a mix of both orders. The latest call is the only one that counts.
+let reorderQueue: Promise<void> = Promise.resolve();
+let lastReorder = 0;
+// The order to go back to while reorders are being saved: the last one that was saved.
+let savedOrder: string[] | null = null;
+
+/** The tracks in the order of `ids`. A track that isn't in it (added meanwhile) goes last. */
+function sortByIds(tracks: Track[], ids: string[]): Track[] {
+  const position = new Map(ids.map((id, i) => [id, i]));
+  const positionOf = (t: Track) => position.get(t.id) ?? ids.length;
+  return [...tracks].sort((a, b) => positionOf(a) - positionOf(b));
+}
 
 export const useTrackStore = create<TrackState>((set, get) => ({
   tracks: [],
@@ -91,12 +108,29 @@ export const useTrackStore = create<TrackState>((set, get) => ({
     set((s) => ({ tracks: s.tracks.filter((t) => t.id !== id) }));
   },
 
-  reorder: async (ids) => {
-    await reorderTracks(ids);
-    set((s) => ({
-      tracks: ids
-        .map((id) => s.tracks.find((t) => t.id === id)!)
-        .filter(Boolean),
-    }));
+  reorder: (ids) => {
+    const request = ++lastReorder;
+    savedOrder ??= get().tracks.map((t) => t.id);
+    set((s) => ({ tracks: sortByIds(s.tracks, ids) }));
+
+    const save = reorderQueue.then(async () => {
+      if (request !== lastReorder) return; // a newer order is waiting: save only that one
+      try {
+        await reorderTracks(ids);
+        savedOrder = ids;
+      } catch (err) {
+        if (request !== lastReorder) {
+          console.error("[trackStore] Failed to save an order already replaced:", err);
+          return;
+        }
+        const previous = savedOrder ?? [];
+        set((s) => ({ tracks: sortByIds(s.tracks, previous) }));
+        throw err;
+      } finally {
+        if (request === lastReorder) savedOrder = null;
+      }
+    });
+    reorderQueue = save.catch(() => {});
+    return save;
   },
 }));

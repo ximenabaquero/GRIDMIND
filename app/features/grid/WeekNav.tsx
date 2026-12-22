@@ -16,13 +16,21 @@ export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavPro
   const dates = getWeekDates(weekId);
   const currentWeekId = getWeekId(new Date());
   const isCurrentWeek = weekId === currentWeekId;
+  // formatWeekRange always ends in the year.
+  const year = ` ${dates[6].getUTCFullYear()}`;
+  const range = formatWeekRange(weekId).slice(0, -year.length);
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Header row — one line at every width: compact ‹ / › controls on mobile */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <h2 className="text-sm font-semibold text-text-primary truncate">{formatWeekRange(weekId)}</h2>
+      {/* Header row — one line from 360px up: compact ‹ / › controls on mobile, and no year in
+          the current week. The dates are never cut: if something doesn't fit (a narrower
+          screen, larger text), the badge goes below them, and then the controls. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex flex-1 min-w-min flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
+          <h2 className="text-sm font-semibold text-text-primary whitespace-nowrap">
+            {range}
+            <span className={isCurrentWeek ? "hidden sm:inline" : undefined}>{year}</span>
+          </h2>
           {isCurrentWeek && (
             <span className="shrink-0 whitespace-nowrap text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-white/8 text-text-secondary">
               Esta semana
@@ -63,7 +71,7 @@ export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavPro
       {/* Day labels + dates */}
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="hidden sm:block w-[10px] shrink-0" /> {/* spacer matching drag handle */}
-        <div className="w-11 sm:w-auto sm:min-w-[110px] shrink-0" /> {/* spacer matching track label */}
+        <div className="w-11 sm:w-[130px] shrink-0" /> {/* spacer matching track label */}
         <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5">
           {dates.map((date, i) => {
             const isToday =
