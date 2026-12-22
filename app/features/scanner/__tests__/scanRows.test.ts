@@ -5,6 +5,7 @@ import type { ScanRow } from "@/app/features/scanner/scanRows";
 import {
   addedTasksMessage,
   foundTasksMessage,
+  nothingNewMessage,
   partialSaveMessage,
   reopenedCellsMessage,
 } from "@/app/features/scanner/scanMessages";
@@ -23,7 +24,7 @@ const row = (id: string, changes: Partial<ScanRow> = {}): ScanRow => ({
 describe("toScanRows", () => {
   it("includes every task, each with its own id", () => {
     const task = { text: "a", trackId: "uni", date: "2026-12-19", done: true };
-    const rows = toScanRows([task, task]);
+    const rows = toScanRows([task, task], new Map());
     expect(rows[0]).toMatchObject({ ...task, include: true });
     expect(rows[0].id).not.toBe(rows[1].id);
   });
@@ -94,5 +95,19 @@ describe("messages", () => {
     expect(reopenedCellsMessage(0)).toBe("");
     expect(reopenedCellsMessage(1)).toMatch(/^1 casilla que ya estaba hecha/);
     expect(reopenedCellsMessage(2)).toMatch(/^2 casillas que ya estaban hechas/);
+  });
+
+  it("say how many of the tasks found were already there", () => {
+    expect(foundTasksMessage(5, 0)).toBe("Se encontraron 5 tareas.");
+    expect(foundTasksMessage(5, 1)).toBe("Se encontraron 5 tareas. 1 ya existe ese día y viene desmarcada.");
+    expect(foundTasksMessage(5, 2)).toBe("Se encontraron 5 tareas. 2 ya existen y vienen desmarcadas.");
+    expect(foundTasksMessage(1, 0)).toBe("Se encontró 1 tarea.");
+  });
+
+  it("say so when there is nothing new to add", () => {
+    expect(foundTasksMessage(1, 1)).toBe("Se encontró 1 tarea, pero ya existe ese día.");
+    expect(foundTasksMessage(3, 3)).toBe("Se encontraron 3 tareas, pero las 3 ya existen.");
+    expect(nothingNewMessage(1)).toMatch(/^Esta tarea ya existe ese día\./);
+    expect(nothingNewMessage(3)).toMatch(/^Todas ya existen\./);
   });
 });

@@ -2,6 +2,8 @@ import { getDayIndexUTC, getWeekIdUTC } from "@/app/lib/types";
 import type { Item } from "@/app/lib/types";
 import { parseDateKey } from "@/app/features/calendar/dateLabels";
 import { nanoid } from "@/app/lib/nanoid";
+import { hasStoredTask } from "./duplicates";
+import type { StoredTasks } from "./duplicates";
 import { isDateKey } from "./scanPayload";
 import { cleanTaskText } from "./scannedTasks";
 import type { ScannedTask } from "./scannedTasks";
@@ -13,8 +15,26 @@ export interface ScanRow extends ScannedTask {
   include: boolean;
 }
 
-export function toScanRows(tasks: readonly ScannedTask[]): ScanRow[] {
-  return tasks.map((task) => ({ ...task, id: nanoid(), include: true }));
+/** The cell of a track on a day ("YYYY-MM-DD", a real date). */
+export function cellOf(trackId: string, date: string): Pick<CellAddition, "cellId" | "weekId" | "dayIndex"> {
+  const [y, m0, d] = parseDateKey(date);
+  const weekId = getWeekIdUTC(y, m0, d);
+  const dayIndex = getDayIndexUTC(y, m0, d);
+  return { cellId: `${trackId}_${weekId}_${dayIndex}`, weekId, dayIndex };
+}
+
+/** True when the task's track already has, on that day, one that reads the same
+ *  (duplicates.ts). Nothing is repeated when `stored` is null (it couldn't be
+ *  read), nor on a day of a week that wasn't read. */
+export function isRepeated(task: ScannedTask, stored: StoredTasks | null): boolean {
+  if (!stored || !isDateKey(task.date)) return false;
+  return hasStoredTask(stored, cellOf(task.trackId, task.date).cellId, task.text);
+}
+
+/** The repeated tasks start left out: the user may still include them. It is
+ *  decided here, once; later changes to a row don't move its checkbox. */
+export function toScanRows(tasks: readonly ScannedTask[], stored: StoredTasks | null): ScanRow[] {
+  return tasks.map((task) => ({ ...task, id: nanoid(), include: !isRepeated(task, stored) }));
 }
 
 /** False while the user has left it without text or without a real date. */
@@ -36,10 +56,7 @@ export interface CellAddition {
 export function groupByCell(rows: readonly ScanRow[], now: number): CellAddition[] {
   const byCell = new Map<string, CellAddition>();
   for (const row of rows) {
-    const [y, m0, d] = parseDateKey(row.date);
-    const weekId = getWeekIdUTC(y, m0, d);
-    const dayIndex = getDayIndexUTC(y, m0, d);
-    const cellId = `${row.trackId}_${weekId}_${dayIndex}`;
+    const { cellId, weekId, dayIndex } = cellOf(row.trackId, row.date);
     let addition = byCell.get(cellId);
     if (!addition) {
       addition = { cellId, trackId: row.trackId, weekId, dayIndex, items: [] };

@@ -6,19 +6,28 @@ import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { compressImage } from "./compressImage";
 import type { CompressedImage } from "./compressImage";
+import type { StoredTasks } from "./duplicates";
 import { requestScan } from "./requestScan";
 import { saveScannedTasks } from "./saveScannedTasks";
 import { ScanError } from "./scanError";
 import { toScanTracks } from "./scanPayload";
 import { MAX_TASKS } from "./scannedTasks";
-import { isRowComplete, toScanRows } from "./scanRows";
+import { isRepeated, isRowComplete, toScanRows } from "./scanRows";
 import type { ScanRow } from "./scanRows";
-import { addedTasksMessage, foundTasksMessage, partialSaveMessage, reopenedCellsMessage } from "./scanMessages";
+import {
+  addedTasksMessage,
+  foundTasksMessage,
+  nothingNewMessage,
+  partialSaveMessage,
+  reopenedCellsMessage,
+} from "./scanMessages";
 import { ScanTaskRow } from "./ScanTaskRow";
+import { readStoredTasks } from "./storedCells";
 
 type Phase = "pick" | "reading" | "error" | "review";
 
 const READ_ERROR = "No se pudo leer la nota. Inténtalo de nuevo.";
+const REPEATED_UNKNOWN = "No se pudo comprobar si alguna ya existe: revisa que no se repitan.";
 const STORED_READ_ERROR =
   "No se guardó nada: no se pudieron consultar las tareas que ya tienes en esos días. Revisa tu conexión e inténtalo de nuevo.";
 const SAVE_ERROR = "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.";
@@ -47,6 +56,11 @@ export function ScanTasksModal() {
   const [rows, setRows] = useState<ScanRow[]>([]);
   // How many the photo had: `rows` gets shorter when only some could be saved.
   const [found, setFound] = useState(0);
+  // How many of those their day already had: they started left out.
+  const [foundRepeated, setFoundRepeated] = useState(0);
+  // What the days of the photo had when it was read, to tell the repeated tasks.
+  // Null: it couldn't be read, and the review goes on without that check.
+  const [stored, setStored] = useState<StoredTasks | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Guards against a second save while one is in flight (double tap).
@@ -72,8 +86,14 @@ export function ScanTasksModal() {
       setImage(picture);
       const tasks = await requestScan(picture, toScanTracks(tracks), reading.signal);
       if (reading.signal.aborted) return;
-      setRows(toScanRows(tasks));
+      // Never rejects: what was detected is shown even if this can't be read.
+      const storedTasks = await readStoredTasks(tasks);
+      if (reading.signal.aborted) return;
+      const scanned = toScanRows(tasks, storedTasks);
+      setStored(storedTasks);
+      setRows(scanned);
       setFound(tasks.length);
+      setFoundRepeated(scanned.filter((row) => !row.include).length);
       setPhase("review");
     } catch (err) {
       if (reading.signal.aborted) return;
@@ -89,6 +109,9 @@ export function ScanTasksModal() {
 
   const included = rows.filter((row) => row.include);
   const incomplete = included.some((row) => !isRowComplete(row));
+  // By what each row says now: changing its text, track or day changes the answer.
+  const repeatedIds = new Set(rows.filter((row) => isRepeated(row, stored)).map((row) => row.id));
+  const nothingNew = included.length === 0 && repeatedIds.size === rows.length;
 
   const save = async () => {
     if (savingRef.current || included.length === 0 || incomplete) return;
@@ -133,7 +156,7 @@ export function ScanTasksModal() {
     pick: "Toma una foto de tu cuaderno o elige un pantallazo.",
     reading: "Leyendo tu nota…",
     error: "",
-    review: foundTasksMessage(found),
+    review: foundTasksMessage(found, foundRepeated),
   }[phase];
 
   return (
@@ -222,6 +245,7 @@ export function ScanTasksModal() {
             Corrige lo que haga falta y desmarca las que no quieras. El ✓ de la derecha indica que ya está hecha.
             {found === MAX_TASKS && ` Se muestran las primeras ${MAX_TASKS}.`}
           </p>
+          {stored === null && <p className="text-xs text-amber-400">{REPEATED_UNKNOWN}</p>}
           <fieldset disabled={saving} aria-label="Tareas detectadas" className="min-w-0">
             {/* The scroll margin keeps the focused field above the save button, which covers the end of the list. */}
             <ul
@@ -235,6 +259,7 @@ export function ScanTasksModal() {
                   row={row}
                   number={i + 1}
                   tracks={tracks}
+                  repeated={repeatedIds.has(row.id)}
                   onChange={(changes) => updateRow(row.id, changes)}
                 />
               ))}
@@ -247,6 +272,7 @@ export function ScanTasksModal() {
             {incomplete && (
               <p className="text-xs text-amber-400">Hay tareas incluidas sin texto o sin una fecha válida.</p>
             )}
+            {nothingNew && <p className="text-xs text-text-secondary">{nothingNewMessage(rows.length)}</p>}
             {error && (
               <ErrorNotice>
                 <p>{error}</p>
