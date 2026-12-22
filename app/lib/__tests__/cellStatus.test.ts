@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAllItems, countPendingItems, nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
+import { countPendingItems, nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
 import type { CellStatus, Item } from "@/app/lib/types";
 
 const item = (id: string, done: boolean): Item => ({ id, text: `item ${id}`, done });
@@ -101,19 +101,5 @@ describe("countPendingItems", () => {
     expect(countPendingItems(ALL)).toBe(0);
     expect(countPendingItems(PARTIAL)).toBe(1);
     expect(countPendingItems(NONE)).toBe(2);
-  });
-});
-
-describe("checkAllItems", () => {
-  it("checks the pending items with completedAt, keeps the checked ones as they are", () => {
-    const done = { ...item("a", true), completedAt: 1 };
-    const result = checkAllItems([done, item("b", false)], 99);
-    expect(result[0]).toBe(done);
-    expect(result[1]).toEqual({ ...item("b", true), completedAt: 99 });
-    expect(countPendingItems(result)).toBe(0);
-  });
-
-  it("makes a completion of those items done under the rule", () => {
-    expect(nextCellStatus("task-based", "in-progress", { type: "complete", items: checkAllItems(NONE, 5) })).toBe("done");
   });
 });

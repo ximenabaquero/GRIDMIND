@@ -2,8 +2,9 @@
 import { useState, KeyboardEvent } from "react";
 import type { Track, Task } from "@/app/lib/types";
 import { DAY_ABBR, DAY_NAMES } from "@/app/features/calendar/dateLabels";
-import { useGridStore } from "@/app/store/gridStore";
+import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
+import { toast } from "@/app/store/toastStore";
 import { nanoid } from "@/app/lib/nanoid";
 
 /** The ✓ and ✕ of each task: a comfortable size to tap on touch screens. */
@@ -23,7 +24,6 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   const [inputText, setInputText] = useState("");
   const [editingTask, setEditingTask] = useState<{ dayIndex: number; taskId: string } | null>(null);
   const [editText, setEditText] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const getTasksForDay = (dayIndex: number): Task[] => {
     const id = `${track.id}_${weekId}_${dayIndex}`;
@@ -31,24 +31,22 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   };
 
   const toggleTask = async (dayIndex: number, taskId: string) => {
-    setError(null);
     try {
       const tasks = getTasksForDay(dayIndex);
       const updated = tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t));
       await saveTasks(track.id, dayIndex, updated);
     } catch {
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      toast.error(SAVE_TASKS_ERROR);
     }
   };
 
   const removeTask = async (dayIndex: number, taskId: string) => {
-    setError(null);
     try {
       const tasks = getTasksForDay(dayIndex);
       const updated = tasks.filter((t) => t.id !== taskId);
       await saveTasks(track.id, dayIndex, updated);
     } catch {
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      toast.error(SAVE_TASKS_ERROR);
     }
   };
 
@@ -61,7 +59,6 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
     if (!editingTask) return;
     const text = editText.trim();
     if (!text) return;
-    setError(null);
     try {
       const tasks = getTasksForDay(editingTask.dayIndex);
       const updated = tasks.map((t) => (t.id === editingTask.taskId ? { ...t, text } : t));
@@ -69,7 +66,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       setEditingTask(null);
       setEditText("");
     } catch {
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      toast.error(SAVE_TASKS_ERROR);
     }
   };
 
@@ -81,7 +78,6 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   const addTask = async (dayIndex: number) => {
     const text = inputText.trim();
     if (!text) return;
-    setError(null);
     try {
       const tasks = getTasksForDay(dayIndex);
       const updated = [...tasks, { id: nanoid(), text, done: false }];
@@ -89,8 +85,10 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       setAddingDay(null);
       await saveTasks(track.id, dayIndex, updated);
     } catch {
-      setInputText(text); // restore on failure
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      // Back to the field, unless another task is being written.
+      setAddingDay((day) => day ?? dayIndex);
+      setInputText((current) => current || text);
+      toast.error(SAVE_TASKS_ERROR);
     }
   };
 
@@ -125,11 +123,6 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      {error && (
-        <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">
-          {error}
-        </p>
-      )}
       {/* Summary */}
       {totalCount > 0 ? (
         <p className="text-xs text-text-muted">

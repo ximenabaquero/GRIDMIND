@@ -29,7 +29,8 @@ cada día.
 - `app/components/` — UI genérica compartida: `Modal`, `ModalController`, `Toaster`, `AuthGate`.
 - `app/features/<dominio>/` — módulos por feature: `grid`, `activity`, `boss`, `calendar`,
   `dashboard`, `tasks`, `tracks`.
-- `app/store/` — stores Zustand: `gridStore` (celdas de la semana visible, navegación y guardado),
+- `app/store/` — stores Zustand: `gridStore` (celdas de la semana visible, navegación y guardado,
+  con la cola de `cellWrites`),
   `trackStore` (CRUD de tracks), `uiStore` (máquina de estado de modales), `bossStore` (resultados
   del jefe), `activeSessionStore` (sesión con cronómetro en curso), `toastStore` (avisos).
 - `app/db/queries/` — capa de acceso a Supabase: `cells.ts`, `tracks.ts`, `bossResults.ts`,
@@ -56,11 +57,19 @@ cada día.
   (`app/lib/bossResults.ts`; victoria ≥100%, herido ≥70%, derrota <70%) y las guarda en la tabla
   `boss_results`. `BossResultModal` se muestra una sola vez por semana, en cualquier dispositivo.
 - **Regla de «hecho»** (`app/lib/cellStatus.ts`): una sola para toda la app. Con lista de tareas, la
-  celda está hecha cuando todas están marcadas; sin lista, cuando el usuario la completa; en los
-  tracks de sesión, al guardar la sesión. Con alguna tarea sin marcar (o ninguna marcada) está en
-  curso (`in-progress`): agregar una tarea a un día hecho lo reabre, y dejarlo sin tareas lo vacía.
-  «Desmarcar día» (`gridStore.unmarkCell`) solo borra la sesión y las notas si el usuario lo
-  confirma.
+  celda está hecha cuando todas están marcadas; sin lista, cuando el usuario pulsa «Marcar día como
+  hecho» (no en un día futuro, ni en un track con `mustHaveItems`); en los tracks de sesión, al
+  guardar la sesión. Con alguna tarea sin marcar (o ninguna marcada) está en curso (`in-progress`):
+  agregar una tarea a un día hecho lo reabre, y dejarlo sin tareas lo vacía. Nada marca por su cuenta
+  las tareas pendientes. «Desmarcar día» (`gridStore.unmarkCell`) solo borra la sesión y las notas de
+  un día de sesión si el usuario lo confirma.
+- **Guardado de las tareas**: no hay botón de guardar. Cada acción se ve al instante y se guarda sola
+  por una cola por celda (`app/store/cellWrites.ts`, dentro de `gridStore`): una escritura a la vez,
+  después solo la lista más nueva, y si falla se vuelve a lo último guardado y la promesa se rechaza
+  (quien llama avisa con un toast). Cambia un día siempre con las acciones de `gridStore`
+  (`editTasks`, `saveTasks`, `saveTasksForWeek`, `markDayDone`, `saveReflection`, `unmarkCell`). El
+  modal de actividad pasa por `app/features/activity/taskDay.ts`. La nota y la calificación de un día
+  de tareas son opcionales y no cambian su estado.
 - **Sesión en curso** (`activeSessionStore`): como máximo una a la vez. Se guarda en `localStorage`
   ligada al usuario, calcula el tiempo con marcas de tiempo (no con un intervalo) y se pausa sola a
   las 4 h.

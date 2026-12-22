@@ -93,11 +93,12 @@ describe("gridStore.unmarkCell", () => {
     expect(stored(cell)).toMatchObject({ status: "in-progress", items });
   });
 
-  it("keeps the tasks being edited in the modal", async () => {
-    const cell = seed(cellOf("gym", { items: [item("a", true)] }));
-    const edited = [item("a", true), item("new", false)];
-    await useGridStore.getState().unmarkCell("gym", 0, { items: edited });
-    expect(stored(cell)).toMatchObject({ status: "in-progress", items: edited });
+  it("unmarks the day of the cell it is given, not the one of the displayed week", async () => {
+    const cell = seed(cellOf("gym", {}));
+    useGridStore.setState({ weekId: "2026-W52", cells: {} });
+    await useGridStore.getState().unmarkCell("gym", 0, { cell });
+    expect([...db.rows.keys()]).toEqual([cell.id]);
+    expect(db.rows.get(cell.id)).toMatchObject({ weekId: WEEK, status: "empty" });
   });
 
   const record = { session: { duration: 1500, startedAt: 5 }, reflection: { metric: 92, notes: "bien" } };
@@ -122,6 +123,7 @@ describe("gridStore.unmarkCell", () => {
     db.fail = true;
     await expect(useGridStore.getState().unmarkCell("guitar", 0, { clearRecord: true })).rejects.toThrow("offline");
     expect(stored(cell)).toEqual(cell);
+    expect(useGridStore.getState().savingCells).toEqual({});
   });
 
   it("the streak and the weekly summary go down", async () => {

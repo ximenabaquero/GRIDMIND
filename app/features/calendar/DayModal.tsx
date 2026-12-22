@@ -2,7 +2,8 @@
 import { useState, useRef, useMemo } from "react";
 import { Modal } from "@/app/components/Modal";
 import { useTrackStore } from "@/app/store/trackStore";
-import { useGridStore } from "@/app/store/gridStore";
+import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
+import { toast } from "@/app/store/toastStore";
 import { nanoid } from "@/app/lib/nanoid";
 import { getWeekIdUTC, getDayIndexUTC } from "@/app/lib/types";
 import type { CellStatus, Task } from "@/app/lib/types";
@@ -52,7 +53,6 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
   });
   const [saving, setSaving] = useState(false);
   const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const tracksWithTasks = tracks.filter((t) => (tasksByTrack[t.id]?.length ?? 0) > 0);
@@ -65,12 +65,11 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     );
     setTasksByTrack((prev) => ({ ...prev, [trackId]: updated }));
     setTogglingIds((prev) => new Set(prev).add(taskId));
-    setError(null);
     try {
       await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      toast.error(SAVE_TASKS_ERROR);
     } finally {
       setTogglingIds((prev) => { const s = new Set(prev); s.delete(taskId); return s; });
     }
@@ -84,7 +83,6 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     const updated = [...previous, newTask];
     setTasksByTrack((prev) => ({ ...prev, [selectedTrackId]: updated }));
     setNewTaskText("");
-    setError(null);
     setSaving(true);
     try {
       await saveTasksForWeek(selectedTrackId, weekId, dayIndex, updated, statusByTrack[selectedTrackId]);
@@ -93,7 +91,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
       // Revert optimistic update and restore input text
       setTasksByTrack((prev) => ({ ...prev, [selectedTrackId]: previous }));
       setNewTaskText(text);
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      toast.error(SAVE_TASKS_ERROR);
     } finally {
       setSaving(false);
     }
@@ -103,12 +101,11 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     const previous = tasksByTrack[trackId] ?? [];
     const updated = previous.filter((t) => t.id !== taskId);
     setTasksByTrack((prev) => ({ ...prev, [trackId]: updated }));
-    setError(null);
     try {
       await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
-      setError("No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.");
+      toast.error(SAVE_TASKS_ERROR);
     }
   };
 
@@ -123,12 +120,6 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
   return (
     <Modal open onClose={onClose} title={title}>
       <div className="flex flex-col gap-4">
-
-        {error && (
-          <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-md px-3 py-2">
-            {error}
-          </p>
-        )}
 
         {/* Habit status for this day */}
         {tracks.length > 0 && (

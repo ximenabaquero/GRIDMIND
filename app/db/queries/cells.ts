@@ -89,13 +89,14 @@ export type CellRef = Pick<Cell, "id" | "trackId" | "weekId" | "dayIndex">;
 
 // Every write below is ONE atomic statement, so two saves of the same cell
 // (two taps, two tabs, a slow network) can't collide on an insert or undo
-// each other's columns, and none needs to read the row first.
+// each other's columns, and none needs to read the row first. (The reflection
+// of a day without a row takes two.)
 
 /** Saves a completion (or any change whose values are all known here) as one
  *  upsert on id that only sends the columns it changes: on an existing row,
- *  the columns left out keep their stored value (a session save keeps the
- *  checklist, a checklist completion keeps the session; the reflection is
- *  only written when there is one); on a new row they take their default.
+ *  the columns left out keep their stored value (a session save and a day
+ *  marked as done keep the checklist; the reflection is only written when
+ *  there is one); on a new row they take their default.
  *  `null` in session or reflection erases the stored one (unmarking a day).
  *  Returns the row as stored. */
 export async function upsertCellFields(
@@ -158,6 +159,23 @@ export async function saveCellItems(
   });
   if (error) throw error;
   return rowToCell(data as Record<string, unknown>);
+}
+
+/** Saves only the reflection of a cell (null erases it): its status, its completed_at and
+ *  its checklist keep whatever they have, also if another device changed them. That is why
+ *  it isn't an upsert, which needs a status for a new row: only a day without a row gets
+ *  one, empty. Returns the row as stored. */
+export async function saveCellReflection(ref: CellRef, reflection: Reflection | null): Promise<Cell> {
+  const userId = await getUserId();
+  const { data, error } = await supabase
+    .from("cells")
+    .update({ reflection })
+    .eq("user_id", userId)
+    .eq("id", ref.id)
+    .select();
+  if (error) throw error;
+  if (data.length > 0) return rowToCell(data[0]);
+  return upsertCellFields(ref, { status: "empty", completedAt: null, reflection });
 }
 
 export async function ghostifyWeek(weekId: string): Promise<void> {

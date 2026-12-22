@@ -6,12 +6,11 @@ import type { CaptureMode, CellStatus, Item } from "./types";
 //
 //  · Task-based cell WITH items: its status always comes from the items. All
 //    checked → done; any unchecked, even all of them → in-progress. So a new
-//    task added to a completed day reopens it, and completing a day means
-//    checking them all: ActivityModal asks first ("¿Marcar las N pendientes como
-//    hechas?") instead of storing "done" next to unchecked items.
+//    task added to a completed day reopens it, and the only way to complete a
+//    day with tasks is to check them all: nothing checks them for the user.
 //  · Task-based cell WITHOUT items (a habit such as Gym): done when the user
-//    completes it. Removing the last item of a cell leaves it empty (a ghost
-//    cell stays a ghost).
+//    completes it ("Marcar día como hecho"). Removing the last item of a cell
+//    leaves it empty (a ghost cell stays a ghost).
 //  · Session-based cell: done when a session is saved. Its checklist never
 //    changes its status.
 //  · Unmarking a done day ("Desmarcar día") undoes any of them: see unmarkDay.
@@ -21,9 +20,9 @@ import type { CaptureMode, CellStatus, Item } from "./types";
 // checklist changes; from then on the rule applies.
 
 export type CellChange =
-  /** The user completes the activity (ActivityModal's Done / Save). */
+  /** The user completes the activity: a session saved, or a day marked as done. */
   | { type: "complete"; items?: Item[] }
-  /** The checklist was edited (task views, the calendar's day modal). */
+  /** The checklist was edited (ActivityModal, TrackTasksModal, the calendar's day modal). */
   | { type: "items"; items: Item[] };
 
 /** Status of a cell from its checklist items: all done → "done", any pending →
@@ -52,12 +51,6 @@ export function nextCellStatus(kind: CaptureMode, prevStatus: CellStatus, change
 /** How many items are not checked yet. */
 export function countPendingItems(items: readonly Item[] | undefined): number {
   return items?.filter((i) => !i.done).length ?? 0;
-}
-
-/** Checks every pending item, stamping `now` as its completedAt; checked items
- *  are kept as they are. */
-export function checkAllItems(items: readonly Item[], now: number): Item[] {
-  return items.map((i) => (i.done ? i : { ...i, done: true, completedAt: now }));
 }
 
 /** What a done cell is left with when the user unmarks it.

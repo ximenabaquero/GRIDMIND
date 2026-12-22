@@ -1,14 +1,34 @@
 "use client";
+import { motion } from "framer-motion";
 import { formatDuration } from "./activityLogic";
-import type { SavedKind } from "./useCompleteActivity";
 
-/** Above the content: the checklist progress or the session time, and
- *  "Guardado" once saved. Hidden when there is nothing to show. */
-export function ActivityHeader({ status, saved }: { status: string | null; saved: boolean }) {
+/** Above the content: the checklist progress or the session time, and how its save is
+ *  going. Hidden when there is nothing to show. */
+export function ActivityHeader({
+  status,
+  saving = false,
+  saved = false,
+}: {
+  status: string | null;
+  /** Something is on its way to the database. */
+  saving?: boolean;
+  saved?: boolean;
+}) {
   if (!status && !saved) return null;
   return (
     <div className="flex items-center justify-between pb-2 border-b border-white/10">
       <span className="text-xs text-text-muted">{status}</span>
+      {/* Only if it takes a moment: otherwise it would flash on every tap. */}
+      {saving && (
+        <motion.span
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3, duration: 0.15 }}
+          className="text-xs text-text-muted"
+        >
+          Guardando…
+        </motion.span>
+      )}
       {saved && <span className="text-xs text-emerald-400">✓ Guardado</span>}
     </div>
   );
@@ -49,19 +69,13 @@ export function SaveErrorNotice() {
   );
 }
 
-const SAVED_TEXT: Record<SavedKind, string> = {
-  activity: "✓ Actividad guardada",
-  progress: "✓ Avance guardado: el día sigue en curso",
-  cleared: "✓ Guardado: el día ya no está completado",
-};
-
-export function SavedNotice({ kind }: { kind: SavedKind }) {
+export function SavedNotice() {
   return (
     <p
       role="status"
       className="text-sm text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 rounded-md px-3 py-2 text-center"
     >
-      {SAVED_TEXT[kind]}
+      ✓ Actividad guardada
     </p>
   );
 }

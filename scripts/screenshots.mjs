@@ -45,7 +45,7 @@ const run = async () => {
   await fresh(page);
   await shot(page, "01-grid-states");
 
-  // ── Activity modal — task-based (empty → capture → reflect) ──
+  // ── Activity modal — task-based (empty → with a task → with its note open) ──
   await step("activity-task", async () => {
     await page.click('[data-testid="open-activity-task"]');
     await page.waitForSelector(dialog);
@@ -53,13 +53,13 @@ const run = async () => {
     await shot(page, "02-activity-task-empty");
     await page.getByLabel("Nueva tarea", { exact: true }).fill("Flexiones");
     await button("Agregar tarea").click();
-    // Checked, so that "Continuar" doesn't ask about pending tasks.
-    await page.getByRole("checkbox", { name: "Flexiones", exact: true }).click();
+    await button("Marcar como hecha: Flexiones").click();
+    await button("Desmarcar: Flexiones").waitFor();
     await page.waitForTimeout(300);
     await shot(page, "03-activity-task-capture");
-    await button("Continuar").click();
+    await button("Añadir nota / calificación").click();
     await page.getByText("¿Cómo te fue?").waitFor();
-    await page.waitForTimeout(500); // phase fade
+    await page.waitForTimeout(300);
     await shot(page, "04-activity-task-reflect");
   });
 

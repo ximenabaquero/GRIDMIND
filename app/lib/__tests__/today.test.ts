@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getTodayLocal } from "@/app/lib/today";
+import { getTodayLocal, isFutureDay } from "@/app/lib/today";
 
 // vitest.config.ts pins TZ=America/Bogota (UTC-5, no DST) for the whole suite.
 
@@ -127,5 +127,20 @@ describe("getTodayLocal in a UTC+ time zone (Asia/Tokyo, UTC+9)", () => {
     expect(today.dateKey).toBe("2026-12-21");
     expect(today.dayIndex).toBe(0);
     expect(today.weekId).toBe("2026-W52");
+  });
+});
+
+describe("isFutureDay", () => {
+  const today = { weekId: "2026-W53", dayIndex: 3 }; // Thursday 31 December
+
+  it("only the days after today", () => {
+    expect(isFutureDay({ weekId: "2026-W53", dayIndex: 4 }, today)).toBe(true);
+    expect(isFutureDay({ weekId: "2026-W53", dayIndex: 3 }, today)).toBe(false);
+    expect(isFutureDay({ weekId: "2026-W53", dayIndex: 2 }, today)).toBe(false);
+  });
+
+  it("across weeks and years, whatever the day of the week", () => {
+    expect(isFutureDay({ weekId: "2027-W01", dayIndex: 0 }, today)).toBe(true);
+    expect(isFutureDay({ weekId: "2026-W52", dayIndex: 6 }, today)).toBe(false);
   });
 });

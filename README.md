@@ -5,10 +5,11 @@ Guitarra 🎸, Gym 💪, Universidad 📚…) y cada semana llenas un **grid** c
 por día.
 
 - **Tracks configurables**: cada track tiene objetivo semanal (días), color, icono y un tipo:
-  - *task-based*: checklist de ítems por día (opcionalmente obligatorio tener al menos uno).
+  - *task-based*: checklist de ítems por día (opcionalmente obligatorio tener al menos uno). Cada
+    cambio se guarda al instante, y el día queda hecho cuando todos están marcados.
   - *session-based*: sesión con temporizador y duración mínima opcional.
-  - Reflexión opcional al completar: sensación (Difícil / Bien / En flow), métrica (BPM, páginas, km…)
-    y notas.
+  - Reflexión opcional, al terminar una sesión o cuando quieras en un día de tareas: sensación
+    (Difícil / Bien / En flow), métrica (BPM, páginas, km…) y notas.
 - **Grid semanal** con navegación entre semanas. Las celdas vacías de semanas pasadas se marcan
   como "fantasma".
 - **Gamificación**: rachas por track y un "jefe" semanal cuyo resultado (victoria, herido o

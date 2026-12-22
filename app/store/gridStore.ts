@@ -2,18 +2,31 @@
 import { create } from "zustand";
 import type { CaptureMode, Cell, CellStatus, Session, Item, Reflection } from "@/app/lib/types";
 import { getWeekId, offsetWeek } from "@/app/lib/types";
-import { getCellsForWeek, upsertCellFields, saveCellItems, ghostifyWeek, ghostifyAllPastWeeks } from "@/app/db/queries/cells";
+import {
+  getCellsForWeek,
+  upsertCellFields,
+  saveCellItems,
+  saveCellReflection,
+  ghostifyWeek,
+  ghostifyAllPastWeeks,
+} from "@/app/db/queries/cells";
 import { nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
+import { createCellWrites, type CellWrite } from "@/app/store/cellWrites";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useBossStore } from "@/app/store/bossStore";
 import { toast } from "@/app/store/toastStore";
 
 export const WEEK_LOAD_ERROR = "No se pudo cargar esta semana. Revisa tu conexión.";
+/** For whoever saves a checklist and gets a rejection: a toast, because by then the modal
+ *  where the change was made may be closed. */
+export const SAVE_TASKS_ERROR = "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.";
 const GHOSTIFY_ERROR = "No se pudieron cerrar los días vacíos de semanas pasadas.";
 
 interface GridState {
   weekId: string;
   cells: Record<string, Cell>; // keyed by cell.id
+  /** The cells with changes on their way to the database, by id. */
+  savingCells: Readonly<Record<string, true>>;
   loading: boolean;
   /** Human message when the displayed week failed to load. `cells` is then empty
    *  because it is unknown, not because the week is: don't offer its cells for
@@ -35,16 +48,24 @@ interface GridState {
   retryWeek: () => Promise<void>;
   ghostifyPast: (weekId: string) => Promise<void>;
   ensureCell: (trackId: string, dayIndex: number) => Cell;
+  // The changes of a day show at once in `cells` and are stored in order (cellWrites.ts).
+  // They reject if they couldn't be stored, once they are undone.
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
   saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[], prevStatus?: CellStatus) => Promise<Cell>;
-  completeTaskCell: (trackId: string, dayIndex: number, items: Item[], reflection?: Reflection) => Promise<Cell>;
+  /** Changes the newest checklist of a cell of any week. `cell`: as last seen, used only if
+   *  the store doesn't hold it. */
+  editTasks: (cell: Cell, change: (items: Item[]) => Item[]) => Promise<Cell>;
+  /** Completes a day without tasks. One with pending tasks stays in progress. */
+  markDayDone: (cell: Cell) => Promise<Cell>;
+  /** Stores the notes, rating and metric of a day (null erases them), and nothing else. */
+  saveReflection: (cell: Cell, reflection: Reflection | null) => Promise<Cell>;
   completeSessionCell: (trackId: string, dayIndex: number, session: Session, reflection?: Reflection) => Promise<Cell>;
   unmarkCell: (trackId: string, dayIndex: number, options?: UnmarkOptions) => Promise<Cell>;
 }
 
 interface UnmarkOptions {
-  /** The checklist to keep, if it was being edited. Default: the stored one. */
-  items?: Item[];
+  /** The cell as last seen, for one of another week than the displayed one. */
+  cell?: Cell;
   /** Also erase the saved session and reflection (time, BPM, notes). Only when the
    *  user asked for it: by default they stay in the cell. */
   clearRecord?: boolean;
@@ -60,6 +81,40 @@ function trackKind(trackId: string): CaptureMode {
   return kind === "session-based" || kind === "practice" ? "session-based" : "task-based";
 }
 
+// Every change of a day goes through here, except saving a session.
+const cellWrites = createCellWrites((id, cell, saving) =>
+  useGridStore.setState((s) => {
+    const savingCells = { ...s.savingCells };
+    if (saving) savingCells[id] = true;
+    else delete savingCells[id];
+    return { savingCells, cells: cell ? { ...s.cells, [id]: cell } : s.cells };
+  })
+);
+
+/** The cells of `weekIds` whose changes are still on their way, for whoever has just read
+ *  the `rows` of those weeks: they may not have them. */
+export const getUnsavedCells = (rows: readonly Cell[], weekIds: ReadonlySet<string>): Cell[] =>
+  cellWrites.overRows(rows, weekIds);
+
+/** The newest version of a cell the store has: with the changes on their way. */
+const newestCell = (id: string): Cell | undefined =>
+  cellWrites.unsaved(id) ?? useGridStore.getState().cells[id];
+
+/** Stores a whole checklist (saveCellItems: never the session or the reflection). The
+ *  status comes from the items; session-based tracks keep the stored one (null). */
+function tasksWrite(trackId: string, items: Item[]): CellWrite {
+  const kind = trackKind(trackId);
+  const now = Date.now();
+  return {
+    whole: "tasks",
+    apply: (cell) => {
+      const status = nextCellStatus(kind, cell.status, { type: "items", items }) ?? cell.status;
+      return { ...cell, items, status, completedAt: status === "done" ? cell.completedAt ?? now : undefined };
+    },
+    send: (cell) => saveCellItems(cell, items, kind === "session-based" ? null : cell.status),
+  };
+}
+
 // The latest loadWeek call: only its result counts. Comparing weeks isn't enough,
 // the same week can be requested twice (a retry, or leaving it and coming back) and
 // an older failure must not hide the cells a newer request loaded.
@@ -70,6 +125,7 @@ let errorToastId: string | null = null;
 export const useGridStore = create<GridState>((set, get) => ({
   weekId: getWeekId(new Date()),
   cells: {},
+  savingCells: {},
   loading: false,
   loadError: null,
   _startupGhostDone: false,
@@ -155,42 +211,43 @@ export const useGridStore = create<GridState>((set, get) => ({
 
   // Every status comes from the done rule (nextCellStatus).
 
-  // Checklist saves (saveCellItems) never write session or reflection. The
-  // status comes from the items and the status the store knows; session-based
-  // tracks keep the stored one (null).
-  saveTasks: async (trackId, dayIndex, items) => {
-    const cell = get().ensureCell(trackId, dayIndex);
-    const status = nextCellStatus(trackKind(trackId), cell.status, { type: "items", items });
-    const updated = await saveCellItems(cell, items, status);
-    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
-    return updated;
-  },
+  saveTasks: (trackId, dayIndex, items) => get().saveTasksForWeek(trackId, get().weekId, dayIndex, items),
 
   // `weekId` can be any week (the calendar), and the store only holds the
-  // displayed week's cells: never fabricate a cell here. `prevStatus` is the
-  // status the caller last saw (DayModal), for a cell the store doesn't hold.
-  saveTasksForWeek: async (trackId, weekId, dayIndex, items, prevStatus) => {
+  // displayed week's cells: one that isn't there may have content nobody read, so
+  // it isn't shown until its row comes back. `prevStatus` is the status the caller
+  // last saw (DayModal), for that case.
+  saveTasksForWeek: (trackId, weekId, dayIndex, items, prevStatus) => {
     const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
-    const known = get().cells[ref.id]?.status ?? prevStatus ?? "empty";
-    const status = nextCellStatus(trackKind(trackId), known, { type: "items", items });
-    const updated = await saveCellItems(ref, items, status);
-    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
-    return updated;
+    const s = get();
+    const isEmptyDay = weekId === s.weekId && !s.loading && !s.loadError;
+    const known = newestCell(ref.id) ?? (isEmptyDay ? { ...ref, status: "empty" as const } : undefined);
+    return cellWrites.save(known ?? { ...ref, status: prevStatus ?? "empty" }, tasksWrite(trackId, items), !!known);
   },
 
-  // ActivityModal's task-based "Done": persists items, status and the optional
-  // reflection in a single write. With items, the cell is done only when they
-  // are all checked (the modal asks to check the pending ones first); without
-  // items, completing it makes it done. The session isn't sent, so it keeps its
-  // stored value.
-  completeTaskCell: async (trackId, dayIndex, items, reflection) => {
-    const cell = get().ensureCell(trackId, dayIndex);
-    const status = nextCellStatus(trackKind(trackId), cell.status, { type: "complete", items });
-    const completedAt = status === "done" ? Date.now() : null;
-    const updated = await upsertCellFields(cell, { status, completedAt, items, reflection });
-    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
-    return updated;
+  editTasks: (cell, change) => {
+    const newest = newestCell(cell.id) ?? cell;
+    return cellWrites.save(newest, tasksWrite(cell.trackId, change(newest.items ?? [])));
   },
+
+  // The checklist isn't sent: if the day got tasks somewhere else, they are not lost.
+  markDayDone: (cell) => {
+    const now = Date.now();
+    return cellWrites.save(newestCell(cell.id) ?? cell, {
+      apply: (c) => {
+        const status = nextCellStatus("task-based", c.status, { type: "complete", items: c.items });
+        return { ...c, status, completedAt: status === "done" ? c.completedAt ?? now : undefined };
+      },
+      send: (c) => upsertCellFields(c, { status: c.status, completedAt: c.completedAt ?? null }),
+    });
+  },
+
+  saveReflection: (cell, reflection) =>
+    cellWrites.save(newestCell(cell.id) ?? cell, {
+      whole: "reflection",
+      apply: (c) => ({ ...c, reflection: reflection ?? undefined }),
+      send: (c) => saveCellReflection(c, reflection),
+    }),
 
   // ActivityModal's session save: the cell is done with the given session
   // (+ optional reflection); saving a session on an already-done cell never
@@ -206,15 +263,34 @@ export const useGridStore = create<GridState>((set, get) => ({
 
   // "Desmarcar día": the cell stops being done (see unmarkDay for what it becomes).
   // Streaks, the weekly summary, the boss and the calendar follow from the changed cell.
-  unmarkCell: async (trackId, dayIndex, { items, clearRecord = false } = {}) => {
-    const cell = get().ensureCell(trackId, dayIndex);
-    const unmarked = unmarkDay(trackKind(trackId), items ?? cell.items);
-    const updated = await upsertCellFields(cell, {
-      ...unmarked,
-      completedAt: null,
-      ...(clearRecord ? { session: null, reflection: null } : {}),
+  unmarkCell: (trackId, dayIndex, { cell, clearRecord = false } = {}) => {
+    const target = cell ?? get().ensureCell(trackId, dayIndex);
+    const kind = trackKind(trackId);
+    return cellWrites.save(newestCell(target.id) ?? target, {
+      apply: (c) => ({
+        ...c,
+        ...unmarkDay(kind, c.items),
+        completedAt: undefined,
+        ...(clearRecord ? { session: undefined, reflection: undefined } : {}),
+      }),
+      send: (c) =>
+        upsertCellFields(c, {
+          status: c.status,
+          completedAt: null,
+          items: kind === "task-based" && c.items?.length ? c.items : undefined,
+          ...(clearRecord ? { session: null, reflection: null } : {}),
+        }),
     });
-    set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
-    return updated;
   },
 }));
+
+// The rows a week load brings may have been read before a change that was on its way: for
+// the cells saved while it loaded (`cells` starts empty) and the ones still to be stored,
+// what the store has is newer.
+useGridStore.subscribe((s, prev) => {
+  if (!prev.loading || s.loading || s.loadError) return;
+  const savedMeanwhile = Object.values(prev.cells).filter((c) => c.weekId === s.weekId);
+  const newer = [...savedMeanwhile, ...getUnsavedCells(Object.values(s.cells), new Set([s.weekId]))];
+  if (newer.length === 0) return;
+  useGridStore.setState({ cells: { ...s.cells, ...Object.fromEntries(newer.map((c) => [c.id, c])) } });
+});
