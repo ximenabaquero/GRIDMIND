@@ -169,9 +169,10 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                 </div>
                 <ul className="flex flex-col gap-1 pl-1">
                   {(tasksByTrack[track.id] ?? []).map((task) => (
-                    <li key={task.id} className="flex items-center gap-2 group/task">
+                    <li key={task.id} className="flex items-center gap-2">
                       <button
                         onClick={() => toggleTask(track.id, task.id)}
+                        aria-label={task.done ? `Desmarcar: ${task.text}` : `Marcar como hecha: ${task.text}`}
                         className="shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors"
                         style={{
                           backgroundColor: task.done ? track.color : "transparent",
@@ -199,9 +200,10 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                       >
                         {task.text}
                       </span>
+                      {/* Always visible: a touch screen has no hover to reveal it with. */}
                       <button
                         onClick={() => deleteTask(track.id, task.id)}
-                        className="shrink-0 opacity-0 group-hover/task:opacity-100 focus-visible:opacity-100 w-4 h-4 flex items-center justify-center rounded transition-opacity text-text-muted hover:text-red-400"
+                        className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded transition-colors text-text-muted hover:text-red-400 hover:bg-white/5"
                         aria-label={`Borrar «${task.text}»`}
                       >
                         <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
@@ -233,6 +235,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
             <select
               value={selectedTrackId}
               onChange={(e) => setSelectedTrackId(e.target.value)}
+              aria-label="Track de la tarea"
               className="w-full min-w-0 bg-bg-elevated border border-border rounded-md px-2 py-2 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
             >
               {sortedTracks.map((t) => (
@@ -249,6 +252,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                 onChange={(e) => setNewTaskText(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addTask()}
                 placeholder="Descripción de la tarea…"
+                aria-label="Descripción de la tarea"
                 className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
               />
               <button

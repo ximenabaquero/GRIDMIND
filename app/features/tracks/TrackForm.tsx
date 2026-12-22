@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
@@ -7,14 +7,14 @@ import { toast } from "@/app/store/toastStore";
 import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
 
 const PRESET_COLORS = [
-  "#8B5CF6", // violet
-  "#3B82F6", // blue
-  "#10B981", // emerald
-  "#F59E0B", // amber
-  "#EF4444", // red
-  "#EC4899", // pink
-  "#06B6D4", // cyan
-  "#F97316", // orange
+  { hex: "#8B5CF6", name: "morado" },
+  { hex: "#3B82F6", name: "azul" },
+  { hex: "#10B981", name: "verde" },
+  { hex: "#F59E0B", name: "ámbar" },
+  { hex: "#EF4444", name: "rojo" },
+  { hex: "#EC4899", name: "rosa" },
+  { hex: "#06B6D4", name: "cian" },
+  { hex: "#F97316", name: "naranja" },
 ];
 
 const PRESET_ICONS = ["🎸", "💪", "📚", "🏃", "🎨", "🎯", "📖", "🧘", "💻", "🎵", "🏋️", "🌱"];
@@ -69,10 +69,11 @@ interface TrackFormProps {
 export function TrackForm({ existing }: TrackFormProps) {
   const { addTrack, editTrack, removeTrack } = useTrackStore();
   const { closeModal } = useUIStore();
+  const id = useId();
 
   const [name, setName] = useState(existing?.name ?? "");
   const [preset, setPreset] = useState<TrackTypePreset>(() => presetFromConfig(existing?.config));
-  const [color, setColor] = useState(existing?.color ?? PRESET_COLORS[0]);
+  const [color, setColor] = useState(existing?.color ?? PRESET_COLORS[0].hex);
   const [icon, setIcon] = useState(existing?.icon ?? "🎯");
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 5);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -226,6 +227,7 @@ export function TrackForm({ existing }: TrackFormProps) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nombre del track…"
+          aria-label="Nombre del track"
           autoFocus
           className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/25 transition-colors"
         />
@@ -242,6 +244,8 @@ export function TrackForm({ existing }: TrackFormProps) {
             <button
               key={e}
               onClick={() => setIcon(e)}
+              aria-label={`Ícono ${e}`}
+              aria-pressed={icon === e}
               className={`text-lg p-1 rounded-md transition-colors ${icon === e ? "bg-white/12" : "hover:bg-white/6"}`}
             >
               {e}
@@ -258,6 +262,7 @@ export function TrackForm({ existing }: TrackFormProps) {
             <button
               key={key}
               onClick={() => setPreset(key)}
+              aria-pressed={preset === key}
               className={`py-2 px-3 rounded-md text-xs font-medium text-left transition-colors ${
                 preset === key
                   ? "bg-white/12 text-text-primary"
@@ -274,10 +279,12 @@ export function TrackForm({ existing }: TrackFormProps) {
       <div>
         <p className="text-xs text-text-muted mb-1.5">Color</p>
         <div className="flex gap-2 flex-wrap">
-          {PRESET_COLORS.map((c) => (
+          {PRESET_COLORS.map(({ hex: c, name: colorName }) => (
             <button
               key={c}
               onClick={() => setColor(c)}
+              aria-label={`Color ${colorName}`}
+              aria-pressed={color === c}
               className="w-7 h-7 rounded-full transition-transform"
               style={{
                 backgroundColor: c,
@@ -304,6 +311,8 @@ export function TrackForm({ existing }: TrackFormProps) {
           max={7}
           value={weeklyTarget}
           onChange={(e) => setWeeklyTarget(Number(e.target.value))}
+          aria-label="Meta semanal"
+          aria-valuetext={`${weeklyTarget} ${weeklyTarget === 1 ? "día" : "días"}`}
           className="w-full accent-current"
           style={{ accentColor: color }}
         />
@@ -351,8 +360,9 @@ export function TrackForm({ existing }: TrackFormProps) {
       {preset === "session-guitar" && (
         <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-text-muted">Sesión mínima (minutos)</label>
+            <label htmlFor={`${id}-min`} className="text-xs text-text-muted">Sesión mínima (minutos)</label>
             <input
+              id={`${id}-min`}
               type="number"
               value={minDurationMinutes}
               min={1}
@@ -363,8 +373,9 @@ export function TrackForm({ existing }: TrackFormProps) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-text-muted">Etiqueta de métrica (ej. BPM, páginas, km)</label>
+            <label htmlFor={`${id}-metric`} className="text-xs text-text-muted">Etiqueta de métrica (ej. BPM, páginas, km)</label>
             <input
+              id={`${id}-metric`}
               type="text"
               value={metricLabel}
               onChange={(e) => setMetricLabel(e.target.value)}
