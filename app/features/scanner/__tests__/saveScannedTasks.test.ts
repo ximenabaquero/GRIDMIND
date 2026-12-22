@@ -12,6 +12,8 @@ const db = vi.hoisted(() => ({
   failWritesOf: new Set<string>(),
   /** The write is stored but its answer never arrives. */
   loseAnswerOf: new Set<string>(),
+  /** A slow network: the writes wait for it. */
+  hold: undefined as Promise<void> | undefined,
   writes: [] as Record<string, unknown>[],
 }));
 
@@ -34,6 +36,7 @@ vi.mock("@/app/lib/supabase", () => {
     const id = a.p_id as string;
     if (db.failWritesOf.has(id)) return { data: null, error: new Error("offline") };
     db.writes.push(a);
+    await db.hold;
     const prev = db.rows.get(id);
     const row: Row = {
       session: null,
@@ -93,6 +96,7 @@ describe("saveScannedTasks", () => {
     db.failReads = false;
     db.failWritesOf.clear();
     db.loseAnswerOf.clear();
+    db.hold = undefined;
     db.writes = [];
     const track = (id: string, kind: string) => ({ id, config: { kind } });
     useTrackStore.setState({
@@ -160,6 +164,20 @@ describe("saveScannedTasks", () => {
     expect((await saveScannedTasks([row("1")])).savedIds.size).toBe(0);
     expect((await saveScannedTasks([row("1")])).savedIds.size).toBe(1);
     expect(itemIds(W51_SAT)).toEqual(["a", "b", "1"]);
+  });
+
+  it("a task just typed in the day, still being saved, isn't lost", async () => {
+    put(W51_SAT, { items: oldItems });
+    let release = () => {};
+    db.hold = new Promise((resolve) => (release = resolve));
+    const typed: Item = { id: "typed", text: "Recién escrita", done: false };
+    const day = { id: W51_SAT, trackId: "uni", weekId: "2026-W51", dayIndex: 5, status: "in-progress" as const };
+    const edit = useGridStore.getState().editTasks({ ...day, items: oldItems }, (items) => [...items, typed]);
+    const scan = saveScannedTasks([row("1")]);
+    await new Promise((resolve) => setTimeout(resolve));
+    release();
+    await Promise.all([edit, scan]);
+    expect(itemIds(W51_SAT)).toEqual(["a", "b", "typed", "1"]);
   });
 
   it("reports the cells that stop being done, by the same rule as the day modal", async () => {

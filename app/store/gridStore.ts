@@ -96,6 +96,9 @@ const cellWrites = createCellWrites((id, cell, saving) =>
 export const getUnsavedCells = (rows: readonly Cell[], weekIds: ReadonlySet<string>): Cell[] =>
   cellWrites.overRows(rows, weekIds);
 
+/** Resolves when no change is on its way: they are all stored, or undone. */
+export const cellsSettled = (): Promise<void> => cellWrites.settled();
+
 /** The newest version of a cell the store has: with the changes on their way. */
 const newestCell = (id: string): Cell | undefined =>
   cellWrites.unsaved(id) ?? useGridStore.getState().cells[id];
@@ -157,12 +160,17 @@ export const useGridStore = create<GridState>((set, get) => ({
       const rows = await getCellsForWeek(weekId);
       // Guard against a newer load having taken over
       if (load !== lastLoad) return;
-      const map: Record<string, Cell> = {};
-      for (const c of rows) map[c.id] = c;
-      // `cells` was emptied when this load started, so what it holds now was saved
-      // meanwhile (the photo scanner) and may be newer than the rows read: it wins.
-      // Otherwise the week would show, and later save, a checklist without it.
-      set((s) => ({ cells: { ...map, ...s.cells }, loading: false, loadError: null }));
+      // The rows may have been read before a change that was on its way, and the week
+      // would show, and later save, a checklist without it. So what the store has wins:
+      // the cells saved meanwhile (`cells` was emptied when this load started) and the
+      // ones still to be stored.
+      const byId = (list: readonly Cell[]) => Object.fromEntries(list.map((c) => [c.id, c]));
+      const unsaved = getUnsavedCells(rows, new Set([weekId]));
+      set((s) => ({
+        cells: { ...byId(rows), ...s.cells, ...byId(unsaved) },
+        loading: false,
+        loadError: null,
+      }));
       if (errorToastId) toast.dismiss(errorToastId);
       errorToastId = null;
     } catch (err) {
@@ -283,14 +291,3 @@ export const useGridStore = create<GridState>((set, get) => ({
     });
   },
 }));
-
-// The rows a week load brings may have been read before a change that was on its way: for
-// the cells saved while it loaded (`cells` starts empty) and the ones still to be stored,
-// what the store has is newer.
-useGridStore.subscribe((s, prev) => {
-  if (!prev.loading || s.loading || s.loadError) return;
-  const savedMeanwhile = Object.values(prev.cells).filter((c) => c.weekId === s.weekId);
-  const newer = [...savedMeanwhile, ...getUnsavedCells(Object.values(s.cells), new Set([s.weekId]))];
-  if (newer.length === 0) return;
-  useGridStore.setState({ cells: { ...s.cells, ...Object.fromEntries(newer.map((c) => [c.id, c])) } });
-});

@@ -47,6 +47,8 @@ interface Entry {
   known: boolean;
   /** The first one is in flight, the rest wait. */
   writes: (CellWrite & { callers: Caller[] })[];
+  /** Resolves when there are none left. */
+  finished: Promise<void>;
 }
 
 /** `show` gets a cell every time it changes (null: its content isn't known yet) and
@@ -93,14 +95,20 @@ export function createCellWrites(show: (id: string, cell: Cell | null, saving: b
     save(base: Cell, write: CellWrite, known = true): Promise<Cell> {
       return new Promise((resolve, reject) => {
         const running = entries.get(base.id);
-        const entry: Entry = running ?? { stored: base, known, writes: [] };
+        const entry: Entry = running ?? { stored: base, known, writes: [], finished: Promise.resolve() };
         const replaced = write.whole ? entry.writes.findIndex((w, i) => i > 0 && w.whole === write.whole) : -1;
         const callers = replaced > 0 ? entry.writes.splice(replaced, 1)[0].callers : [];
         entry.writes.push({ ...write, callers: [...callers, { resolve, reject }] });
         entries.set(base.id, entry);
         refresh(base.id, entry);
-        if (!running) void run(base.id, entry);
+        if (!running) entry.finished = run(base.id, entry);
       });
+    },
+
+    /** Resolves once the changes now on their way are stored or undone: for whoever is
+     *  about to read the rows and write them back. */
+    async settled(): Promise<void> {
+      await Promise.all([...entries.values()].map((entry) => entry.finished));
     },
 
     /** The cell with the changes on their way, if it has any. */
