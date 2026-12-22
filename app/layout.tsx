@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthGate } from "@/app/components/AuthGate";
+import { ServiceWorkerRegister } from "@/app/components/ServiceWorkerRegister";
 import { Toaster } from "@/app/components/Toaster";
 
 const geistSans = Geist({
@@ -48,6 +49,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <AuthGate>{children}</AuthGate>
         <Toaster />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
