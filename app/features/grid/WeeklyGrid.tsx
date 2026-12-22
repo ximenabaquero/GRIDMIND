@@ -24,6 +24,7 @@ interface SortableRowProps {
   cells: (Cell | null)[];
   todayIndex: number;
   streak: number;
+  loading: boolean;
   onCellClick: (dayIndex: number, cell: Cell | null) => void;
   onTrackClick: () => void;
   onDragEnd: () => void;
@@ -32,7 +33,7 @@ interface SortableRowProps {
   onMoveDown?: () => void;
 }
 
-function SortableRow({ track, cells, todayIndex, streak, onCellClick, onTrackClick, onDragEnd, isReordering, onMoveUp, onMoveDown }: SortableRowProps) {
+function SortableRow({ track, cells, todayIndex, streak, loading, onCellClick, onTrackClick, onDragEnd, isReordering, onMoveUp, onMoveDown }: SortableRowProps) {
   const controls = useDragControls();
   return (
     <Reorder.Item
@@ -47,6 +48,7 @@ function SortableRow({ track, cells, todayIndex, streak, onCellClick, onTrackCli
         cells={cells}
         todayIndex={todayIndex}
         streak={streak}
+        loading={loading}
         onCellClick={onCellClick}
         onTrackClick={onTrackClick}
         onDragHandlePointerDown={(e) => controls.start(e)}
@@ -95,17 +97,15 @@ export function WeeklyGrid() {
   const [orderedTracks, setOrderedTracks] = useState<Track[]>(tracks);
   const [isReordering, setIsReordering] = useState(false);
 
-  const moveTrack = useCallback((fromIdx: number, toIdx: number) => {
-    setOrderedTracks((prev) => {
-      const next = [...prev];
-      const [item] = next.splice(fromIdx, 1);
-      next.splice(toIdx, 0, item);
-      reorder(next.map((t) => t.id)).catch(reportReorderError);
-      return next;
-    });
-  }, [reorder]);
+  const moveTrack = (fromIdx: number, toIdx: number) => {
+    const next = [...orderedTracks];
+    const [item] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, item);
+    setOrderedTracks(next);
+    reorder(next.map((t) => t.id)).catch(reportReorderError);
+  };
 
-  // Sync when tracks load from DB
+  // Sync when the tracks load, and when a reorder that couldn't be saved is undone
   useEffect(() => { setOrderedTracks(tracks); }, [tracks]);
 
   // Load tracks on mount. After a failure, reloading is up to the "Reintentar" button
@@ -224,6 +224,7 @@ export function WeeklyGrid() {
                 cells={trackCells}
                 todayIndex={todayIdx}
                 streak={streaks[track.id] ?? 0}
+                loading={loading}
                 onCellClick={(dayIndex) => handleCellClick(track, dayIndex)}
                 onTrackClick={() => openTrackTasksModal(track, weekId)}
                 onDragEnd={handleDragEnd}

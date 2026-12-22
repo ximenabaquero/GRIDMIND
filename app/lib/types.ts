@@ -150,8 +150,6 @@ export function getWeekDates(weekId: string): Date[] {
   });
 }
 
-export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 /** Returns true if weekId `a` is strictly before weekId `b` (cross-year-safe) */
 export function isWeekBefore(a: string, b: string): boolean {
   return getMondayOfWeek(a).getTime() < getMondayOfWeek(b).getTime();

@@ -1,10 +1,11 @@
 "use client";
 import { useMemo } from "react";
 import { isWeekBefore } from "@/app/lib/types";
+import type { Cell, Track } from "@/app/lib/types";
 import { useTrackStore, TRACKS_LOAD_ERROR } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { BossCard } from "@/app/features/boss/BossCard";
-import { getTodayLocal } from "@/app/lib/today";
+import { getTodayLocal, type TodayLocal } from "@/app/lib/today";
 
 const TILE_COLORS = ["#8B5CF6", "#F59E0B", "#3B82F6"];
 
@@ -79,6 +80,51 @@ function TileValueSkeleton() {
   );
 }
 
+interface WeekStats {
+  pct: number;
+  doneCells: number;
+  totalTarget: number;
+  practiceMinutes: number;
+  /** Tracks still short of their weekly target that have nothing done today. Only
+   *  counted in the current week. */
+  remaining: number;
+  weekState: "past" | "current" | "future";
+}
+
+/** The numbers of the tiles. Only the cells of `tracks` (the active ones) count, the same
+ *  tracks that add up to the target. The cells of an archived track stay in the week, and
+ *  counting them against a target it no longer adds to gave more than 100 %. */
+export function computeWeekStats(
+  cells: readonly Cell[],
+  tracks: readonly Track[],
+  weekId: string,
+  today: Pick<TodayLocal, "weekId" | "dayIndex">
+): WeekStats {
+  const activeIds = new Set(tracks.map((t) => t.id));
+  const doneCells = cells.filter(
+    (c) => c.weekId === weekId && c.status === "done" && activeIds.has(c.trackId)
+  );
+  const totalTarget = tracks.reduce((a, t) => a + t.weeklyTarget, 0);
+  const pct = totalTarget > 0 ? Math.round((doneCells.length / totalTarget) * 100) : 0;
+
+  const practiceTracks = tracks.filter((t) => t.config.kind === "session-based");
+  const practiceMinutes = doneCells
+    .filter((c) => practiceTracks.some((t) => t.id === c.trackId))
+    .reduce((acc, c) => acc + Math.floor((c.session?.duration ?? 0) / 60), 0);
+
+  const weekState =
+    weekId === today.weekId ? "current" : isWeekBefore(weekId, today.weekId) ? "past" : "future";
+  const remaining =
+    weekState === "current"
+      ? tracks.filter((t) => {
+          const trackDone = doneCells.filter((c) => c.trackId === t.id);
+          return trackDone.length < t.weeklyTarget && !trackDone.some((c) => c.dayIndex === today.dayIndex);
+        }).length
+      : 0;
+
+  return { pct, doneCells: doneCells.length, totalTarget, practiceMinutes, remaining, weekState };
+}
+
 export function Dashboard() {
   const { tracks, status, error, retry } = useTrackStore();
   const { cells, weekId, loading, loadError } = useGridStore();
@@ -87,32 +133,10 @@ export function Dashboard() {
   // the tiles keep saying "Sin datos" next to the grid's notice until the week loads.
   const weekKnown = !loading && !loadError;
 
-  const stats = useMemo(() => {
-    const weekCells = Object.values(cells).filter((c) => c.weekId === weekId);
-    const doneCells = weekCells.filter((c) => c.status === "done");
-    const totalTarget = tracks.reduce((a, t) => a + t.weeklyTarget, 0);
-    const pct = totalTarget > 0 ? Math.round((doneCells.length / totalTarget) * 100) : 0;
-
-    const practiceTracks = tracks.filter((t) => t.config.kind === "session-based");
-    const practiceMinutes = doneCells
-      .filter((c) => practiceTracks.some((t) => t.id === c.trackId))
-      .reduce((acc, c) => acc + Math.floor((c.session?.duration ?? 0) / 60), 0);
-
-    const { dayIndex: todayIndex, weekId: todayWeekId } = getTodayLocal();
-    // "Hoy falta" only applies to the current week: tracks still short of their weekly
-    // target that have nothing done today.
-    const weekState: "past" | "current" | "future" =
-      weekId === todayWeekId ? "current" : isWeekBefore(weekId, todayWeekId) ? "past" : "future";
-    const remaining =
-      weekState === "current"
-        ? tracks.filter((t) => {
-            const trackDone = doneCells.filter((c) => c.trackId === t.id);
-            return trackDone.length < t.weeklyTarget && !trackDone.some((c) => c.dayIndex === todayIndex);
-          }).length
-        : 0;
-
-    return { pct, doneCells: doneCells.length, totalTarget, practiceMinutes, remaining, weekState };
-  }, [cells, tracks, weekId]);
+  const stats = useMemo(
+    () => computeWeekStats(Object.values(cells), tracks, weekId, getTodayLocal()),
+    [cells, tracks, weekId]
+  );
 
   if (status === "error" || (status === "loading" && error)) {
     return (

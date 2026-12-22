@@ -10,6 +10,8 @@ interface GridRowProps {
   cells: (Cell | null)[];   // length 7, null = virtual empty cell
   todayIndex: number;       // 0-6 or -1 if not current week
   streak: number;
+  /** The week is loading: `cells` is empty because it is unknown, so nothing is counted. */
+  loading?: boolean;
   onCellClick: (dayIndex: number, cell: Cell | null) => void;
   onTrackClick: () => void;
   onDragHandlePointerDown: (e: React.PointerEvent) => void;
@@ -23,6 +25,7 @@ export function GridRow({
   cells,
   todayIndex,
   streak,
+  loading = false,
   onCellClick,
   onTrackClick,
   onDragHandlePointerDown,
@@ -31,6 +34,7 @@ export function GridRow({
   onMoveDown,
 }: GridRowProps) {
   const doneCount = cells.filter((c) => c?.status === "done").length;
+  const doneText = `${loading ? "—" : doneCount}/${track.weeklyTarget}`;
   const pct = Math.round((doneCount / track.weeklyTarget) * 100);
 
   // The session started from ActivityModal and not saved yet, if it is on
@@ -75,9 +79,7 @@ export function GridRow({
         >
           <span className="text-xl leading-none">{track.icon}</span>
           <span className="sr-only">{track.name}</span>
-          <p className="text-[11px] text-text-muted tabular-nums leading-tight">
-            {doneCount}/{track.weeklyTarget}
-          </p>
+          <p className="text-[11px] text-text-muted tabular-nums leading-tight">{doneText}</p>
           {streak >= 1 && (
             <p className="text-[11px] text-orange-400 leading-tight">🔥{streak}</p>
           )}
@@ -111,18 +113,20 @@ export function GridRow({
         )}
       </div>
 
-      {/* Track label on desktop */}
+      {/* Track label on desktop: a fixed width, the same as WeekNav's spacer, so a long name
+          is cut (the whole one is in the tooltip) instead of pushing the cells off their day. */}
       <button
         onClick={onTrackClick}
-        className="hidden sm:flex items-center gap-1.5 min-w-[110px] text-left shrink-0 rounded-md px-1.5 py-1 hover:bg-white/5 transition-colors"
+        title={track.name}
+        className="hidden sm:flex items-center gap-1.5 w-[130px] text-left shrink-0 rounded-md px-1.5 py-1 hover:bg-white/5 transition-colors"
       >
-        <span className="text-base leading-none">{track.icon}</span>
-        <div className="overflow-hidden">
+        <span className="shrink-0 text-base leading-none">{track.icon}</span>
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-text-primary truncate leading-tight">
             {track.name}
           </p>
           <p className="text-[11px] text-text-muted leading-tight flex items-center gap-1">
-            {doneCount}/{track.weeklyTarget}
+            {doneText}
             {streak >= 1 && (
               <span className="font-semibold text-orange-400">🔥{streak}</span>
             )}
