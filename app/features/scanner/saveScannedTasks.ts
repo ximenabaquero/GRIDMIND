@@ -1,6 +1,6 @@
 import type { Cell } from "@/app/lib/types";
 import { getCellsForWeeks } from "@/app/db/queries/cells";
-import { useGridStore } from "@/app/store/gridStore";
+import { cellsSettled, useGridStore } from "@/app/store/gridStore";
 import { appendItems, groupByCell } from "./scanRows";
 import type { ScanRow } from "./scanRows";
 
@@ -15,11 +15,13 @@ export interface SaveOutcome {
  *
  *  A save stores the WHOLE checklist of a cell, so the stored one is read right
  *  before: the grid store only holds the displayed week, and there a missing
- *  cell may just not have loaded. If that read fails this rejects and nothing
- *  is written. After it, each cell is saved on its own: some may fail and
+ *  cell may just not have loaded. A change still on its way (a task typed just
+ *  before) goes first, or that read would miss it. If the read fails this
+ *  rejects and nothing is written. After it, each cell is saved on its own: some may fail and
  *  others not (`savedIds`). */
 export async function saveScannedTasks(rows: readonly ScanRow[]): Promise<SaveOutcome> {
   const additions = groupByCell(rows, Date.now());
+  await cellsSettled();
   const stored = await readStoredCells(additions.map((a) => a.weekId));
   const { saveTasksForWeek } = useGridStore.getState();
 

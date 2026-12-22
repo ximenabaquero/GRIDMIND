@@ -3,14 +3,20 @@ import type { Cell, Track, TrackConfig } from "@/app/lib/types";
 import {
   buildReflection,
   describeRecord,
+  describeReflection,
+  describeTaskDay,
+  draftFromReflection,
+  editReflection,
   EMPTY_DRAFT,
   formatDuration,
   formatTime,
   getCompletionBlocker,
   hasReflectStep,
+  isSameReflection,
   metricInReflection,
   normalizeTrackConfig,
   PHASE_TRANSITION_MS,
+  reflectionLabel,
   type LegacyTrackConfig,
 } from "@/app/features/activity/activityLogic";
 
@@ -88,25 +94,46 @@ describe("hasReflectStep / metricInReflection", () => {
 });
 
 describe("getCompletionBlocker", () => {
-  it("blocks a task track that requires items until it has one", () => {
-    const config = taskConfig({ taskMode: { mustHaveItems: true } });
-    expect(getCompletionBlocker(config, { itemCount: 0, elapsedSeconds: 0 })).toBe(
-      "Agrega al menos una tarea para poder guardar."
-    );
-    expect(getCompletionBlocker(config, { itemCount: 1, elapsedSeconds: 0 })).toBeNull();
-  });
-
-  it("lets a task track without the requirement save an empty checklist", () => {
-    expect(getCompletionBlocker(taskConfig(), { itemCount: 0, elapsedSeconds: 0 })).toBeNull();
-  });
-
   it("blocks a session shorter than the minimum, saying how long it has been", () => {
     const config = sessionConfig({ sessionMode: { hasTimer: true, minDuration: 600 } });
-    expect(getCompletionBlocker(config, { itemCount: 0, elapsedSeconds: 125 })).toBe(
-      "La sesión debe durar al menos 10 min (llevas 02:05)."
-    );
-    expect(getCompletionBlocker(config, { itemCount: 0, elapsedSeconds: 600 })).toBeNull();
-    expect(getCompletionBlocker(guitar, { itemCount: 0, elapsedSeconds: 3 })).toBeNull();
+    expect(getCompletionBlocker(config, 125)).toBe("La sesión debe durar al menos 10 min (llevas 02:05).");
+    expect(getCompletionBlocker(config, 600)).toBeNull();
+    expect(getCompletionBlocker(guitar, 3)).toBeNull();
+  });
+});
+
+describe("describeTaskDay", () => {
+  const items = (...done: boolean[]) => done.map((d, i) => ({ id: String(i), text: String(i), done: d }));
+
+  it("offers to mark a day without tasks, today or before", () => {
+    for (const status of ["empty", "ghost", "in-progress"] as const) {
+      expect(describeTaskDay(taskConfig(), { status }, false).canMark).toBe(true);
+      expect(describeTaskDay(taskConfig(), { status, items: [] }, false).canMark).toBe(true);
+    }
+  });
+
+  it("never a future one, and says why", () => {
+    const { canMark, hint } = describeTaskDay(taskConfig(), { status: "empty" }, true);
+    expect(canMark).toBe(false);
+    expect(hint).toBe("Este día aún no llega: puedes planear tareas, pero no marcarlo como hecho.");
+  });
+
+  it("nor one of a track that needs tasks, and says why", () => {
+    const config = taskConfig({ taskMode: { mustHaveItems: true } });
+    const { canMark, hint } = describeTaskDay(config, { status: "empty" }, false);
+    expect(canMark).toBe(false);
+    expect(hint).toBe("Este track necesita al menos una tarea para completar el día.");
+  });
+
+  it("nor a day with tasks: it is done by checking them", () => {
+    for (const list of [items(false), items(true, false), items(false, false)]) {
+      for (const isFuture of [false, true]) {
+        const { canMark, hint } = describeTaskDay(taskConfig(), { status: "in-progress", items: list }, isFuture);
+        expect(canMark).toBe(false);
+        expect(hint).toBe("El día quedará hecho cuando marques todas las tareas.");
+      }
+    }
+    expect(describeTaskDay(taskConfig(), { status: "done", items: items(true) }, false)).toEqual({ canMark: false, hint: null });
   });
 });
 
@@ -148,6 +175,49 @@ describe("buildReflection", () => {
     expect(buildReflection(notesOnly, undefined, { ...EMPTY_DRAFT, notes: " Leí 20 páginas " })).toEqual({
       notes: "Leí 20 páginas",
     });
+  });
+});
+
+describe("editReflection: the note of a task day", () => {
+  const all = taskConfig({ reflectionFields: { hasRating: true, hasMetric: true, hasNotes: true, metricLabel: "páginas" } });
+
+  it("doesn't make up a rating when only a note is written", () => {
+    expect(editReflection(all, undefined, { ...EMPTY_DRAFT, notes: " Leí en el bus " })).toEqual({ notes: "Leí en el bus" });
+  });
+
+  it("the form shows what is stored, and storing it back changes nothing", () => {
+    for (const reflection of [
+      undefined,
+      { rating: 5, feeling: "flow", notes: "Bien", metric: 20 } as const,
+      { rating: 3 } as const, // the default a completion used to store: not in the form, kept
+      { metric: 0 } as const,
+    ]) {
+      const back = editReflection(all, reflection, draftFromReflection(reflection));
+      expect(back).toEqual(reflection ?? null);
+      expect(isSameReflection(back, reflection)).toBe(true);
+    }
+  });
+
+  it("a blank field erases what it had, and nothing left is null", () => {
+    const previous = { rating: 5, feeling: "flow", notes: "Bien", metric: 20 } as const;
+    expect(editReflection(all, previous, { feeling: "flow", notes: "", metric: "" })).toEqual({ rating: 5, feeling: "flow" });
+    expect(editReflection(all, previous, EMPTY_DRAFT)).toBeNull();
+  });
+
+  it("keeps the fields the track no longer asks for", () => {
+    const notesOnly = taskConfig({ reflectionFields: { hasNotes: true } });
+    expect(editReflection(notesOnly, { rating: 5, feeling: "flow", metric: 9 }, { ...EMPTY_DRAFT, notes: "x" })).toEqual({
+      rating: 5, feeling: "flow", metric: 9, notes: "x",
+    });
+  });
+
+  it("says what the section has", () => {
+    expect(reflectionLabel(all)).toBe("nota / calificación / páginas");
+    expect(reflectionLabel(taskConfig({ reflectionFields: { hasMetric: true } }))).toBe("métrica");
+    const track = { config: all } as Track;
+    const cell = { reflection: { rating: 5, feeling: "flow", notes: "Bien", metric: 20 } } as Cell;
+    expect(describeReflection(track, cell)).toBe("En flow · 20 páginas · Bien");
+    expect(describeReflection(track, { reflection: { rating: 3 } } as Cell)).toBe("");
   });
 });
 

@@ -2,6 +2,8 @@
 import type { Ref } from "react";
 
 export interface ActionSpec {
+  /** For an action whose position changes within the phase: its button stays the same one. */
+  key?: string;
   label: string;
   onClick: () => void;
   /** primary: the main action (takes the free width); secondary: the rest;
@@ -14,7 +16,7 @@ export interface ActionSpec {
 const variantClass: Record<NonNullable<ActionSpec["variant"]>, string> = {
   primary: "flex-1 bg-violet-500 text-white hover:bg-violet-600",
   success: "flex-1 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30",
-  secondary: "bg-white/5 text-text-muted hover:bg-white/10",
+  secondary: "only:flex-1 bg-white/5 text-text-muted hover:bg-white/10",
 };
 
 interface ActionRowProps {
@@ -32,9 +34,9 @@ export function ActionRow({ phase, actions }: ActionRowProps) {
     <div className="flex gap-2">
       {actions
         .filter((action): action is ActionSpec => action !== false)
-        .map(({ label, onClick, variant = "primary", disabled, ref }, index) => (
+        .map(({ key, label, onClick, variant = "primary", disabled, ref }, index) => (
           <button
-            key={`${phase}:${index}`}
+            key={`${phase}:${key ?? index}`}
             ref={ref}
             onClick={onClick}
             disabled={disabled}

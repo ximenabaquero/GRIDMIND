@@ -5,7 +5,7 @@ import { getWeekIdUTC, getWeekDates } from "@/app/lib/types";
 import { getCellsForWeeks } from "@/app/db/queries/cells";
 import { changedCells, overlayCells } from "@/app/lib/cellOverlay";
 import { useTrackStore } from "@/app/store/trackStore";
-import { useGridStore } from "@/app/store/gridStore";
+import { getUnsavedCells, useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
 import { getMonthStatus } from "./monthStatus";
 import type { SettledLoad } from "./monthStatus";
@@ -118,7 +118,10 @@ export function useCalendarCells(year: number, month: number) {
           weekIds: new Set(weekIds),
           cells: Object.fromEntries(rows.map((c) => [c.id, c])),
         };
-        setMonthCells(applyToMonth(loaded, inFlightChanges.current ?? []));
+        // The changes still being saved go last: opening their day without them, the next
+        // save of its checklist would drop them.
+        const changes = [...(inFlightChanges.current ?? []), ...getUnsavedCells(rows, loaded.weekIds)];
+        setMonthCells(applyToMonth(loaded, changes));
         inFlightChanges.current = null;
         setSettled({ monthKey, attempt, failed: false });
       })

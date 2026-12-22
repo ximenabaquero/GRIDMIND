@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
 import type { Track, Cell, BossResultData } from "@/app/lib/types";
 import { getWeekId } from "@/app/lib/types";
+import { deriveItemStatus } from "@/app/lib/cellStatus";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
@@ -116,6 +117,16 @@ const bossVictory: BossResultData = { weekId: WEEK_ID, pct: 100, tier: "victory"
 const bossWounded: BossResultData = { weekId: WEEK_ID, pct: 75, tier: "wounded", doneCells: 18, totalTarget: 24 };
 const bossDefeat: BossResultData = { weekId: WEEK_ID, pct: 42, tier: "defeat", doneCells: 10, totalTarget: 24 };
 
+// The activity modal stores each change of a list as it is made, and here there is no
+// database: this only keeps it in the store.
+const editTasks: ReturnType<typeof useGridStore.getState>["editTasks"] = async (cell, change) => {
+  const { cells } = useGridStore.getState();
+  const items = change((cells[cell.id] ?? cell).items ?? []);
+  const next: Cell = { ...cell, items, status: deriveItemStatus(items, cell.status) };
+  useGridStore.setState({ cells: { ...cells, [cell.id]: next } });
+  return next;
+};
+
 function Btn({ id, onClick, children }: { id: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
@@ -139,7 +150,7 @@ export default function PreviewPage() {
 
   useEffect(() => {
     useTrackStore.setState({ tracks: TRACKS, status: "ready", loaded: true, error: null });
-    useGridStore.setState({ cells: CELLS_MAP, weekId: WEEK_ID, loading: false });
+    useGridStore.setState({ cells: CELLS_MAP, weekId: WEEK_ID, loading: false, editTasks });
   }, []);
 
   if (!seeded) return null;
