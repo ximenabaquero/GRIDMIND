@@ -3,7 +3,8 @@ import type { Track, Cell } from "@/app/lib/types";
 import { getWeekDates } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
 import { useActiveSessionStore, isSessionFor } from "@/app/store/activeSessionStore";
-import { GridCell, type CellSessionState } from "./GridCell";
+import { useTaskMoves } from "@/app/features/today-panel/panelActions";
+import { GridCell, type CellDrop, type CellSessionState } from "./GridCell";
 
 interface GridRowProps {
   track: Track;
@@ -13,6 +14,8 @@ interface GridRowProps {
   /** The week is loading: `cells` is empty because it is unknown, so nothing is counted. */
   loading?: boolean;
   onCellClick: (dayIndex: number, cell: Cell | null) => void;
+  /** The task dragged out of the side panel was dropped on that day of this row. */
+  onTaskDrop?: (dayIndex: number) => void;
   onTrackClick: () => void;
   onDragHandlePointerDown: (e: React.PointerEvent) => void;
   isReordering?: boolean;
@@ -27,6 +30,7 @@ export function GridRow({
   streak,
   loading = false,
   onCellClick,
+  onTaskDrop,
   onTrackClick,
   onDragHandlePointerDown,
   isReordering,
@@ -48,8 +52,34 @@ export function GridRow({
     return activeSession.isPaused ? "paused" : "running";
   };
 
+  // A task dragged out of the side panel (today-panel) can go to any day of its own
+  // track: that row lights up, the others dim, and the day it is over stands out.
+  const dragged = useTaskMoves((s) => s.dragged);
+  const overDay = useTaskMoves((s) => (s.dragged?.track.id === track.id ? s.overDay : null));
+  const { dragOver } = useTaskMoves.getState();
+  const takesDrop = !!onTaskDrop && !loading && dragged?.track.id === track.id;
+  const dropOn = (dayIndex: number): CellDrop | undefined => {
+    // Not on the day it is already in.
+    if (!takesDrop || dragged.cell.id === `${track.id}_${weekId}_${dayIndex}`) return undefined;
+    return {
+      over: overDay === dayIndex,
+      onOver: () => dragOver(dayIndex),
+      // Unless it is over another day already: the events of two cells may come in any order.
+      onLeave: () => useTaskMoves.getState().overDay === dayIndex && dragOver(null),
+      onDrop: () => onTaskDrop(dayIndex),
+    };
+  };
+
   return (
-    <div className="flex items-center gap-2 sm:gap-3 group">
+    <div
+      data-drop-row={takesDrop ? "" : undefined}
+      className={[
+        "flex items-center gap-2 sm:gap-3 group rounded-lg transition-[opacity,box-shadow,background-color] duration-150",
+        dragged && !takesDrop ? "opacity-40" : "",
+      ].filter(Boolean).join(" ")}
+      // A shadow, not a border: the row keeps its size.
+      style={takesDrop ? { boxShadow: `0 0 0 4px ${track.color}14, 0 0 0 5px ${track.color}66`, backgroundColor: `${track.color}14` } : undefined}
+    >
       {/* Drag handle — hidden on mobile */}
       <div
         onPointerDown={onDragHandlePointerDown}
@@ -153,6 +183,7 @@ export function GridRow({
               isToday={todayIndex === i}
               isBonus={i >= track.weeklyTarget}
               sessionState={sessionStateOf(i)}
+              drop={dropOn(i)}
               onClick={() => onCellClick(i, cell)}
             />
           );
