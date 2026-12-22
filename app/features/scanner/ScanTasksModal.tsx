@@ -191,7 +191,7 @@ export function ScanTasksModal() {
 
       {phase === "pick" && (
         <p className="text-xs text-text-muted">
-          La foto y los nombres de tus tracks se envían a Gemini (Google) para leerla; GridMind no guarda la foto. Podrás
+          La foto y los nombres de tus tracks se envían a Claude (Anthropic) para leerla; GridMind no guarda la foto. Podrás
           revisar todo antes de agregarlo.
         </p>
       )}

@@ -57,15 +57,16 @@ Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Projec
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
-| `GEMINI_API_KEY` | Opcional. Clave de la API de Gemini ([Google AI Studio](https://aistudio.google.com/apikey)) para escanear tareas desde fotos |
-| `GEMINI_MODEL` | Opcional. Modelo que lee las fotos; por defecto, `gemini-3.8-flash` |
+| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos |
+| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que lee las fotos; por defecto, `claude-haiku-4-5-20251001` |
 
 El botón de la cámara del encabezado envía la foto de un cuaderno o un pantallazo, con los nombres
-de los tracks, a `app/api/scan-tasks`, que la lee con Gemini y devuelve las tareas para revisarlas
-antes de guardarlas. `GEMINI_API_KEY` vive **solo en el servidor** (nunca con el prefijo `NEXT_PUBLIC_`): en
-producción, añádela también a las variables de entorno del hosting. Sin ella, el resto de la app
-funciona igual. En el plan gratuito de Gemini, Google puede usar lo que se envía para mejorar sus
-productos. Las otras dos variables, las de Supabase, son públicas:
+de los tracks, a `app/api/scan-tasks`, que la lee con Claude (la API de Anthropic) y devuelve las
+tareas para revisarlas antes de guardarlas. `ANTHROPIC_API_KEY` vive **solo en el servidor** (nunca
+con el prefijo `NEXT_PUBLIC_`): en producción, añádela también a las variables de entorno del
+hosting. Sin ella, el resto de la app funciona igual. La API de Claude se paga por uso y no tiene
+plan gratuito: la cuenta necesita saldo. Según su documentación, Anthropic no usa las imágenes
+enviadas a la API para entrenar sus modelos. Las otras dos variables, las de Supabase, son públicas:
 
 Ambas se leen en `app/lib/supabase.ts`. Llevan el prefijo `NEXT_PUBLIC_` porque las usa el
 navegador; nunca pongas aquí la clave `service_role`. `.env.local` está en `.gitignore`.

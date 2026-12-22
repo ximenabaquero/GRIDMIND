@@ -32,6 +32,13 @@ describe("sanitizeTasks", () => {
     }
   });
 
+  it("takes a trackId that only differs in capitals, which Claude may change", () => {
+    expect(sanitizeTasks([{ ...task, trackId: "UNI" }], context)[0].trackId).toBe("uni");
+    // The exact one wins when two ids differ only in that.
+    const tracks = [{ ...gym, id: "aB" }, { ...uni, id: "Ab" }];
+    expect(sanitizeTasks([{ ...task, trackId: "Ab" }], { ...context, tracks })[0].trackId).toBe("Ab");
+  });
+
   it("a malformed date is today", () => {
     for (const date of ["2026-02-31", "mañana", "21/12/2026", "", null, undefined]) {
       expect(sanitizeTasks([{ ...task, date }], context)[0].date).toBe("2026-12-19");
@@ -76,23 +83,51 @@ describe("sanitizeTasks", () => {
 
 describe("readModelAnswer", () => {
   const answer = (text: string, extra: object = {}) => ({
-    candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP", ...extra }],
+    content: [{ type: "text", text }],
+    stop_reason: "end_turn",
+    ...extra,
   });
 
-  it("returns the tasks of the JSON in the text, joining its parts and skipping thoughts", () => {
+  it("returns the tasks of the JSON in the text, joining its blocks and skipping the thinking", () => {
     expect(readModelAnswer(answer('{"tasks":[1]}'))).toEqual({ kind: "tasks", tasks: [1] });
-    const parts = [{ text: "pensando…", thought: true }, { text: '{"tasks":' }, { text: "[]}" }];
-    expect(readModelAnswer(answer("", { content: { parts } }))).toEqual({ kind: "tasks", tasks: [] });
+    const content = [
+      { type: "thinking", thinking: '{"tasks":[9]}', signature: "sig" },
+      { type: "text", text: '{"tasks":' },
+      { type: "text", text: "[]}" },
+    ];
+    expect(readModelAnswer(answer("", { content }))).toEqual({ kind: "tasks", tasks: [] });
   });
 
-  it("tells a blocked and a cut answer from a malformed one", () => {
-    expect(readModelAnswer({ promptFeedback: { blockReason: "SAFETY" } })).toEqual({ kind: "blocked", reason: "SAFETY" });
-    expect(readModelAnswer(answer("", { finishReason: "RECITATION" }))).toEqual({ kind: "blocked", reason: "RECITATION" });
-    expect(readModelAnswer(answer('{"tasks":[{"te', { finishReason: "MAX_TOKENS" }))).toEqual({ kind: "truncated" });
+  it("reads the JSON inside a ```json block, or between blank lines", () => {
+    for (const text of ['```json\n{"tasks":[1]}\n```', '```\n{"tasks":[1]}```', '\n  {"tasks":[1]}\n']) {
+      expect(readModelAnswer(answer(text)), text).toEqual({ kind: "tasks", tasks: [1] });
+    }
+  });
+
+  it("tells a refused and a cut answer from a malformed one", () => {
+    const refusal = { stop_reason: "refusal", stop_details: { type: "refusal", category: "cyber" } };
+    expect(readModelAnswer(answer("", refusal))).toEqual({ kind: "blocked", reason: "cyber" });
+    expect(readModelAnswer(answer("No puedo.", { stop_reason: "refusal" }))).toEqual({ kind: "blocked", reason: "refusal" });
+    expect(readModelAnswer(answer('{"tasks":[{"te', { stop_reason: "max_tokens" }))).toEqual({ kind: "truncated" });
   });
 
   it("anything else is malformed", () => {
-    for (const body of [null, "x", {}, { candidates: [] }, { candidates: [{}] }, answer(""), answer("Claro, aquí:"), answer("[]"), answer('{"tasks":"no"}')]) {
+    const bodies = [
+      null,
+      "x",
+      {},
+      { content: [], stop_reason: "end_turn" },
+      { content: [{}], stop_reason: "end_turn" },
+      answer(""),
+      answer("Claro, aquí:"),
+      answer("[]"),
+      answer('{"tasks":"no"}'),
+      // Only "end_turn" promises the JSON that was asked for.
+      answer('{"tasks":[]}', { stop_reason: "tool_use" }),
+      answer('{"tasks":[]}', { stop_reason: "schema_enforcement_failed" }),
+      answer('{"tasks":[]}', { stop_reason: undefined }),
+    ];
+    for (const body of bodies) {
       expect(readModelAnswer(body), JSON.stringify(body)).toEqual({ kind: "malformed" });
     }
   });

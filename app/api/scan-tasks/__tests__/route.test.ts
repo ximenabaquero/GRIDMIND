@@ -10,7 +10,7 @@ vi.mock("@supabase/supabase-js", async (importActual) => ({
 }));
 
 const TOKEN = "user-access-token";
-const KEY = "test-gemini-key";
+const KEY = "test-anthropic-key";
 const IMAGE = "aGVsbG8=";
 const body = {
   imageBase64: IMAGE,
@@ -35,8 +35,20 @@ function send(payload: unknown = body, headers: Record<string, string> = { Autho
     })
   );
 }
-const geminiAnswer = (text: string, candidate: object = {}) =>
-  Response.json({ candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP", ...candidate }] });
+/** A Messages API answer whose only text block is `text`. */
+const claudeAnswer = (text: string, extra: object = {}) =>
+  Response.json({
+    type: "message",
+    role: "assistant",
+    content: [{ type: "text", text }],
+    stop_reason: "end_turn",
+    ...extra,
+  });
+/** An error of the Claude API, with the shape its documentation gives. */
+const claudeError = (status: number, type: string, message: string, details?: object) =>
+  new Response(JSON.stringify({ type: "error", error: { type, message, ...(details && { details }) }, request_id: "req_test" }), {
+    status,
+  });
 
 /** Every failure answers { error } with one short sentence or two in Spanish: no JSON, no stack. */
 async function expectError(response: Response, status: number, message: RegExp) {
@@ -52,8 +64,8 @@ describe("POST /api/scan-tasks", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:54321");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon");
-    vi.stubEnv("GEMINI_API_KEY", KEY);
-    vi.stubEnv("GEMINI_MODEL", undefined);
+    vi.stubEnv("ANTHROPIC_API_KEY", KEY);
+    vi.stubEnv("ANTHROPIC_MODEL", undefined);
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "error").mockImplementation(logged);
     getUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
@@ -86,7 +98,7 @@ describe("POST /api/scan-tasks", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("503, still without calling Gemini, when Supabase can't be reached", async () => {
+  it("503, still without calling Claude, when Supabase can't be reached", async () => {
     getUser.mockResolvedValue({ data: { user: null }, error: new AuthRetryableFetchError("fetch failed", 0) });
     await expectError(await send(), 503, /No se pudo comprobar tu sesión/);
     getUser.mockRejectedValue(new Error("boom"));
@@ -116,50 +128,77 @@ describe("POST /api/scan-tasks", () => {
   });
 
   it("explains that the key is missing", async () => {
-    vi.stubEnv("GEMINI_API_KEY", undefined);
-    await expectError(await send(), 503, /falta la clave de Gemini/);
+    vi.stubEnv("ANTHROPIC_API_KEY", undefined);
+    await expectError(await send(), 503, /falta la clave de Anthropic/);
+    expect(logged).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("a key that can't be sent is a configuration error, and stays out of the log", async () => {
     for (const key of [`${KEY}\n${KEY}`, `${KEY}\u200B`]) {
-      vi.stubEnv("GEMINI_API_KEY", key);
+      vi.stubEnv("ANTHROPIC_API_KEY", key);
       await expectError(await send(), 502, /revisa la clave y el modelo/);
     }
     expect(logged).toHaveBeenCalledTimes(2);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("explains each failure of Gemini", async () => {
-    const failWith = (status: number, detail: string) =>
-      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: detail } }), { status }));
-    failWith(429, "Resource has been exhausted");
-    await expectError(await send(), 429, /cuota/);
-    failWith(400, `API key not valid: ${KEY}`);
-    await expectError(await send(), 502, /revisa la clave y el modelo/);
-    failWith(404, "models/x is not found");
-    await expectError(await send(), 502, /revisa la clave y el modelo/);
-    failWith(400, "Unable to process input image.");
-    await expectError(await send(), 422, /no pudo abrir esta imagen/);
-    failWith(503, "The model is overloaded");
-    await expectError(await send(), 503, /no está disponible/);
+  it("explains each failure of the Claude API, and logs its status and its detail", async () => {
+    const spendCap = { error_code: "enforced_spend_limit_reached" };
+    const cases: [answer: Response, status: number, message: RegExp][] = [
+      [claudeError(401, "authentication_error", `invalid x-api-key: ${KEY}`), 502, /revisa la clave y el modelo de Anthropic/],
+      [claudeError(403, "permission_error", "Your API key does not have permission"), 502, /revisa la clave y el modelo/],
+      [claudeError(404, "not_found_error", "model: claude-x"), 502, /revisa la clave y el modelo/],
+      [claudeError(429, "rate_limit_error", "Rate limited"), 429, /límite de uso de Claude/],
+      // The monthly spend cap is a 429 as well, but waiting a moment doesn't lift it.
+      [claudeError(429, "rate_limit_error", "You have reached your API usage limits", spendCap), 502, /no tiene saldo o llegó a su límite de gasto/],
+      [claudeError(402, "billing_error", "Payment required"), 502, /no tiene saldo o llegó a su límite de gasto/],
+      [claudeError(400, "invalid_request_error", "Could not process image"), 422, /no aceptó esta foto/],
+      [claudeError(413, "request_too_large", "Request exceeds the maximum size"), 413, /demasiado grande/],
+      [claudeError(500, "api_error", "Internal server error"), 503, /no está disponible/],
+      [claudeError(529, "overloaded_error", "Overloaded"), 503, /no está disponible/],
+      [claudeError(504, "timeout_error", "Request timed out"), 504, /Claude tardó demasiado/],
+      [claudeError(500, "timeout_error", "Request timed out"), 504, /Claude tardó demasiado/],
+      // Not even JSON: a proxy on the way.
+      [new Response("Bad gateway", { status: 502 }), 503, /no está disponible/],
+    ];
+    for (const [answer, status, message] of cases) {
+      fetchMock.mockResolvedValueOnce(answer);
+      await expectError(await send(), status, message);
+    }
+
+    expect(logged).toHaveBeenCalledTimes(cases.length);
+    const [what, detail] = logged.mock.calls[0];
+    expect(what).toContain("claude-haiku-4-5-20251001");
+    expect(what).toContain("HTTP 401");
+    expect(detail).toContain("authentication_error");
+    // The key that the error quoted is masked (afterEach checks the whole log too).
+    expect(detail).toContain("invalid x-api-key: [key]");
   });
 
   it("explains a network failure and a timeout", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
-    await expectError(await send(), 502, /No se pudo contactar a Gemini/);
+    await expectError(await send(), 502, /No se pudo contactar a Claude/);
     fetchMock.mockRejectedValueOnce(new DOMException("The operation timed out.", "TimeoutError"));
-    await expectError(await send(), 504, /tardó demasiado/);
+    await expectError(await send(), 504, /Claude tardó demasiado/);
   });
 
   it("explains an answer it can't use", async () => {
-    for (const answer of [() => geminiAnswer("Claro, estas son:"), () => new Response("<html>"), () => Response.json({})]) {
+    const unusable = [
+      () => claudeAnswer("Claro, estas son:"),
+      () => new Response("<html>"),
+      () => Response.json({}),
+      // Only "end_turn" promises the JSON that was asked for.
+      () => claudeAnswer('{"tasks":[]}', { stop_reason: "tool_use" }),
+    ];
+    for (const answer of unusable) {
       fetchMock.mockResolvedValueOnce(answer());
-      await expectError(await send(), 502, /No se entendió la respuesta/);
+      await expectError(await send(), 502, /No se entendió la respuesta de Claude/);
     }
-    fetchMock.mockResolvedValueOnce(Response.json({ promptFeedback: { blockReason: "SAFETY" } }));
-    await expectError(await send(), 422, /no quiso leer esta imagen/);
-    fetchMock.mockResolvedValueOnce(geminiAnswer('{"tasks":[{"te', { finishReason: "MAX_TOKENS" }));
+    const refusal = { stop_reason: "refusal", stop_details: { type: "refusal", category: "cyber" } };
+    fetchMock.mockResolvedValueOnce(claudeAnswer("", refusal));
+    await expectError(await send(), 422, /Claude no quiso leer esta imagen/);
+    fetchMock.mockResolvedValueOnce(claudeAnswer('{"tasks":[{"te', { stop_reason: "max_tokens" }));
     await expectError(await send(), 422, /demasiado texto/);
   });
 
@@ -168,7 +207,7 @@ describe("POST /api/scan-tasks", () => {
       { text: " Leer cap. 6 ", trackId: "uni", date: "2026-12-21", done: false },
       { text: "Afinar", trackId: "otro", date: "2026-02-31", done: true, extra: 1 },
     ];
-    fetchMock.mockResolvedValueOnce(geminiAnswer(JSON.stringify({ tasks })));
+    fetchMock.mockResolvedValueOnce(claudeAnswer(JSON.stringify({ tasks })));
 
     const response = await send();
     expect(response.status).toBe(200);
@@ -179,17 +218,34 @@ describe("POST /api/scan-tasks", () => {
       ],
     });
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
-    expect(new Headers(init?.headers).get("x-goog-api-key")).toBe(KEY);
-    expect(String(init?.body)).toContain(IMAGE);
-    expect(String(init?.body)).not.toContain(TOKEN);
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    expect(init?.method).toBe("POST");
+    const headers = new Headers(init?.headers);
+    expect(headers.get("x-api-key")).toBe(KEY);
+    expect(headers.get("anthropic-version")).toBe("2023-06-01");
+    expect(headers.get("content-type")).toBe("application/json");
+
+    const sent = String(init?.body);
+    expect(sent).not.toContain(TOKEN);
+    expect(sent).not.toContain(KEY);
+    const { model, messages } = JSON.parse(sent);
+    expect(model).toBe("claude-haiku-4-5-20251001");
+    expect(messages[0].content[0]).toEqual({
+      type: "image",
+      source: { type: "base64", media_type: "image/jpeg", data: IMAGE },
+    });
   });
 
-  it("uses the model of GEMINI_MODEL", async () => {
-    vi.stubEnv("GEMINI_MODEL", "gemini-3.6-flash");
-    fetchMock.mockResolvedValueOnce(geminiAnswer('{"tasks":[]}'));
+  it("uses the model of ANTHROPIC_MODEL, and reads an answer that starts with thinking", async () => {
+    vi.stubEnv("ANTHROPIC_MODEL", "claude-haiku-5-5");
+    const content = [
+      { type: "thinking", thinking: "", signature: "sig" },
+      { type: "text", text: '```json\n{"tasks":[]}\n```' },
+    ];
+    fetchMock.mockResolvedValueOnce(Response.json({ content, stop_reason: "end_turn" }));
     expect(await (await send()).json()).toEqual({ tasks: [] });
-    expect(fetchMock.mock.calls[0][0]).toContain("/models/gemini-3.6-flash:generateContent");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).model).toBe("claude-haiku-5-5");
   });
 });
