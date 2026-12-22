@@ -123,7 +123,7 @@ export async function seedDefaultTracks(): Promise<void> {
 
   const defaults: Omit<Track, "id" | "createdAt" | "order">[] = [
     {
-      name: "Guitar",
+      name: "Guitarra",
       type: "practice",
       color: "#8B5CF6",
       icon: "🎸",
@@ -148,7 +148,7 @@ export async function seedDefaultTracks(): Promise<void> {
       },
     },
     {
-      name: "University",
+      name: "Universidad",
       type: "effort",
       color: "#3B82F6",
       icon: "📚",

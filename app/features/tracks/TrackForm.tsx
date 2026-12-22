@@ -23,7 +23,7 @@ type TrackTypePreset = "task-simple" | "task-gym" | "session-guitar";
 
 const TRACK_PRESETS: Record<TrackTypePreset, { name: string; config: TrackConfig }> = {
   "task-simple": {
-    name: "Simple Checklist",
+    name: "Lista simple",
     config: {
       kind: "task-based",
       reflectionLevel: "none",
@@ -32,7 +32,7 @@ const TRACK_PRESETS: Record<TrackTypePreset, { name: string; config: TrackConfig
     },
   },
   "task-gym": {
-    name: "Gym Session",
+    name: "Sesión de rutina",
     config: {
       kind: "task-based",
       reflectionLevel: "optional",
@@ -41,7 +41,7 @@ const TRACK_PRESETS: Record<TrackTypePreset, { name: string; config: TrackConfig
     },
   },
   "session-guitar": {
-    name: "Practice Session",
+    name: "Sesión con cronómetro",
     config: {
       kind: "session-based",
       reflectionLevel: "optional",
@@ -52,7 +52,7 @@ const TRACK_PRESETS: Record<TrackTypePreset, { name: string; config: TrackConfig
 };
 
 /** Maps a saved config back to the preset it was built from, so editing a
- *  track doesn't silently turn it into a "Simple Checklist". */
+ *  track doesn't silently turn it into a "Lista simple". */
 function presetFromConfig(config?: TrackConfig): TrackTypePreset {
   if (!config) return "task-simple";
   // Legacy configs may still say kind "practice" (see ActivityModal).
@@ -216,7 +216,7 @@ export function TrackForm({ existing }: TrackFormProps) {
               const next = pickSingleGrapheme(e.target.value, icon);
               if (next) setIcon(next);
             }}
-            aria-label="Icon (type or paste an emoji)"
+            aria-label="Ícono (escribe o pega un emoji)"
             aria-invalid={!iconValid}
             className="absolute inset-0 opacity-0 cursor-pointer"
           />
@@ -225,17 +225,17 @@ export function TrackForm({ existing }: TrackFormProps) {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Track name…"
+          placeholder="Nombre del track…"
           autoFocus
-          className="flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/25 transition-colors"
+          className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/25 transition-colors"
         />
       </div>
 
       {/* Quick icon picker */}
       <div>
-        <p className="text-xs text-text-muted mb-1.5">Icon</p>
+        <p className="text-xs text-text-muted mb-1.5">Ícono</p>
         {!iconValid && (
-          <p className="text-xs text-red-400 mb-1.5">Pick a single emoji for the icon.</p>
+          <p className="text-xs text-red-400 mb-1.5">Elige un solo emoji para el ícono.</p>
         )}
         <div className="flex flex-wrap gap-1.5">
           {PRESET_ICONS.map((e) => (
@@ -252,7 +252,7 @@ export function TrackForm({ existing }: TrackFormProps) {
 
       {/* Track type presets */}
       <div>
-        <p className="text-xs text-text-muted mb-1.5">Type</p>
+        <p className="text-xs text-text-muted mb-1.5">Tipo</p>
         <div className="flex flex-col gap-2">
           {(Object.entries(TRACK_PRESETS) as [TrackTypePreset, (typeof TRACK_PRESETS)[TrackTypePreset]][]).map(([key, { name: presetName }]) => (
             <button
@@ -293,7 +293,10 @@ export function TrackForm({ existing }: TrackFormProps) {
       {/* Weekly target */}
       <div>
         <p className="text-xs text-text-muted mb-1.5">
-          Weekly target: <span className="text-text-primary font-medium">{weeklyTarget} days</span>
+          Meta semanal:{" "}
+          <span className="text-text-primary font-medium">
+            {weeklyTarget} {weeklyTarget === 1 ? "día" : "días"}
+          </span>
         </p>
         <input
           type="range"
@@ -309,7 +312,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       {/* Advanced task-based config */}
       {preset === "task-gym" && (
         <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
-          <p className="text-xs text-text-muted font-medium">Capture settings</p>
+          <p className="text-xs text-text-muted font-medium">Lista de tareas</p>
           
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -318,10 +321,10 @@ export function TrackForm({ existing }: TrackFormProps) {
               onChange={(e) => setMustHaveItems(e.target.checked)}
               className="w-4 h-4"
             />
-            <span className="text-xs text-text-muted">Require at least one item</span>
+            <span className="text-xs text-text-muted">Exigir al menos una tarea</span>
           </label>
 
-          <p className="text-xs text-text-muted font-medium">Reflection settings</p>
+          <p className="text-xs text-text-muted font-medium">Reflexión al terminar</p>
           <label className="flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
@@ -329,7 +332,7 @@ export function TrackForm({ existing }: TrackFormProps) {
               onChange={(e) => setIncludeRating(e.target.checked)}
               className="w-4 h-4"
             />
-            <span className="text-xs text-text-muted">Ask for feeling (Rough/Solid/Flow)</span>
+            <span className="text-xs text-text-muted">Preguntar «¿Cómo te fue?»</span>
           </label>
 
           <label className="flex items-center gap-2 cursor-pointer">
@@ -339,7 +342,7 @@ export function TrackForm({ existing }: TrackFormProps) {
               onChange={(e) => setIncludeNotes(e.target.checked)}
               className="w-4 h-4"
             />
-            <span className="text-xs text-text-muted">Allow notes</span>
+            <span className="text-xs text-text-muted">Permitir notas</span>
           </label>
         </div>
       )}
@@ -348,7 +351,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       {preset === "session-guitar" && (
         <div className="flex flex-col gap-3 bg-white/4 p-3 rounded-md">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-text-muted">Minimum session (minutes)</label>
+            <label className="text-xs text-text-muted">Sesión mínima (minutos)</label>
             <input
               type="number"
               value={minDurationMinutes}
@@ -360,7 +363,7 @@ export function TrackForm({ existing }: TrackFormProps) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-text-muted">Metric label (e.g., BPM, pages, km)</label>
+            <label className="text-xs text-text-muted">Etiqueta de métrica (ej. BPM, páginas, km)</label>
             <input
               type="text"
               value={metricLabel}
@@ -372,33 +375,33 @@ export function TrackForm({ existing }: TrackFormProps) {
         </div>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-2 pt-1">
+      {/* Actions. They wrap: with a long track name, the archive question takes its own row. */}
+      <div className="flex flex-wrap gap-2 pt-1">
         <button
           onClick={handleSave}
           disabled={!name.trim() || !iconValid || busy}
           className="flex-1 py-2.5 rounded-md text-sm font-semibold text-white transition-opacity disabled:opacity-40"
           style={{ backgroundColor: color }}
         >
-          {existing ? "Save changes" : "Add track"}
+          {existing ? "Guardar cambios" : "Agregar track"}
         </button>
         {existing && (
           confirmDelete ? (
             <div className="flex items-center gap-2 flex-1">
-              <span className="text-xs text-text-muted flex-1">Archive &quot;{existing.name}&quot;?</span>
+              <span className="text-xs text-text-muted flex-1">¿Archivar «{existing.name}»?</span>
               <button
                 onClick={handleDelete}
                 disabled={busy}
                 className="px-3 py-2 rounded-md text-sm font-medium bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors disabled:opacity-40"
               >
-                Yes
+                Sí
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
                 disabled={busy}
                 className="px-3 py-2 rounded-md text-sm font-medium bg-white/5 hover:bg-white/10 text-text-muted transition-colors disabled:opacity-40"
               >
-                Cancel
+                Cancelar
               </button>
             </div>
           ) : (
@@ -407,7 +410,7 @@ export function TrackForm({ existing }: TrackFormProps) {
               disabled={busy}
               className="px-4 py-2.5 rounded-md text-sm font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors disabled:opacity-40"
             >
-              Archive
+              Archivar
             </button>
           )
         )}
