@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useUIStore } from "@/app/store/uiStore";
+import { ExportButton } from "@/app/features/export/ExportButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
 import { Dashboard } from "@/app/features/dashboard/Dashboard";
 import { CalendarMonth } from "@/app/features/calendar/CalendarMonth";
@@ -25,6 +26,7 @@ export default function Home() {
             <p className="text-xs text-text-muted mt-0.5">conquista el tablero</p>
           </div>
           <div className="flex items-center gap-2">
+            <ExportButton />
             <button
               onClick={openScanTasksModal}
               aria-label="Escanear tareas desde foto"
