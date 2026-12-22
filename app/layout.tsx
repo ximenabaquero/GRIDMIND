@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Silkscreen } from "next/font/google";
 import "./globals.css";
 import { AuthGate } from "@/app/components/AuthGate";
+import { ServiceWorkerRegister } from "@/app/components/ServiceWorkerRegister";
 import { Toaster } from "@/app/components/Toaster";
 
 // Bitmap face for titles, buttons, numbers and HUD labels. Without the metric-adjusted
@@ -25,7 +26,19 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "GridMind",
   description: "Un tablero vivo de casillas por conquistar",
-  manifest: "/manifest.json",
+  // No `manifest` here: app/manifest.ts adds its own <link rel="manifest">.
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "GridMind" },
+  icons: {
+    // Setting `icons` drops the link Next derives from app/icon.svg, so it is listed again
+    // (app/favicon.ico is always added first).
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml", sizes: "any" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    // Opaque square: iOS rounds the corners itself.
+    apple: [{ url: "/icons/apple-touch-icon.png", type: "image/png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -44,6 +57,7 @@ export default function RootLayout({
       <body className={`${silkscreen.variable} ${jetbrainsMono.variable}`}>
         <AuthGate>{children}</AuthGate>
         <Toaster />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

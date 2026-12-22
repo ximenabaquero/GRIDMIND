@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useUIStore } from "@/app/store/uiStore";
+import { ExportButton } from "@/app/features/export/ExportButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
 import { Dashboard, HudStats } from "@/app/features/dashboard/Dashboard";
 import { CalendarMonth } from "@/app/features/calendar/CalendarMonth";
@@ -21,7 +22,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-bg-base">
-      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6">
+      <div className="relative max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6 lg:has-[[data-side-panel]]:max-w-[1132px] lg:has-[[data-side-panel]]:pr-[380px]">
 
         {/* Header: logo and HUD. Below `md` the HUD's parts are laid out as items of the header. */}
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2">
@@ -33,6 +34,7 @@ export default function Home() {
           </div>
           <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:justify-end md:gap-x-5 md:gap-y-2">
             <div className="flex items-center gap-3 pr-1 max-[519px]:w-full">
+              <ExportButton />
               <button
                 onClick={openScanTasksModal}
                 aria-label="Escanear tareas desde foto"

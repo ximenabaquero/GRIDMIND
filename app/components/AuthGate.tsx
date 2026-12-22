@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
+import { isOpenPage } from "@/app/lib/openPages";
 import { supabase } from "@/app/lib/supabase";
 import { toast } from "@/app/store/toastStore";
 import { useActiveSessionStore } from "@/app/store/activeSessionStore";
@@ -48,14 +49,14 @@ function useActiveSessionOwner(userId: string | null | undefined, enabled: boole
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isPreview = !!pathname?.startsWith("/preview");
+  const isOpen = isOpenPage(pathname);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   // Who is signed in, once that is certain: their id, null once signed out,
   // undefined while unknown (still reading, or the session couldn't be read,
   // e.g. a token refresh failed offline, which isn't a sign-out).
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
-  // The /preview harness runs without auth: it leaves the active session alone.
-  useActiveSessionOwner(userId, !isPreview);
+  // The pages shown without auth (/preview, /offline) leave the active session alone.
+  useActiveSessionOwner(userId, !isOpen);
 
   useEffect(() => {
     supabase.auth
@@ -85,7 +86,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // subtree with notFound(), so there is nothing to gate: rendering it lets that
   // 404 reach the server render, which then answers a real HTTP 404 (behind the
   // spinner/login screen below the response would be a 200).
-  if (isPreview) {
+  // /offline is what the service worker shows with no network, when neither reading
+  // the session nor signing in can work: its text has to be in the HTML as served.
+  if (isOpen) {
     return <>{children}</>;
   }
 

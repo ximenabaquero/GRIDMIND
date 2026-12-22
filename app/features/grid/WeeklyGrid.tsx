@@ -8,6 +8,8 @@ import { toast } from "@/app/store/toastStore";
 import { getWeekId } from "@/app/lib/types";
 import { getTodayLocal } from "@/app/lib/today";
 import type { Track, Cell } from "@/app/lib/types";
+import { TodayPanel } from "@/app/features/today-panel/TodayPanel";
+import { dropDraggedTask } from "@/app/features/today-panel/panelActions";
 import { WeekNav } from "./WeekNav";
 import { GridRow } from "./GridRow";
 import { useStreaks } from "./useStreaks";
@@ -26,6 +28,7 @@ interface SortableRowProps {
   streak: number;
   loading: boolean;
   onCellClick: (dayIndex: number, cell: Cell | null) => void;
+  onTaskDrop: (dayIndex: number) => void;
   onTrackClick: () => void;
   onDragEnd: () => void;
   isReordering?: boolean;
@@ -33,7 +36,7 @@ interface SortableRowProps {
   onMoveDown?: () => void;
 }
 
-function SortableRow({ track, cells, todayIndex, streak, loading, onCellClick, onTrackClick, onDragEnd, isReordering, onMoveUp, onMoveDown }: SortableRowProps) {
+function SortableRow({ track, cells, todayIndex, streak, loading, onCellClick, onTaskDrop, onTrackClick, onDragEnd, isReordering, onMoveUp, onMoveDown }: SortableRowProps) {
   const controls = useDragControls();
   return (
     <Reorder.Item
@@ -50,6 +53,7 @@ function SortableRow({ track, cells, todayIndex, streak, loading, onCellClick, o
         streak={streak}
         loading={loading}
         onCellClick={onCellClick}
+        onTaskDrop={onTaskDrop}
         onTrackClick={onTrackClick}
         onDragHandlePointerDown={(e) => controls.start(e)}
         isReordering={isReordering}
@@ -146,6 +150,11 @@ export function WeeklyGrid() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Today's tasks and the ones left from past days. It is here, and not in the page,
+          because its tasks are dragged to these rows; from `lg` up it places itself in a
+          column to the right of the page (see TodayPanel). */}
+      <TodayPanel streaks={streaks} />
+
       {/* Week header. The Reorder toggle (mobile only; desktop uses drag handles) sits in
           WeekNav's header row so the day labels keep the full width and line up with the cells. */}
       <WeekNav
@@ -226,6 +235,7 @@ export function WeeklyGrid() {
                 streak={streaks[track.id] ?? 0}
                 loading={loading}
                 onCellClick={(dayIndex) => handleCellClick(track, dayIndex)}
+                onTaskDrop={(dayIndex) => void dropDraggedTask(track.id, weekId, dayIndex)}
                 onTrackClick={() => openTrackTasksModal(track, weekId)}
                 onDragEnd={handleDragEnd}
                 isReordering={isReordering}

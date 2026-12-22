@@ -57,8 +57,8 @@ Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Projec
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
-| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos |
-| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que lee las fotos; por defecto, `claude-haiku-4-5-20251001` |
+| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos y para «Ordéname el día» |
+| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que usan esas dos funciones; por defecto, `claude-haiku-4-5-20251001` |
 
 El botón de la cámara del encabezado envía la foto de un cuaderno o un pantallazo, con los nombres
 de los tracks, a `app/api/scan-tasks`, que la lee con Claude (la API de Anthropic) y devuelve las
@@ -66,7 +66,15 @@ tareas para revisarlas antes de guardarlas. `ANTHROPIC_API_KEY` vive **solo en e
 con el prefijo `NEXT_PUBLIC_`): en producción, añádela también a las variables de entorno del
 hosting. Sin ella, el resto de la app funciona igual. La API de Claude se paga por uso y no tiene
 plan gratuito: la cuenta necesita saldo. Según su documentación, Anthropic no usa las imágenes
-enviadas a la API para entrenar sus modelos. Las otras dos variables, las de Supabase, son públicas:
+enviadas a la API para entrenar sus modelos.
+
+El botón «Ordéname el día» del panel «Hoy y Pendientes» usa la misma clave y el mismo modelo. Solo
+cuando lo pulsas, envía a `app/api/order-day` el texto de tus tareas sin hacer de hoy y de los días
+pasados, con el nombre de su track, y Claude devuelve un orden sugerido con una razón corta para
+cada una. Nunca se llama solo (ni al cargar la página ni al editar tareas) y cada respuesta está
+limitada a 600 tokens.
+
+Las otras dos variables, las de Supabase, son públicas:
 
 Ambas se leen en `app/lib/supabase.ts`. Llevan el prefijo `NEXT_PUBLIC_` porque las usa el
 navegador; nunca pongas aquí la clave `service_role`. `.env.local` está en `.gitignore`.
@@ -98,6 +106,22 @@ mismo resultado en cualquier máquina.
 **CI** (`.github/workflows/ci.yml`): en cada pull request y en cada push a `main`, GitHub Actions
 ejecuta con Node 22 `npx eslint .`, `npx tsc --noEmit`, `npm test` y `npx next build` (este con
 valores de ejemplo para las variables de Supabase).
+
+### Service worker (solo en builds de producción)
+
+`public/sw.js` hace que la app abra más rápido y muestra una página propia, `/offline`, cuando no
+hay conexión. No usa ninguna librería.
+
+- Responde desde su caché los archivos de `/_next/static/`, `/icons/` y `/sprites/`. Las páginas
+  se piden siempre primero a la red; si la red falla, redirige a `/offline`.
+- No toca nada más: ni las peticiones que no son `GET`, ni `/api/*`, ni `/auth/*`, ni lo que va a
+  Supabase o a Google. La app sigue necesitando conexión para leer y guardar datos.
+- Solo se registra en un build de producción (`npm run build` y `npm run start`, y en Vercel).
+  Con `npm run dev` no se registra, y se quita el que haya dejado un build de producción en la
+  misma dirección.
+- Cada build tiene su propio caché (`gridmind-static-v1-<id del build>`) y borra los anteriores,
+  así que un deploy nunca sirve archivos viejos. Si cambias las reglas de `sw.js`, sube
+  `CACHE_VERSION`.
 
 ### Herramientas de QA (solo desarrollo)
 
@@ -164,14 +188,17 @@ Notas:
 
 ```
 app/
-  components/      UI compartida: Modal, ModalController, Toaster, AuthGate
+  components/      UI compartida: Modal, ModalController, Toaster, AuthGate,
+                   ServiceWorkerRegister
   features/        Módulos por dominio: grid, activity, boss, calendar, dashboard, tasks, tracks
   store/           Stores de Zustand: gridStore, trackStore, uiStore, bossStore,
                    activeSessionStore, toastStore
   db/queries/      Acceso a Supabase (cells, tracks, bossResults, _auth)
   lib/             Tipos de dominio y helpers de semana ISO, cliente Supabase, nanoid, rachas,
                    regla de «hecho», resultados del jefe
+  offline/         Página sin conexión que muestra el service worker
   preview/         Arnés de QA (solo desarrollo)
+public/            sw.js (service worker) e iconos
 scripts/           screenshots.mjs (Playwright)
 supabase/          schema.sql y migraciones
 ```
