@@ -199,11 +199,16 @@ export function WeeklyGrid() {
       ) : loadError ? (
         <WeekLoadError message={loadError} retrying={loading} onRetry={retryWeek} />
       ) : (
+        // While the week loads its squares look empty because they are unknown: nothing in
+        // the rows can be opened until then (a checklist saved from a square, or from the
+        // track's task list, would replace the stored one). They only dim if it takes a while.
         <Reorder.Group
           axis="y"
           values={orderedTracks}
           onReorder={setOrderedTracks}
-          className="flex flex-col gap-2"
+          inert={loading}
+          aria-busy={loading}
+          className={`flex flex-col gap-2 transition-opacity ${loading ? "opacity-50 delay-200" : ""}`}
         >
           {orderedTracks.map((track, idx) => {
             const trackCells: (Cell | null)[] = Array.from({ length: 7 }, (_, i) => {
