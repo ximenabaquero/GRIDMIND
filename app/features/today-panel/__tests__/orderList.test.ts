@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Cell, Item, Track } from "@/app/lib/types";
 import { MAX_ORDER_TASKS } from "@/app/features/today-panel/orderDay/orderPayload";
-import { applyOrder, buildOrderTasks, tasksToDo } from "@/app/features/today-panel/orderList";
+import { applyOrder, buildOrderTasks, canReuseOrder, tasksToDo } from "@/app/features/today-panel/orderList";
+import type { SavedOrder } from "@/app/features/today-panel/orderList";
 import { gridDayOf, selectOverdueTasks, selectTodayTasks, taskKey } from "@/app/features/today-panel/panelTasks";
 
 const track = (id: string, name: string, order: number): Track => ({
@@ -113,5 +114,99 @@ describe("applyOrder", () => {
     );
     const { ordered } = applyOrder(result, toDoOf(renamed));
     expect(ordered.map(({ task }) => task.item.text)).toEqual(["Tarea yesterday", "Tarea u2", "Piernas"]);
+  });
+});
+
+describe("canReuseOrder", () => {
+  // What was sent on TODAY, and the order that came back: it left "u1" and "old" out.
+  const sent = buildOrderTasks(toDoOf(cells));
+  const saved: SavedOrder = {
+    todayKey: TODAY,
+    sent,
+    result: {
+      ordered: [
+        { id: key("uni", "2026-12-18", "yesterday"), reason: "Está atrasada y es corta." },
+        { id: key("uni", TODAY, "u2"), reason: "" },
+        { id: key("gym", TODAY, "g1"), reason: "Te da impulso." },
+      ],
+    },
+    capped: false,
+  };
+  /** Whether the saved order still answers what these cells would send. */
+  const reuse = (now: Cell[], todayKey = TODAY, order: SavedOrder | null = saved) =>
+    canReuseOrder(order, todayKey, buildOrderTasks(toDoOf(now)));
+  /** `cells` with the checklist of one of them changed. */
+  const withItems = (cellId: string, change: (items: Item[]) => Item[]) =>
+    cells.map((c) => (c.id === cellId ? { ...c, items: change(c.items!) } : c));
+
+  it("serves again for the same tasks", () => {
+    expect(reuse(cells)).toBe(true);
+  });
+
+  it("serves after checking, deleting or taking tasks away: what is left was all ordered", () => {
+    // "u2" checked.
+    expect(reuse(withItems("uni_2026-W51_5", (items) => items.map((i) => (i.id === "u2" ? { ...i, done: true } : i))))).toBe(true);
+    // "g1" deleted.
+    expect(reuse(withItems("gym_2026-W51_5", () => []))).toBe(true);
+    // "yesterday" taken to tomorrow: it is no longer among the tasks of the panel.
+    const moved = [...withItems("uni_2026-W51_4", (items) => items.filter((i) => i.id !== "yesterday")), cell("uni", "2026-12-20", [item("yesterday")])];
+    expect(reuse(moved)).toBe(true);
+    // Checked and unchecked again: it is the task that was sent.
+    expect(reuse(withItems("uni_2026-W51_5", (items) => items.map((i) => ({ ...i, done: i.id === "u-done" }))))).toBe(true);
+  });
+
+  it("doesn't serve without a saved order, or for an order of another day", () => {
+    expect(reuse(cells, TODAY, null)).toBe(false);
+    expect(reuse(cells, "2026-12-20")).toBe(false);
+    expect(canReuseOrder({ ...saved, todayKey: "2026-12-18" }, TODAY, sent)).toBe(false);
+  });
+
+  it("doesn't serve for a task that was never sent: a new one, or one taken to today", () => {
+    expect(reuse(withItems("gym_2026-W51_5", (items) => [...items, item("new")]))).toBe(false);
+    // "yesterday" taken to today: another key, and no longer late.
+    const moved = withItems("uni_2026-W51_4", (items) => items.filter((i) => i.id !== "yesterday")).map((c) =>
+      c.id === "uni_2026-W51_5" ? { ...c, items: [...c.items!, item("yesterday")] } : c
+    );
+    expect(reuse(moved)).toBe(false);
+    // One that was checked then, and so not sent, is unchecked.
+    expect(reuse(withItems("uni_2026-W51_5", (items) => items.map((i) => ({ ...i, done: false }))))).toBe(false);
+  });
+
+  it("doesn't serve when a task has another text, another track name or stopped being of today", () => {
+    expect(reuse(withItems("gym_2026-W51_5", (items) => items.map((i) => ({ ...i, text: "Piernas" }))))).toBe(false);
+    const renamedTrack = buildOrderTasks(toDoOf(cells)).map((task) => (task.track === "Gym" ? { ...task, track: "Gimnasio" } : task));
+    expect(canReuseOrder(saved, TODAY, renamedTrack)).toBe(false);
+    const nowLate = sent.map((task) => (task.id === key("gym", TODAY, "g1") ? { ...task, overdue: true } : task));
+    expect(canReuseOrder(saved, TODAY, nowLate)).toBe(false);
+  });
+
+  it("doesn't serve for a task that was over the limit of the request then", () => {
+    const many = [
+      cell("uni", TODAY, Array.from({ length: MAX_ORDER_TASKS + 2 }, (_, i) => item(`t${i}`))),
+    ];
+    const first = buildOrderTasks(toDoOf(many));
+    const capped: SavedOrder = {
+      todayKey: TODAY,
+      sent: first,
+      result: { ordered: first.map((task) => ({ id: task.id, reason: "" })) },
+      capped: true,
+    };
+    // Nothing changed: the same first tasks would be sent.
+    expect(reuse(many, TODAY, capped)).toBe(true);
+    // One of them is checked: the next one in line takes its place, and it was never sent.
+    const oneLess = many.map((c) => ({ ...c, items: c.items!.map((i) => (i.id === "t0" ? { ...i, done: true } : i)) }));
+    expect(buildOrderTasks(toDoOf(oneLess)).at(-1)?.id).toBe(key("uni", TODAY, `t${MAX_ORDER_TASKS}`));
+    expect(reuse(oneLess, TODAY, capped)).toBe(false);
+  });
+
+  it("doesn't serve once every task it placed is gone, even if all that is left was sent", () => {
+    // Only "u1" and "old" are left: both were sent, and the answer left both out.
+    const left = [cell("uni", TODAY, [item("u1")]), cell("uni", "2026-12-10", [item("old")])];
+    expect(buildOrderTasks(toDoOf(left)).every((task) => sent.some((s) => s.id === task.id))).toBe(true);
+    expect(reuse(left)).toBe(false);
+    // With one placed task still there, it does.
+    expect(reuse([...left, cell("gym", TODAY, [item("g1")])])).toBe(true);
+    // And with nothing to do there is nothing to show.
+    expect(canReuseOrder(saved, TODAY, [])).toBe(false);
   });
 });

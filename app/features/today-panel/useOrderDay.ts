@@ -1,53 +1,58 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { MAX_ORDER_TASKS } from "./orderDay/orderPayload";
-import type { OrderDayResult } from "./orderDay/orderPayload";
-import { OrderDayError, requestOrderDay } from "./orderDay/requestOrderDay";
-import { buildOrderTasks } from "./orderList";
+import { useEffect } from "react";
+import { applyOrder, buildOrderTasks, canReuseOrder } from "./orderList";
+import type { OrderedTasks } from "./orderList";
+import { askForOrder, closeOrder, useOrderMemory } from "./orderMemory";
 import type { PanelTask } from "./panelTasks";
 
-const UNKNOWN_ERROR = "No se pudo ordenar el día. Inténtalo de nuevo.";
+export interface OrderView extends OrderedTasks {
+  tip?: string;
+  /** More tasks were to do than one request orders. */
+  capped: boolean;
+  /** It was shown again from memory: nothing was sent for it this time. */
+  reused: boolean;
+}
 
-export type OrderDayState =
-  | { status: "idle" }
-  | { status: "loading" }
-  /** `message`: written for the user. */
-  | { status: "error"; message: string }
-  /** `capped`: there were more tasks than one request orders. */
-  | { status: "done"; result: OrderDayResult; capped: boolean };
+/** "Ordéname el día". Every request is billed, so there is one per call of `order` at
+ *  most, and `order` is only for the click on the button: never an effect, a load of the
+ *  page or a change of a task. While one is on its way another can't start, even if the
+ *  panel went away and came back meanwhile, and its answer is kept either way. And none
+ *  at all when the last order still serves: it is shown again as it is. All of it is in
+ *  orderMemory; this only reads it for the panel.
+ *
+ *  `toDo`: the tasks to do, as tasksToDo gives them; null while they aren't known. */
+export function useOrderDay(todayKey: string, toDo: readonly PanelTask[] | null) {
+  const saved = useOrderMemory((s) => s.saved);
+  const view = useOrderMemory((s) => s.view);
+  const asking = useOrderMemory((s) => s.asking);
+  const error = useOrderMemory((s) => s.error);
 
-/** "Ordéname el día". Every request is billed, so there is exactly one per call of
- *  `order`, and `order` is only for the click on the button: never an effect, a load of
- *  the page or a change of a task. While one is in flight another can't start, and it
- *  is aborted if the panel goes away. */
-export function useOrderDay() {
-  const [state, setState] = useState<OrderDayState>({ status: "idle" });
-  const inFlight = useRef<AbortController | null>(null);
+  // The order laid over what is to do now. Without one of its tasks left there is
+  // nothing to show: the lists come back.
+  const laid = view && saved && toDo && saved.todayKey === todayKey ? applyOrder(saved.result, toDo) : null;
+  const shown: OrderView | null =
+    laid && saved && laid.ordered.length > 0
+      ? { ...laid, tip: saved.result.tip, capped: saved.capped, reused: view === "saved" }
+      : null;
 
-  useEffect(() => () => inFlight.current?.abort(), []);
+  // ...and they stay: a task of the order that is unchecked later doesn't bring it back.
+  const gone = view !== null && toDo !== null && shown === null;
+  useEffect(() => {
+    if (gone) closeOrder();
+  }, [gone]);
 
-  /** `toDo`: the tasks to do, as tasksToDo gives them. */
-  const order = async (toDo: readonly PanelTask[]) => {
-    if (inFlight.current) return;
-    const request = new AbortController();
-    inFlight.current = request;
-    setState({ status: "loading" });
-    try {
-      const result = await requestOrderDay(buildOrderTasks(toDo), request.signal);
-      if (request.signal.aborted) return;
-      setState({ status: "done", result, capped: toDo.length > MAX_ORDER_TASKS });
-    } catch (err) {
-      // Aborted: the panel is gone and there is nobody to tell.
-      if (request.signal.aborted) return;
-      if (!(err instanceof OrderDayError)) console.error("[useOrderDay] Unexpected failure:", err);
-      setState({ status: "error", message: err instanceof OrderDayError ? err.message : UNKNOWN_ERROR });
-    } finally {
-      if (inFlight.current === request) inFlight.current = null;
-    }
+  return {
+    /** The order to show instead of the lists, if any. */
+    shown,
+    ordering: asking,
+    /** What went wrong the last time, written for the user. */
+    error,
+    /** The next click costs nothing: the saved order still answers it. */
+    ready: toDo !== null && canReuseOrder(saved, todayKey, buildOrderTasks(toDo)),
+    order: () => {
+      if (toDo) void askForOrder(todayKey, toDo);
+    },
+    /** Back to the lists. The order stays saved. */
+    clear: closeOrder,
   };
-
-  /** Back to the lists, as if nothing had been ordered. */
-  const clear = () => setState({ status: "idle" });
-
-  return { state, order, clear };
 }

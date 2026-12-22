@@ -153,7 +153,7 @@ export function WeeklyGrid() {
       {/* Today's tasks and the ones left from past days. It is here, and not in the page,
           because its tasks are dragged to these rows; from `lg` up it places itself in a
           column to the right of the page (see TodayPanel). */}
-      <TodayPanel />
+      <TodayPanel streaks={streaks} />
 
       {/* Week header. The Reorder toggle (mobile only; desktop uses drag handles) sits in
           WeekNav's header row so the day labels keep the full width and line up with the cells. */}
