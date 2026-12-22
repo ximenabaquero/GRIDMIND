@@ -15,6 +15,12 @@ interface GridState {
   weekId: string;
   cells: Record<string, Cell>; // keyed by cell.id
   loading: boolean;
+  /** Human message when the displayed week failed to load. `cells` is then empty
+   *  because it is unknown, not because the week is: don't offer its cells for
+   *  editing (a checklist saved from them would replace the stored one). Kept
+   *  while a retry is in flight (so the notice can show "Reintentando…"), cleared
+   *  once a load succeeds or another week is opened. */
+  loadError: string | null;
   _startupGhostDone: boolean;
 
   // Navigation
@@ -23,7 +29,10 @@ interface GridState {
   prevWeek: () => void;
 
   // Cell actions
+  /** Never rejects: a failure ends in `loadError` (plus a toast). */
   loadWeek: (weekId: string) => Promise<void>;
+  /** Loads the displayed week again: what the "Reintentar" button calls. */
+  retryWeek: () => Promise<void>;
   ghostifyPast: (weekId: string) => Promise<void>;
   ensureCell: (trackId: string, dayIndex: number) => Cell;
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
@@ -42,10 +51,18 @@ function trackKind(trackId: string): CaptureMode {
   return kind === "session-based" || kind === "practice" ? "session-based" : "task-based";
 }
 
+// The latest loadWeek call: only its result counts. Comparing weeks isn't enough,
+// the same week can be requested twice (a retry, or leaving it and coming back) and
+// an older failure must not hide the cells a newer request loaded.
+let lastLoad = 0;
+// The error toast of the last failed load: a successful one takes it down.
+let errorToastId: string | null = null;
+
 export const useGridStore = create<GridState>((set, get) => ({
   weekId: getWeekId(new Date()),
   cells: {},
   loading: false,
+  loadError: null,
   _startupGhostDone: false,
 
   ghostifyPast: async (weekId) => {
@@ -69,23 +86,27 @@ export const useGridStore = create<GridState>((set, get) => ({
     // load unless the real week rolled over meanwhile; reports its own errors.
     useBossStore.getState().sync();
     // Update weekId and clear cells immediately — UI responds at once
-    set({ loading: true, weekId, cells: {} });
+    const load = ++lastLoad;
+    set((s) => ({ loading: true, weekId, cells: {}, loadError: s.weekId === weekId ? s.loadError : null }));
     try {
       const rows = await getCellsForWeek(weekId);
-      // Guard against a newer navigation having taken over
-      if (get().weekId !== weekId) return;
+      // Guard against a newer load having taken over
+      if (load !== lastLoad) return;
       const map: Record<string, Cell> = {};
       for (const c of rows) map[c.id] = c;
-      set({ cells: map, loading: false });
+      set({ cells: map, loading: false, loadError: null });
+      if (errorToastId) toast.dismiss(errorToastId);
+      errorToastId = null;
     } catch (err) {
       console.error(`[gridStore] Failed to load week ${weekId}:`, err);
       // A failure of a week the user already left is not worth a toast.
-      if (get().weekId === weekId) {
-        set({ loading: false });
-        toast.error(WEEK_LOAD_ERROR);
-      }
+      if (load !== lastLoad) return;
+      set({ loading: false, loadError: WEEK_LOAD_ERROR });
+      errorToastId = toast.error(WEEK_LOAD_ERROR);
     }
   },
+
+  retryWeek: () => get().loadWeek(get().weekId),
 
   // Navigation is synchronous: weekId updates instantly, cells load in background
   goToWeek: (weekId) => {

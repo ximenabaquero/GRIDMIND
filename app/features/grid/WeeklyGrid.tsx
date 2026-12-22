@@ -58,9 +58,38 @@ function SortableRow({ track, cells, todayIndex, streak, onCellClick, onTrackCli
   );
 }
 
+/** Shown instead of the rows when the week failed to load: its cells are unknown, and
+ *  empty squares would look like a week with nothing done (and saving a checklist from
+ *  one would replace the stored list). Stays up (button busy) while a retry is in
+ *  flight. Same look as the Dashboard's TracksLoadError. */
+function WeekLoadError({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 bg-bg-surface border border-red-500/20 rounded-xl p-4">
+      <span
+        aria-hidden="true"
+        className="flex w-9 h-9 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400"
+      >
+        <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
+          <path d="M8 4.5v4M8 11.25v.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </span>
+      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="ml-auto px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait"
+      >
+        {retrying ? "Reintentando…" : "Reintentar"}
+      </button>
+    </div>
+  );
+}
+
 export function WeeklyGrid() {
   const { tracks, status: tracksStatus, load, reorder } = useTrackStore();
-  const { weekId, cells, loadWeek, nextWeek, prevWeek, goToWeek, ensureCell } = useGridStore();
+  const { weekId, cells, loading, loadError, loadWeek, retryWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
+    useGridStore();
   const { openActivityModal, openAddTrackModal, openTrackTasksModal } = useUIStore();
 
   const [orderedTracks, setOrderedTracks] = useState<Track[]>(tracks);
@@ -124,7 +153,7 @@ export function WeeklyGrid() {
         onNext={nextWeek}
         onToday={() => goToWeek(getWeekId(new Date()))}
         actions={
-          orderedTracks.length > 1 && (
+          orderedTracks.length > 1 && !loadError && (
             <button
               onClick={() => setIsReordering((v) => !v)}
               className={[
@@ -167,6 +196,8 @@ export function WeeklyGrid() {
             Add your first track →
           </button>
         </div>
+      ) : loadError ? (
+        <WeekLoadError message={loadError} retrying={loading} onRetry={retryWeek} />
       ) : (
         <Reorder.Group
           axis="y"
