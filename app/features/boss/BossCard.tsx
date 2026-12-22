@@ -15,7 +15,7 @@ const HISTORY_LENGTH = 4;
 
 export function BossCard() {
   const { tracks } = useTrackStore();
-  const { cells, weekId } = useGridStore();
+  const { cells, weekId, loading, loadError } = useGridStore();
   // Past results come from the `boss_results` table (see bossStore), never from localStorage.
   const { results, status: historyStatus } = useBossStore();
   const todayWeekId = getTodayLocal().weekId;
@@ -56,10 +56,15 @@ export function BossCard() {
     return { boss, hpPct, doneCells, totalTarget, defeated: live?.tier === "victory" };
   }, [cells, tracks, weekId]);
 
-  const hpColor =
-    hpPct > 60 ? "#EF4444" : hpPct > 25 ? "#F59E0B" : "#10B981";
+  // The live fight comes from the week's cells. While they load, or if they failed to,
+  // `cells` is empty because it is unknown: an untouched boss would be a lie. The rest of
+  // the card (which boss it is, the settled results) doesn't depend on them.
+  const fightUnknown = isCurrentWeek && (loading || !!loadError);
+  const currentDefeated = isCurrentWeek && !fightUnknown && defeated;
 
-  const currentDefeated = isCurrentWeek && defeated;
+  const hpColor = fightUnknown
+    ? "#6B7280"
+    : hpPct > 60 ? "#EF4444" : hpPct > 25 ? "#F59E0B" : "#10B981";
 
   return (
     <div className="col-span-3 relative flex items-center gap-3 bg-bg-surface border border-border rounded-xl p-3 overflow-hidden">
@@ -78,7 +83,9 @@ export function BossCard() {
       {/* Boss emoji */}
       <motion.div
         key={String(currentDefeated)}
-        className="text-3xl flex-shrink-0 select-none"
+        className={`text-3xl flex-shrink-0 select-none transition-[opacity,filter] ${
+          fightUnknown ? "opacity-50 grayscale delay-200" : ""
+        }`}
         animate={currentDefeated ? { rotate: [0, -10, 10, -10, 0], scale: [1, 1.1, 1] } : {}}
         transition={{ duration: 0.5 }}
       >
@@ -96,56 +103,66 @@ export function BossCard() {
               : currentDefeated ? "¡Derrotado!" : boss.name}
           </p>
           {isFutureWeek ? (
-            <span className="ml-2 flex-shrink-0 text-[9px] font-semibold uppercase tracking-widest px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-400 border border-violet-500/25">
-              Upcoming
+            <span className="ml-2 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wider leading-none px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-400 border border-violet-500/25">
+              Próximo jefe
             </span>
           ) : isPastWeek ? (
             pastResult && (
-              <p className="text-[10px] text-text-muted ml-2 flex-shrink-0 tabular-nums">
+              <p className="text-[11px] text-text-muted ml-2 flex-shrink-0 tabular-nums">
                 {pastResult.doneCells}/{pastResult.totalTarget}
               </p>
             )
           ) : (
-            <p className="text-[10px] text-text-muted ml-2 flex-shrink-0 tabular-nums">
-              {doneCells}/{totalTarget}
+            <p className="text-[11px] text-text-muted ml-2 flex-shrink-0 tabular-nums">
+              {fightUnknown ? "—" : doneCells}/{totalTarget}
             </p>
           )}
         </div>
 
         {isFutureWeek ? (
-          <p className="text-[10px] text-text-muted mb-1.5 truncate">{boss.flavor}</p>
+          <p className="text-[11px] text-text-muted mb-1.5 truncate">{boss.flavor}</p>
         ) : isPastWeek ? (
           pastResult ? (
-            <p className="text-[10px] mb-1.5" style={{ color: pastTier?.color }}>
+            <p className="text-[11px] mb-1.5" style={{ color: pastTier?.color }}>
               {pastResult.pct}% de daño infligido
             </p>
           ) : (
-            <p className="text-[10px] text-text-muted mb-1.5 truncate">
+            <p className="text-[11px] text-text-muted mb-1.5 truncate">
               {historyStatus === "loading" ? "Calculando el resultado…" : boss.flavor}
             </p>
           )
         ) : (
-          <p className="text-[10px] text-text-muted mb-1.5 truncate">
-            {currentDefeated ? "Has completado la semana" : boss.flavor}
+          <p className="text-[11px] text-text-muted mb-1.5 truncate">
+            {loadError
+              ? "Sin datos de esta semana"
+              : currentDefeated ? "Has completado la semana" : boss.flavor}
           </p>
         )}
 
-        {/* HP bar — only for current week */}
-        {isCurrentWeek && (
-          <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
-            <motion.div
-              className="h-full rounded-full"
-              style={{ backgroundColor: hpColor }}
-              animate={{ width: `${hpPct}%` }}
-              transition={{ type: "spring", stiffness: 80, damping: 18 }}
+        {/* Health bar, only for the current week. Without data it is an outline: an empty
+            bar would read as a boss without health. */}
+        {isCurrentWeek &&
+          (fightUnknown ? (
+            <div
+              className={`h-1.5 rounded-full border border-dashed border-white/20 ${loadError ? "" : "animate-pulse"}`}
             />
-          </div>
-        )}
+          ) : (
+            <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
+              {/* initial={false}: it appears at its real value instead of draining from full. */}
+              <motion.div
+                className="h-full rounded-full"
+                style={{ backgroundColor: hpColor }}
+                initial={false}
+                animate={{ width: `${hpPct}%` }}
+                transition={{ type: "spring", stiffness: 80, damping: 18 }}
+              />
+            </div>
+          ))}
 
         {/* Mini history (only on current week) */}
         {isCurrentWeek && (
           <div className="flex items-center gap-1.5 mt-1.5">
-            <span className="text-[9px] text-text-muted uppercase tracking-widest">Historial</span>
+            <span className="text-[11px] text-text-muted uppercase tracking-widest">Historial</span>
             {history.map((result) => {
               const tier = BOSS_TIER_DISPLAY[result.tier];
               return (
@@ -163,13 +180,13 @@ export function BossCard() {
         )}
       </div>
 
-      {/* HP label — only current week */}
+      {/* Health label, only for the current week */}
       {isCurrentWeek && (
         <p
-          className="text-[10px] uppercase tracking-widest font-semibold flex-shrink-0"
+          className="text-[11px] uppercase tracking-widest font-semibold flex-shrink-0"
           style={{ color: `${hpColor}99` }}
         >
-          HP
+          Vida
         </p>
       )}
     </div>

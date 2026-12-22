@@ -26,7 +26,7 @@ export function ModalController() {
       </Modal>
 
       {/* Add track modal */}
-      <Modal open={modal?.kind === "addTrack"} onClose={closeModal} title="New track">
+      <Modal open={modal?.kind === "addTrack"} onClose={closeModal} title="Nuevo track">
         {modal?.kind === "addTrack" && <TrackForm />}
       </Modal>
 
@@ -34,7 +34,7 @@ export function ModalController() {
       <Modal
         open={modal?.kind === "editTrack"}
         onClose={closeModal}
-        title="Edit track"
+        title="Editar track"
       >
         {modal?.kind === "editTrack" && <TrackForm existing={modal.track} />}
       </Modal>

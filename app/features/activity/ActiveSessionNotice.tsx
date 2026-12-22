@@ -4,6 +4,7 @@ import type { Track } from "@/app/lib/types";
 import { getWeekDates } from "@/app/lib/types";
 import type { ActiveSession } from "@/app/store/activeSessionStore";
 import { useTrackStore } from "@/app/store/trackStore";
+import { useUIStore } from "@/app/store/uiStore";
 import { formatTime, type SessionTimer } from "./activityLogic";
 import { openActiveSessionModal } from "./openActiveSession";
 
@@ -112,8 +113,11 @@ export function useBlockingSession(
     elapsedLabel: formatTime(timer.otherElapsedSeconds),
     onGoToSession: async () => {
       setOpening(true);
-      // On success this modal is replaced by that cell's (keyed by cell).
-      if (!(await openActiveSessionModal())) setOpening(false);
+      // On success this modal is replaced by that cell's (keyed by cell). If the
+      // week failed to load it was closed: its buttons stay disabled while it
+      // fades out, so a second click can't discard the session.
+      const opened = await openActiveSessionModal();
+      if (!opened && useUIStore.getState().modal) setOpening(false);
     },
     onDiscard: () => {
       focusStartRef.current = true;

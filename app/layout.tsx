@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "GridMind",
-  description: "A living board of squares to conquer",
+  description: "Un tablero vivo de casillas por conquistar",
   manifest: "/manifest.json",
 };
 
@@ -32,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="es" className="dark">
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <AuthGate>{children}</AuthGate>
         <Toaster />

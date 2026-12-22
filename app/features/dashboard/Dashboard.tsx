@@ -52,9 +52,40 @@ function TracksLoadError({ message, retrying, onRetry }: { message: string; retr
   );
 }
 
+/** Gray of what doesn't apply (a week that isn't the current one) or is unknown. */
+const NEUTRAL_COLOR = "#6B7280";
+
+interface Tile {
+  label: string;
+  /** null: unknown, because the week is loading or failed to load. */
+  value: string | null;
+  sub: string;
+  color: string;
+}
+
+/** What a tile shows instead of its number when the week failed to load. */
+const NO_DATA = { value: "—", sub: "Sin datos", color: NEUTRAL_COLOR } satisfies Partial<Tile>;
+
+/** Holds the place of a number while the week loads. It fades in late: most loads take
+ *  ~200 ms, and flashing a gray bar in each one would be worse than a blank. */
+function TileValueSkeleton() {
+  return (
+    <>
+      <span className="sr-only">Cargando</span>
+      <span aria-hidden="true" className="transition-opacity duration-200 delay-200 starting:opacity-0">
+        <span className="block h-5 w-12 rounded bg-white/8 animate-pulse" />
+      </span>
+    </>
+  );
+}
+
 export function Dashboard() {
   const { tracks, status, error, retry } = useTrackStore();
-  const { cells, weekId } = useGridStore();
+  const { cells, weekId, loading, loadError } = useGridStore();
+  // While the week loads, or if it failed, `cells` is empty because it is unknown: nothing
+  // computed from it can be shown. `loadError` stays set while a retry is in flight, so
+  // the tiles keep saying "Sin datos" next to the grid's notice until the week loads.
+  const weekKnown = !loading && !loadError;
 
   const stats = useMemo(() => {
     const weekCells = Object.values(cells).filter((c) => c.weekId === weekId);
@@ -68,7 +99,7 @@ export function Dashboard() {
       .reduce((acc, c) => acc + Math.floor((c.session?.duration ?? 0) / 60), 0);
 
     const { dayIndex: todayIndex, weekId: todayWeekId } = getTodayLocal();
-    // "Today left" only applies to the current week: tracks still short of their weekly
+    // "Hoy falta" only applies to the current week: tracks still short of their weekly
     // target that have nothing done today.
     const weekState: "past" | "current" | "future" =
       weekId === todayWeekId ? "current" : isWeekBefore(weekId, todayWeekId) ? "past" : "future";
@@ -90,55 +121,59 @@ export function Dashboard() {
   }
   if (status !== "ready") return <DashboardSkeleton />;
 
-  const tiles = [
+  const todayDone = weekKnown && stats.remaining === 0;
+  const tiles: Tile[] = [
     {
-      label: "Week",
-      value: `${stats.pct}%`,
-      sub: `${stats.doneCells}/${stats.totalTarget} squares`,
+      label: "Semana",
+      value: weekKnown ? `${stats.pct}%` : null,
+      sub: `${weekKnown ? stats.doneCells : "—"}/${stats.totalTarget} casillas`,
       color: "#8B5CF6",
     },
     stats.weekState === "current"
       ? {
-          label: "Today left",
-          value: stats.remaining === 0 ? "Done" : `${stats.remaining}`,
-          sub: stats.remaining === 0 ? "All clear" : "tracks remaining",
-          color: stats.remaining === 0 ? "#10B981" : "#F59E0B",
+          label: "Hoy falta",
+          value: !weekKnown ? null : todayDone ? "Nada" : `${stats.remaining}`,
+          sub: todayDone
+            ? "todo al día"
+            : weekKnown && stats.remaining === 1 ? "track pendiente" : "tracks pendientes",
+          color: !weekKnown ? NEUTRAL_COLOR : todayDone ? "#10B981" : "#F59E0B",
         }
       : {
-          label: stats.weekState === "past" ? "Closed" : "Upcoming",
+          label: stats.weekState === "past" ? "Cerrada" : "Próxima",
           value: "—",
-          sub: stats.weekState === "past" ? "past week" : "not started yet",
-          color: "#6B7280",
+          sub: stats.weekState === "past" ? "ya terminó" : "aún no empieza",
+          color: NEUTRAL_COLOR,
         },
     {
-      label: "Practice",
-      value: stats.practiceMinutes > 0 ? `${stats.practiceMinutes}m` : "—",
-      sub: "this week",
+      label: "Práctica",
+      value: weekKnown ? `${stats.practiceMinutes}m` : null,
+      sub: "esta semana",
       color: "#3B82F6",
     },
-  ];
+  ].map((tile) => (tile.value === null && loadError ? { ...tile, ...NO_DATA } : tile));
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-3 gap-2" aria-busy={loading}>
       {tiles.map((tile) => (
         <div
           key={tile.label}
-          className="relative flex flex-col gap-1.5 bg-bg-surface border border-border rounded-xl p-3 overflow-hidden"
+          className="relative flex flex-col gap-1.5 bg-bg-surface border border-border rounded-xl px-2.5 py-3 sm:px-3 overflow-hidden"
         >
           <div
             className="absolute inset-x-0 top-0 h-[2px] rounded-t-xl"
             style={{ backgroundColor: tile.color }}
           />
-          <p className="text-[10px] uppercase tracking-widest font-semibold mt-0.5" style={{ color: `${tile.color}99` }}>
+          <p className="text-[11px] uppercase tracking-widest font-semibold mt-0.5" style={{ color: `${tile.color}99` }}>
             {tile.label}
           </p>
           <p
-            className="text-[26px] font-bold leading-none tabular-nums"
+            className="flex h-[26px] items-center text-[26px] font-bold leading-none tabular-nums"
             style={{ color: tile.color }}
           >
-            {tile.value}
+            {tile.value ?? <TileValueSkeleton />}
           </p>
-          <p className="text-[10px] text-text-muted leading-tight">{tile.sub}</p>
+          {/* Tighter on phones, so that "tracks pendientes" keeps to one line down to 360px. */}
+          <p className="text-[11px] text-text-muted leading-tight tracking-[-0.03em] sm:tracking-normal">{tile.sub}</p>
         </div>
       ))}
       <BossCard />
