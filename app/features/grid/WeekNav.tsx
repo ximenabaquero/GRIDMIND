@@ -9,11 +9,13 @@ interface WeekNavProps {
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
+  /** What opens the header row, at its left (the page's view toggle). */
+  lead?: React.ReactNode;
   /** Extra controls of the header row, after the dates (e.g. the mobile Reorder toggle). */
   actions?: React.ReactNode;
 }
 
-export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavProps) {
+export function WeekNav({ weekId, onPrev, onNext, onToday, lead, actions }: WeekNavProps) {
   const dates = getWeekDates(weekId);
   const currentWeekId = getWeekId(new Date());
   const isCurrentWeek = weekId === currentWeekId;
@@ -23,41 +25,47 @@ export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavPro
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Header row: the dates, and the week selector as a menu, "[<] [ESTA SEMANA] [>]".
-          On a phone the selector takes its own line, arrows at the edges, and the extra
-          controls stay next to the dates, which are never cut. */}
+      {/* Header row: what leads it at the left and, at the right, the dates next to the
+          week selector, a menu: "[<] [ESTA SEMANA] [>]". On a phone the selector takes its own
+          line, arrows at the edges, and the dates (never cut) go next to the lead, or next to
+          the extra controls when there are some: then the lead takes a line too, as the three
+          don't fit in one. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="font-pixel text-base leading-5 text-text-primary whitespace-nowrap">
-          {range}
-          <span className={isCurrentWeek ? "hidden sm:inline" : undefined}>{year}</span>
-        </h2>
-        {actions}
-        <div className="flex items-center justify-between gap-x-2 pr-1 pb-1 max-sm:w-full">
-          <button
-            onClick={onPrev}
-            aria-label="Semana anterior"
-            title="Semana anterior"
-            className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
-          >
-            <PixelIcon name="arrowRight" className="-scale-x-100" />
-          </button>
-          {isCurrentWeek ? (
-            <span className="font-pixel pixel-brackets flex min-h-8 items-center gap-2 px-1 text-base leading-5 text-accent whitespace-nowrap">
-              Esta semana
-            </span>
-          ) : (
-            <button onClick={onToday} className="pixel-btn pixel-btn-sm pixel-btn-primary pixel-brackets">
-              Hoy
+        {lead && <div className={actions ? "max-sm:w-full" : undefined}>{lead}</div>}
+        {/* From `sm` up the dates and the selector are one piece, kept at the right. */}
+        <div className="contents sm:ml-auto sm:flex sm:items-center sm:gap-x-3">
+          <h2 className="font-pixel text-base leading-5 text-text-primary whitespace-nowrap">
+            {range}
+            <span className={isCurrentWeek ? "hidden sm:inline" : undefined}>{year}</span>
+          </h2>
+          {actions}
+          <div className="flex items-center justify-between gap-x-2 pr-1 pb-1 max-sm:w-full">
+            <button
+              onClick={onPrev}
+              aria-label="Semana anterior"
+              title="Semana anterior"
+              className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
+            >
+              <PixelIcon name="arrowRight" className="-scale-x-100" />
             </button>
-          )}
-          <button
-            onClick={onNext}
-            aria-label="Semana siguiente"
-            title="Semana siguiente"
-            className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
-          >
-            <PixelIcon name="arrowRight" />
-          </button>
+            {isCurrentWeek ? (
+              <span className="font-pixel pixel-brackets flex min-h-8 items-center gap-2 px-1 text-base leading-5 text-accent whitespace-nowrap">
+                Esta semana
+              </span>
+            ) : (
+              <button onClick={onToday} className="pixel-btn pixel-btn-sm pixel-btn-primary pixel-brackets">
+                Hoy
+              </button>
+            )}
+            <button
+              onClick={onNext}
+              aria-label="Semana siguiente"
+              title="Semana siguiente"
+              className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
+            >
+              <PixelIcon name="arrowRight" />
+            </button>
+          </div>
         </div>
       </div>
 

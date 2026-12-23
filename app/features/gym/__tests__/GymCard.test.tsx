@@ -71,6 +71,15 @@ describe("GymCard without data", () => {
     expect(html).toContain('data-gym-card="empty"');
     expect(text(html)).toContain(GYM_NO_DATA);
   });
+
+  it("is only a note then, named, without the frame of the card", () => {
+    const html = show({ status: "ready", weeks: [] });
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Gimnasio"');
+    expect(text(html)).toMatch(/^Gimnasio\. /);
+    expect(html).not.toContain("pixel-border");
+    expect(html).not.toContain("<h2");
+  });
 });
 
 describe("GymCard with this week's row", () => {
@@ -97,6 +106,10 @@ describe("GymCard with this week's row", () => {
     expect(html()).toContain('role="group"');
     expect(html()).toContain('aria-label="Gimnasio"');
     expect(html()).toContain('data-gym-card="ready"');
+  });
+
+  it("is a framed card, laid out by its own width", () => {
+    expect(html()).toMatch(/^<div class="@container"><div role="group"[^>]*class="pixel-border-lavender /);
   });
 
   it("shows the days against the goal and the streak", () => {

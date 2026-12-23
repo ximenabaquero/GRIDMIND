@@ -78,7 +78,8 @@ concretas, hasta 20 por lectura (cada respuesta está limitada a 1.200 tokens), 
 revisión y el mismo aviso de repetidas que las de una foto. El track destino y ese nombre se
 recuerdan en el dispositivo (`localStorage`); el texto no se guarda.
 
-El botón «Ordenar día con Claude» del panel «Hoy y Pendientes» usa la misma clave y el mismo modelo. Solo
+El botón «Ordenar día con Claude» del panel «Hoy y Pendientes» usa la misma clave y el mismo modelo.
+Aparece debajo de tus tareas cuando hay al menos dos sin marcar. Solo
 cuando lo pulsas, envía a `app/api/order-day` el texto de tus tareas sin hacer de hoy y de los días
 pasados, con el nombre de su track, y Claude devuelve un orden sugerido con una razón corta para
 cada una. Nunca se llama solo (ni al cargar la página ni al editar tareas) y cada respuesta está
@@ -204,8 +205,9 @@ Notas:
 
 ### Gimnasio (opcional)
 
-La tarjeta «Gimnasio» de la página principal muestra cómo va la semana de entrenos: días frente a
-la meta, racha de semanas, volumen y récords. Esos datos no son de GridMind: los escribe el
+La tarjeta «Gimnasio» de la página principal (junto al panel «Hoy y Pendientes» en un computador,
+debajo de la grilla en el teléfono y debajo del calendario) muestra cómo va la semana de entrenos:
+días frente a la meta, racha de semanas, volumen y récords. Esos datos no son de GridMind: los escribe el
 [gym tracker](https://github.com/ximenabaquero/gym-tracker) en la tabla **`gym_week_summaries`**
 cuando comparte este mismo proyecto de Supabase, con una fila por usuario y semana. GridMind solo
 la **lee** (`app/db/queries/gymSummaries.ts`), con la sesión del usuario y su misma RLS, y no guarda
@@ -213,7 +215,7 @@ ninguna copia. El SQL que crea esa tabla vive en el repositorio del gym tracker,
 
 - Si la tabla no existe, la tarjeta no se dibuja y el resto de la app funciona igual (en la consola
   del navegador queda un 404 de esa lectura; es inofensivo).
-- Si existe y aún no hay filas de esa cuenta, la tarjeta indica cómo sincronizar.
+- Si existe y aún no hay filas de esa cuenta, en su lugar queda una nota que indica cómo sincronizar.
 - Las dos apps cortan la semana en el lunes del calendario local, así que hablan de los mismos días.
 
 ## Estructura
