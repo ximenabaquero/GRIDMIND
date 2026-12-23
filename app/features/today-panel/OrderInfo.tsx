@@ -29,6 +29,7 @@ interface OrderInfoProps {
 export function OrderInfo({ textId, current }: OrderInfoProps) {
   const [shown, setShown] = useState<Shown>("closed");
   const wrapRef = useRef<HTMLSpanElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const noteId = useId();
   const open = shown !== "closed";
@@ -41,6 +42,9 @@ export function OrderInfo({ textId, current }: OrderInfoProps) {
 
   useEffect(() => {
     if (!open) return;
+    // The row can be at the bottom edge of the side column, which scrolls by itself, or of the
+    // screen: the note opens under it, so it is brought into view (nothing moves if it already is).
+    noteRef.current?.scrollIntoView({ block: "nearest" });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setShown("closed");
     };
@@ -69,7 +73,9 @@ export function OrderInfo({ textId, current }: OrderInfoProps) {
         forgetLeave();
         leaveTimer.current = setTimeout(() => setShown((now) => (now === "peek" ? "closed" : now)), LEAVE_DELAY_MS);
       }}
-      className="-mb-1 flex shrink-0 items-center self-stretch pb-1"
+      // On a touch screen the button is bigger than its room (see below): the margin keeps it
+      // a finger's slip away from the order button.
+      className="-mb-1 flex shrink-0 items-center self-stretch pb-1 pointer-coarse:ml-2"
     >
       <button
         type="button"
@@ -98,10 +104,11 @@ export function OrderInfo({ textId, current }: OrderInfoProps) {
         <PixelIcon name="info" />
       </button>
       <div
+        ref={noteRef}
         id={noteId}
         role="note"
         hidden={!open}
-        className="pixel-box pixel-box-white absolute inset-x-0 top-full z-20 px-3 py-2"
+        className="pixel-box pixel-box-white absolute inset-x-0 top-full z-20 scroll-mb-2 px-3 py-2"
       >
         <p id={textId} data-order-hint={current ? "ask" : undefined} className="text-xs leading-4 text-text-primary">
           {ORDER_PRIVACY}

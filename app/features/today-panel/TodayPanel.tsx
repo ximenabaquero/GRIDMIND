@@ -30,20 +30,27 @@ function todayLabel(todayKey: string): string {
   return `${DAY_ABBREVIATIONS[gridDayOf(todayKey).dayIndex]} ${day}`;
 }
 
-/** Today's tasks and the ones left unchecked in the days before, to work on them without
- *  opening anything: check, edit, delete, add, take to another day. Between them, one or
- *  two suggestions worked out here, which cost nothing (MiniSuggestions). And, only when
- *  asked for with its button, an order to do them in ("Ordenar día con Claude"; what that
- *  sends away is told by the "i" next to it, OrderInfo). At its foot, a dialog box that
- *  never asks for anything (PanelDialog).
- *
- *  `streaks`: per track id, as the grid computes them (useStreaks); empty until known.
+interface TodayPanelProps {
+  /** Per track id, as the grid computes them (useStreaks); empty until known. */
+  streaks: Readonly<Record<string, number>>;
+  /** What comes with the panel (the page's gym card): in its column from `lg` up, before
+   *  the dialog box; below `lg`, after the grid's rows. */
+  extra?: React.ReactNode;
+}
+
+/** Today's tasks first, and the ones left unchecked in the days before, to work on them
+ *  without opening anything: check, edit, delete, add, take to another day. Under them, only
+ *  while there are enough to order, the button that asks for an order to do them in
+ *  ("Ordenar día con Claude"; what that sends away is told by the "i" next to it, OrderInfo),
+ *  and one or two suggestions worked out here, which cost nothing (MiniSuggestions). At its
+ *  foot, a dialog box that never asks for anything (PanelDialog).
  *
  *  From `lg` up it is a column to the right of the page: the page's container makes
  *  room for it under the header (see app/page.tsx, which looks for `data-side-panel`) and
  *  this places itself there, so it must stay inside that container without a positioned
- *  element in between. Below `lg` it is a block above the grid, folded until it is opened. */
-export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, number>> }) {
+ *  element in between. Below `lg` it is a block above the grid, folded until it is opened:
+ *  there the grid's own column lays it out (WeeklyGrid), which is how `extra` goes last. */
+export function TodayPanel({ streaks, extra }: TodayPanelProps) {
   const tracks = useTrackStore((s) => s.tracks);
   const tracksStatus = useTrackStore((s) => s.status);
   const { cells, loading, failed, todayKey, retry } = usePanelCells();
@@ -56,10 +63,10 @@ export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, numbe
   // Ordering and going back each replace the button that was pressed with the other one:
   // the focus goes to the one that comes, unless the user has taken it elsewhere meanwhile.
   const focusNext = useRef<"order" | "back" | null>(null);
-  const takeFocus = (which: "order" | "back") => (button: HTMLButtonElement | null) => {
-    if (!button || focusNext.current !== which) return;
+  const takeFocus = (which: "order" | "back") => (target: HTMLElement | null) => {
+    if (!target || focusNext.current !== which) return;
     focusNext.current = null;
-    if (document.activeElement === document.body) button.focus();
+    if (document.activeElement === document.body) target.focus();
   };
 
   const today = useMemo(
@@ -82,7 +89,11 @@ export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, numbe
   );
 
   const tracksPending = tracksStatus === "idle" || tracksStatus === "loading";
-  if (tracks.length === 0 && !tracksPending) return null;
+  // Without tracks there is no panel: what comes with it goes under the grid, at any width.
+  // Its box hides while it draws nothing, so it leaves no gap.
+  if (tracks.length === 0 && !tracksPending) {
+    return extra ? <div data-panel-extra className="order-last empty:hidden">{extra}</div> : null;
+  }
 
   const moveTo = (task: PanelTask, toDate: string) => {
     if (cells) void moveTask(task, toDate, cellOn(cells, task.track.id, gridDayOf(toDate)));
@@ -136,7 +147,8 @@ export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, numbe
           <PixelIcon name="arrowDown" className={`text-text-secondary ${open ? "-scale-y-100" : ""}`} />
         </button>
 
-        <div id={bodyId} className={`${open ? "flex" : "hidden"} flex-col gap-3 px-1 pt-3 pb-1 lg:flex lg:p-0`}>
+        {/* From `lg` up its parts are items of the column itself, next to `extra`. */}
+        <div id={bodyId} className={`${open ? "flex" : "hidden"} flex-col gap-3 px-1 pt-3 pb-1 lg:contents`}>
           {ordered ? (
             <div data-panel-part="order" className="flex flex-col gap-2 lg:pixel-border-duo lg:p-1">
               <div className="flex flex-col items-start gap-1.5">
@@ -175,69 +187,10 @@ export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, numbe
             </div>
           ) : (
             <>
-              <div data-panel-part="order" className="flex flex-col gap-1.5">
-                {/* "✨ [ ORDENAR DÍA con Claude ] ✨ (i)": the sparkles and the brackets are
-                    drawings. The note of the "i" opens under this row. */}
-                <div className="relative flex items-center gap-1.5 pr-1 pb-1 sm:gap-2">
-                  <PixelIcon name="sparkle" className="pixel-blink text-accent-soft" />
-                  <button
-                    type="button"
-                    ref={takeFocus("order")}
-                    // The only place that asks for an order: see useOrderDay.
-                    onClick={() => {
-                      if (!canOrder) return;
-                      focusNext.current = "back";
-                      void order();
-                    }}
-                    // Without enough tasks it can still take the focus, and says why (the line
-                    // below): a `disabled` button would be skipped by the keyboard.
-                    aria-disabled={!canOrder || undefined}
-                    // What it sends, when it sends something: the sentence of the "i".
-                    aria-describedby={asksClaude ? orderPrivacyId : orderHintId}
-                    disabled={ordering}
-                    aria-busy={ordering}
-                    className="pixel-btn pixel-btn-primary pixel-brackets pixel-btn-wrap min-w-0 flex-1 px-1 disabled:cursor-wait"
-                  >
-                    {ordering ? (
-                      "Ordenando…"
-                    ) : (
-                      <>
-                        Ordenar día <span className="font-sans text-sm normal-case">con Claude</span>
-                      </>
-                    )}
-                  </button>
-                  <PixelIcon name="sparkle" className="pixel-blink text-accent-soft [animation-delay:0.5s]" />
-                  <OrderInfo textId={orderPrivacyId} current={asksClaude} />
-                </div>
-                {orderError && (
-                  <p role="alert" className="pixel-box pixel-box-danger break-words px-2 py-1.5 text-xs leading-4 text-danger">
-                    {orderError}
-                  </p>
-                )}
-                {/* Only when the button won't ask Claude: then nothing is sent, and this says
-                    what it does instead. `data-order-hint` is here or on the sentence of the "i". */}
-                {!asksClaude && (
-                  <p
-                    id={orderHintId}
-                    data-order-hint={canOrder ? "saved" : "ask"}
-                    className="text-[11px] leading-4 text-text-muted"
-                  >
-                    {canOrder
-                      ? "Ya tienes un orden de hoy guardado: verlo no vuelve a consultar a Claude."
-                      : `Con al menos ${MIN_ORDER_TASKS} tareas sin marcar, Claude te sugiere en qué orden hacerlas.`}
-                  </p>
-                )}
-              </div>
-
-              <MiniSuggestions
-                suggestions={suggestions}
-                cells={cells}
-                todayKey={todayKey}
-                rescheduling={rescheduling !== null}
-              />
-
               <div data-panel-part="today" className="flex flex-col gap-2 lg:pixel-border lg:p-1">
-                <h2 className="flex items-center gap-2">
+                {/* Back from the ordered view with too few tasks left to order, there is no order
+                    button to give the focus back to: the title of the lists takes it. */}
+                <h2 ref={canOrder ? undefined : takeFocus("order")} tabIndex={-1} className="flex items-center gap-2">
                   <PixelTile name="star" />
                   <span className={sectionTitleClass}>
                     Hoy <span className="text-accent">({todayLabel(todayKey)})</span>
@@ -274,20 +227,89 @@ export function TodayPanel({ streaks }: { streaks: Readonly<Record<string, numbe
                   <ul className="flex flex-col gap-1">{overdue.map((task) => rowOf(task))}</ul>
                 </div>
               )}
+
+              {/* Under the tasks it orders, and only while there are enough of them: with fewer
+                  there is nothing to order. "[ ORDENAR DÍA con Claude ] (i)": the brackets
+                  are a drawing. The note of the "i" opens under this row. */}
+              {canOrder && (
+                <div data-panel-part="order" className="flex flex-col gap-1.5">
+                  <div className="relative flex items-center gap-1.5 pr-1 pb-1 sm:gap-2">
+                    <button
+                      type="button"
+                      ref={takeFocus("order")}
+                      // The only place that asks for an order: see useOrderDay.
+                      onClick={() => {
+                        focusNext.current = "back";
+                        void order();
+                      }}
+                      // What it sends, when it sends something: the sentence of the "i".
+                      aria-describedby={asksClaude ? orderPrivacyId : orderHintId}
+                      disabled={ordering}
+                      aria-busy={ordering}
+                      className="pixel-btn pixel-btn-primary pixel-brackets pixel-btn-wrap min-w-0 flex-1 px-1 disabled:cursor-wait"
+                    >
+                      {ordering ? (
+                        "Ordenando…"
+                      ) : (
+                        <>
+                          Ordenar día <span className="font-sans text-sm normal-case">con Claude</span>
+                        </>
+                      )}
+                    </button>
+                    <OrderInfo textId={orderPrivacyId} current={asksClaude} />
+                  </div>
+                  {orderError && (
+                    <p role="alert" className="pixel-box pixel-box-danger break-words px-2 py-1.5 text-xs leading-4 text-danger">
+                      {orderError}
+                    </p>
+                  )}
+                  {/* Only when the button won't ask Claude: then nothing is sent, and this says
+                      what it does instead. `data-order-hint` is here or on the sentence of the "i". */}
+                  {!asksClaude && (
+                    <p id={orderHintId} data-order-hint="saved" className="text-[11px] leading-4 text-text-muted">
+                      Ya tienes un orden de hoy guardado: verlo no vuelve a consultar a Claude.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <MiniSuggestions
+                suggestions={suggestions}
+                cells={cells}
+                todayKey={todayKey}
+                rescheduling={rescheduling !== null}
+              />
             </>
           )}
 
-          <PanelDialog todayKey={todayKey} allDone={today.length > 0 && toDo.length === 0} />
+          {/* At the foot of the column from `lg` up: after `extra`, which comes later in the page. */}
+          <div className="lg:order-last">
+            <PanelDialog todayKey={todayKey} allDone={today.length > 0 && toDo.length === 0} />
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <aside data-side-panel aria-label={TITLE} className="lg:absolute lg:inset-y-0 lg:right-0 lg:w-[340px]">
+    // Below `lg` these three boxes draw nothing (`contents`): the panel and `extra` are items
+    // of the grid's column (WeeklyGrid), the panel where it is and `extra` after the rows.
+    <aside
+      data-side-panel
+      aria-label={TITLE}
+      className="contents lg:absolute lg:inset-y-0 lg:right-0 lg:block lg:w-[340px]"
+    >
       {/* It follows the page down, so a task can be dragged to any row of a long grid. */}
-      <div className="lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
-        <div className="flex flex-col gap-3">{content}</div>
+      <div className="contents lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
+        <div className="contents lg:flex lg:flex-col lg:gap-3">
+          {content}
+          {/* Its box hides while it draws nothing, so it leaves no gap. */}
+          {extra && (
+            <div data-panel-extra className="order-last empty:hidden lg:order-none">
+              {extra}
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );

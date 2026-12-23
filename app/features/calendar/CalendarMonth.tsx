@@ -73,7 +73,12 @@ function MonthLoadError({ retrying, onRetry }: { retrying: boolean; onRetry: () 
   );
 }
 
-export function CalendarMonth() {
+interface CalendarMonthProps {
+  /** What opens the header row, at its left (the page's view toggle). */
+  viewSwitch?: React.ReactNode;
+}
+
+export function CalendarMonth({ viewSwitch }: CalendarMonthProps) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth()); // 0-indexed
@@ -94,8 +99,11 @@ export function CalendarMonth() {
   return (
     <div className="flex flex-col gap-3">
 
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Header: the view toggle at the left; the month and its arrows at the right, and on
+          a line of their own on a phone. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {viewSwitch}
+        <div className="flex items-center justify-between gap-3 max-sm:w-full sm:ml-auto">
         <h2 className="font-pixel flex min-w-0 items-center gap-2 text-base leading-5 text-text-primary">
           {/* On a phone the month and the two arrows fill the line. */}
           <PixelTile name="calendar" className="max-sm:hidden" />
@@ -121,6 +129,7 @@ export function CalendarMonth() {
           >
             <PixelIcon name="arrowRight" />
           </button>
+        </div>
         </div>
       </div>
 

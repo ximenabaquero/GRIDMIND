@@ -21,6 +21,24 @@ export default function Home() {
   const { openAddTrackModal, openScanTasksModal } = useUIStore();
   const [view, setView] = useState<View>("grid");
 
+  // The view toggle, as a menu: the cursor marks the view shown. Each view draws it at the
+  // start of its own header row, next to its dates, so the grid starts one row higher.
+  const viewSwitch = (
+    <div role="group" aria-label="Vista" data-view-switch className="flex items-center gap-3 pr-1 pb-1">
+      {VIEWS.map(({ id, label }) => (
+        <button
+          key={id}
+          onClick={() => setView(id)}
+          aria-pressed={view === id}
+          className={`pixel-btn pixel-btn-sm ${view === id ? "pixel-btn-selected" : "pixel-btn-quiet"}`}
+        >
+          <PixelIcon name="arrowRight" className={view === id ? "text-accent" : "invisible"} />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-bg-base">
       {/* With the side panel (TodayPanel) the page is wider from `lg` up: the header runs
@@ -63,28 +81,18 @@ export default function Home() {
         {/* The weekly boss */}
         <Dashboard />
 
-        {/* The week at the gym, when the gym tracker shares this project */}
-        <GymCard />
-
-        {/* View toggle, as a menu: the cursor marks the view shown */}
-        <div className="flex items-center gap-3 self-start">
-          {VIEWS.map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => setView(id)}
-              aria-pressed={view === id}
-              className={`pixel-btn pixel-btn-sm ${view === id ? "pixel-btn-selected" : "pixel-btn-quiet"}`}
-            >
-              <PixelIcon name="arrowRight" className={view === id ? "text-accent" : "invisible"} />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Active view */}
+        {/* Active view. The week at the gym (when the gym tracker shares this project) goes
+            with the grid's side panel: in its column from `lg` up, under the grid below that. */}
         <section aria-label={view === "grid" ? "Grilla semanal" : "Calendario mensual"}>
-          {view === "grid" ? <WeeklyGrid /> : <CalendarMonth />}
+          {view === "grid" ? (
+            <WeeklyGrid viewSwitch={viewSwitch} aside={<GymCard />} />
+          ) : (
+            <CalendarMonth viewSwitch={viewSwitch} />
+          )}
         </section>
+
+        {/* The calendar has no side panel: there the gym goes under it. */}
+        {view === "calendar" && <GymCard />}
 
         </div>
       </div>

@@ -20,19 +20,23 @@ import {
 } from "./gymCardText";
 
 export const GYM_TITLE = "Gimnasio";
-export const GYM_NO_DATA = "Aún no llegan datos. Abre el gym tracker con esta misma cuenta y con conexión para sincronizar.";
+export const GYM_NO_DATA = "Aún sin datos: abre el gym tracker con esta cuenta y con conexión.";
 export const GYM_READ_ERROR = "No se pudo leer el gimnasio.";
 
-/** The frame every state of the card shares. `data-gym-card` names the state. */
-function Frame({ state, children }: { state: "ready" | "empty" | "error"; children: ReactNode }) {
+/** The frame of the card. `data-gym-card` names the state. The card is laid out by its own
+ *  width, not the screen's (`@xl`: 576px): it is narrow in the side panel's column and on a
+ *  phone, wide under the calendar. */
+function Frame({ state, children }: { state: "ready" | "error"; children: ReactNode }) {
   return (
-    <div
-      role="group"
-      aria-label={GYM_TITLE}
-      data-gym-card={state}
-      className="pixel-border-lavender flex items-start gap-3 px-1 sm:items-center sm:gap-4 sm:px-2"
-    >
-      {children}
+    <div className="@container">
+      <div
+        role="group"
+        aria-label={GYM_TITLE}
+        data-gym-card={state}
+        className="pixel-border-lavender flex items-start gap-3 px-1 @xl:items-center @xl:gap-4 @xl:px-2"
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -83,8 +87,8 @@ function Overview({ overview, todayKey }: { overview: GymOverview; todayKey: str
 
   return (
     <Frame state="ready">
-      <PixelTile name="dumbbell" size={32} className="mt-0.5 sm:hidden" />
-      <PixelTile name="dumbbell" size={64} className="max-sm:hidden" />
+      <PixelTile name="dumbbell" size={32} className="mt-0.5 @xl:hidden" />
+      <PixelTile name="dumbbell" size={64} className="@max-xl:hidden" />
 
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
         {/* The title and, next to it, how fresh the numbers are. */}
@@ -193,14 +197,14 @@ export function GymCardView({ weeks, status, expected, today, onRetry }: GymCard
     );
   }
   if (!overview) {
+    // Nothing to show yet: a note, not a card, so it doesn't take the room of one.
     return (
-      <Frame state="empty">
-        <PixelTile name="dumbbell" size={32} />
-        <div className="min-w-0 flex-1">
-          <h2 className="font-pixel text-base leading-5 text-text-primary">{GYM_TITLE}</h2>
-          <p className="text-xs leading-4 text-text-muted">{GYM_NO_DATA}</p>
-        </div>
-      </Frame>
+      <div role="group" aria-label={GYM_TITLE} data-gym-card="empty" className="flex items-start gap-2 px-1">
+        <PixelIcon name="dumbbell" className="shrink-0 text-text-muted" />
+        <p className="min-w-0 text-xs leading-4 text-text-muted">
+          <span className="text-text-secondary">{GYM_TITLE}.</span> {GYM_NO_DATA}
+        </p>
+      </div>
     );
   }
   return <Overview overview={overview} todayKey={today.dateKey} />;
@@ -208,7 +212,8 @@ export function GymCardView({ weeks, status, expected, today, onRetry }: GymCard
 
 /** How the gym went this week, read from what the gym tracker wrote for this account
  *  (table `gym_week_summaries`). GridMind only reads it. The card draws nothing when the
- *  gym is not connected to this project. */
+ *  gym is not connected to this project, and only a note while it has no data. The page
+ *  puts it with the side panel (see app/page.tsx). */
 export function GymCard() {
   const { weeks, status, expected, load } = useGymStore();
 

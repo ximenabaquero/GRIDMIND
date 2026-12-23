@@ -84,7 +84,15 @@ function WeekLoadError({ message, retrying, onRetry }: { message: string; retryi
   );
 }
 
-export function WeeklyGrid() {
+interface WeeklyGridProps {
+  /** The page's view toggle: it leads the row of the week (WeekNav). */
+  viewSwitch?: React.ReactNode;
+  /** What goes with the side panel: in its column from `lg` up, under the rows below that
+   *  (TodayPanel's `extra`). */
+  aside?: React.ReactNode;
+}
+
+export function WeeklyGrid({ viewSwitch, aside }: WeeklyGridProps) {
   const { tracks, status: tracksStatus, load, reorder } = useTrackStore();
   const { weekId, cells, loading, loadError, retryWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
     useGridStore();
@@ -144,13 +152,14 @@ export function WeeklyGrid() {
     <div className="flex flex-col gap-4">
       {/* Today's tasks and the ones left from past days. It is here, and not in the page,
           because its tasks are dragged to these rows; from `lg` up it places itself in a
-          column to the right of the page (see TodayPanel). */}
-      <TodayPanel streaks={streaks} />
+          column to the right of the page (see TodayPanel). `aside` goes where it says. */}
+      <TodayPanel streaks={streaks} extra={aside} />
 
       {/* Week header. The Reorder toggle (mobile only; desktop uses drag handles) sits in
           WeekNav's header row so the day labels keep the full width and line up with the cells. */}
       <WeekNav
         weekId={weekId}
+        lead={viewSwitch}
         onPrev={prevWeek}
         onNext={nextWeek}
         onToday={() => goToWeek(getWeekId(new Date()))}

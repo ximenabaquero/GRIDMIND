@@ -139,21 +139,22 @@ export function GridRow({
 
       {/* Track label on desktop: it takes the room the cells leave, the same as WeekNav's
           spacer, so a long name is cut (the whole one is in the tooltip) instead of pushing
-          the cells off their day. */}
+          the cells off their day. The count and the streak go right after the name: the room
+          a short name leaves stays at the end of the label, not between a track and its numbers. */}
       <button
         onClick={onTrackClick}
         title={track.name}
         className="hidden min-h-10 min-w-0 flex-1 items-center gap-2 px-1 text-left hover:bg-dim sm:flex"
       >
         <TrackIcon emoji={track.icon} />
-        <span className="min-w-0 flex-1 truncate text-sm leading-5 text-text-primary">{track.name}</span>
+        <span className="min-w-0 truncate text-sm leading-5 text-text-primary">{track.name}</span>
+        <span className="font-pixel shrink-0 text-base leading-5 text-text-secondary tabular-nums">{doneText}</span>
         {streak >= 1 && (
           <span className="font-pixel flex shrink-0 items-center gap-1 text-base leading-5 text-accent">
             <PixelGlyph char="🔥" icon="flame" />
             {streak}
           </span>
         )}
-        <span className="font-pixel shrink-0 text-base leading-5 text-text-secondary tabular-nums">{doneText}</span>
       </button>
 
       {/* Cells: as wide as their column on a phone, 40px each from `sm` up. */}
