@@ -443,7 +443,7 @@ input, textarea, select {
 
 /* Dimmed backdrop: black with a one-pixel checkerboard, the way 16-bit games fake transparency. */
 @utility pixel-dither {
-  background-color: rgb(0 0 0 / 0.7);
+  background-color: rgb(0 0 0 / 0.8);
   background-image: conic-gradient(#000000 25%, transparent 0 50%, #000000 0 75%, transparent 0);
   background-size: 4px 4px;
 }

@@ -48,7 +48,12 @@ interface TextSourceProps {
 
 /** The «WORD / TEXTO» source of the scanner: a document or pasted notes, where
  *  the tasks go and whose to keep. It only shows and reports; the modal holds
- *  the state, so the text is still there after a review. */
+ *  the state, so the text is still there after a review.
+ *
+ *  It is laid out by its own width (`@lg`: 512px), not the screen's. Wide, as in the
+ *  modal on a computer, it takes two columns: the file and the two fields at the left, the
+ *  text at the right, as tall as them, so the whole form fits a short window without
+ *  scrolling. Narrow, as on a phone, it is one column in the order of the page. */
 export function TextSource({
   tracks,
   text,
@@ -71,12 +76,15 @@ export function TextSource({
   const empty = length === 0;
 
   return (
-    <div className="flex flex-col gap-3">
-      <p role="status" className="text-sm leading-snug text-text-secondary">
+    <div className="@container flex flex-col gap-3">
+      {/* In two columns the file's box and the text's own hint already say it: it is kept for
+          screen readers only, and its line goes to the text. */}
+      <p role="status" className="text-sm leading-snug text-text-secondary @lg:sr-only">
         {busy ? TEXT_READING_STATUS : TEXT_PICK_STATUS}
       </p>
 
-      <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
+      <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3 @lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-3 @lg:col-start-1 @lg:row-start-1">
         {/* A file dropped here is read like a picked one. */}
         <div
           onDragOver={(e) => e.preventDefault()}
@@ -87,7 +95,8 @@ export function TextSource({
           }}
           className="flex items-center gap-3 border-2 border-dashed border-accent-strong bg-bg-elevated px-3 py-2.5"
         >
-          <span className="relative flex size-10 shrink-0 items-center justify-center text-text-muted">
+          {/* The column is too narrow for it next to the button. */}
+          <span className="relative flex size-10 shrink-0 items-center justify-center text-text-muted @lg:hidden">
             {readingFile ? <PixelLoader /> : <PixelIcon name="page" scale={2} />}
           </span>
           <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
@@ -115,8 +124,10 @@ export function TextSource({
             {fileError}
           </p>
         )}
+        </div>
 
-        <div className="flex flex-col gap-1">
+        {/* In two columns the text is as tall as the file and the fields together. */}
+        <div className="flex min-w-0 flex-col gap-1 @lg:col-start-2 @lg:row-span-2 @lg:row-start-1">
           <textarea
             value={text}
             onChange={(e) => onText(e.target.value)}
@@ -124,7 +135,7 @@ export function TextSource({
             aria-label="Texto de la reunión"
             aria-describedby={`${countId} ${privacyId}`}
             placeholder={TEXT_PLACEHOLDER}
-            className="pixel-input max-h-56 min-h-28 w-full resize-y px-2.5 py-1.5 text-sm leading-snug"
+            className="pixel-input max-h-56 min-h-28 w-full resize-y px-2.5 py-1.5 text-sm leading-snug @lg:max-h-none @lg:flex-1 @lg:resize-none"
           />
           <p id={countId} className={`text-xs ${over ? "text-danger" : "text-text-muted"}`}>
             {number.format(length)} / {number.format(MAX_IMPORT_CHARS)} caracteres
@@ -132,8 +143,8 @@ export function TextSource({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-x-3 gap-y-2">
-          <label className="flex min-w-0 flex-1 basis-36 flex-col gap-1 text-xs text-text-secondary">
+        <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-2 @lg:col-start-1 @lg:row-start-2 @lg:flex-col @lg:flex-nowrap">
+          <label className="flex min-w-0 flex-1 basis-36 flex-col gap-1 text-xs text-text-secondary @lg:flex-none @lg:basis-auto">
             Track destino
             <select
               value={trackId ?? ""}
@@ -148,7 +159,7 @@ export function TextSource({
               ))}
             </select>
           </label>
-          <label className="flex min-w-0 flex-[1.4] basis-52 flex-col gap-1 text-xs text-text-secondary">
+          <label className="flex min-w-0 flex-[1.4] basis-52 flex-col gap-1 text-xs text-text-secondary @lg:flex-none @lg:basis-auto">
             Solo tareas de:
             <input
               type="text"
@@ -167,7 +178,8 @@ export function TextSource({
         {TEXT_PRIVACY}
       </p>
 
-      {/* Stays at the bottom of the modal, which scrolls: on a phone the form is taller than the screen.
+      {/* Stays at the bottom of the modal, which scrolls: on a phone, and in a very short
+          window, the form is taller than the screen.
           The negative offsets cover the padding of the modal's scroll area, as in the review. */}
       <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-2.5 border-t-2 border-border bg-black px-3 pt-3 pb-4">
         {children}

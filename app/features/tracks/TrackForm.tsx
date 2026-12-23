@@ -202,7 +202,8 @@ export function TrackForm({ existing }: TrackFormProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    // The scroll margin keeps the focused field above the actions, which cover the end of the form.
+    <div className="flex flex-col gap-4 **:scroll-mb-24">
       {/* Name + Icon */}
       <div className="flex gap-2">
         <div className="relative shrink-0">
@@ -395,8 +396,11 @@ export function TrackForm({ existing }: TrackFormProps) {
         </div>
       )}
 
-      {/* Actions. They wrap: with a long track name, the archive question takes its own row. */}
-      <div className="flex flex-wrap items-center gap-3 pt-1 pr-1 pb-1">
+      {/* Actions. They stay at the bottom of the modal, which scrolls when the window is short,
+          so the main one is always at hand (the negative offsets cover the padding of the modal's
+          scroll area, as in the scanner). They wrap: with a long track name, the archive question
+          takes its own row. */}
+      <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap items-center gap-3 border-t-2 border-border bg-black px-3 pt-3 pb-4">
         <button
           onClick={handleSave}
           disabled={!name.trim() || !iconValid || busy}

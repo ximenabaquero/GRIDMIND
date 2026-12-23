@@ -10,6 +10,9 @@ interface ModalProps {
   title?: string;
   /** A picture before the title (a track's icon, a tile). Decorative. */
   titleIcon?: React.ReactNode;
+  /** From `sm` up, half as wide again (672px, not 448): for a form that lays its fields in
+   *  two columns to fit a short window. On a phone every modal is as wide as the screen. */
+  wide?: boolean;
 }
 
 /** Whether `field` is a text field with something typed that closing the modal would lose:
@@ -35,7 +38,7 @@ function getFocusables(panel: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Modal({ open, onClose, children, title, titleIcon }: ModalProps) {
+export function Modal({ open, onClose, children, title, titleIcon, wide = false }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const titleId = useId();
@@ -129,7 +132,10 @@ export function Modal({ open, onClose, children, title, titleIcon }: ModalProps)
             dragSnapToOrigin
             dragMomentum={false}
             onDragEnd={(_, info) => { if (info.offset.y > 80) onClose(); }}
-            className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md z-50 flex flex-col max-h-[90dvh]"
+            className={`fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 z-50 flex flex-col max-h-[90dvh] ${
+              // The wide one keeps the phone's 16px from the edges of a window narrower than it.
+              wide ? "sm:w-[calc(100%-2rem)] sm:max-w-2xl" : "sm:w-full sm:max-w-md"
+            }`}
           >
             {/* Swipe-down handle — mobile only, initiates drag */}
             <div

@@ -53,6 +53,14 @@ describe("countImportText", () => {
 });
 
 describe("TextSource", () => {
+  it("keeps the order of the page whatever its width: the file, the text, where and whose, what is sent, the button", () => {
+    const html = render({ text: "Enviar el informe", fileError: "Ese archivo pesa más de 2 MB." });
+    const order = ['type="file"', 'role="alert"', "<textarea", "caracteres", "Track destino", "Solo tareas de:", TEXT_PRIVACY, EXTRACT_BUTTON];
+    const places = order.map((piece) => html.indexOf(piece));
+    expect(places.every((place) => place > -1)).toBe(true);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
   it("offers a file, a box for the text, the track, the person and the button", () => {
     const html = render();
     expect(html).toContain(TEXT_PICK_STATUS);

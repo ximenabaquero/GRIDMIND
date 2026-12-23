@@ -71,6 +71,7 @@ export function ModalController() {
         onClose={requestCloseModal}
         title="Escanear tareas"
         titleIcon={<PixelTile name="camera" />}
+        wide
       >
         {modal?.kind === "scanTasks" && <ScanTasksModal />}
       </Modal>
