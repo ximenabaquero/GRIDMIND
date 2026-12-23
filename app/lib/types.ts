@@ -19,12 +19,25 @@ export interface SessionModeConfig {
   minDuration?: number;    // seconds (optional minimum)
 }
 
+/** A task "en bucle": its track gets one on each of `days`, every week. The tasks
+ *  themselves are ordinary items of each day's checklist: see app/lib/repeats.ts. */
+export interface RepeatRule {
+  id: string;
+  text: string;
+  days: number[];    // 0=Mon … 6=Sun, in order
+  start: string;     // "YYYY-MM-DD": the first day it gives a task
+  skips?: string[];  // days whose task the user took away: it isn't given again
+  was?: string[];    // texts it had before: a task still called that takes the new one
+}
+
 export interface TrackConfig {
   kind: "task-based" | "session-based";
   reflectionLevel: ReflectionLevel;  // "none", "optional", or "required"
   reflectionFields: ReflectionFields;
   taskMode?: TaskModeConfig;
   sessionMode?: SessionModeConfig;
+  repeats?: RepeatRule[];            // task-based tracks only
+  image?: string;                    // the user's own picture as the icon: a small PNG as a data URL (app/lib/trackImage.ts)
 }
 
 export type TrackType = "practice" | "habit" | "effort";
@@ -46,11 +59,29 @@ export interface Track {
 
 export type CellStatus = "empty" | "in-progress" | "done" | "ghost";
 
+/** A file attached to a task. The file itself is in the S3 bucket, under `key`: the task
+ *  only keeps where it is and what to call it (see app/lib/taskFiles.ts). */
+export interface TaskFile {
+  id: string;
+  /** Its name, as the user reads it. */
+  name: string;
+  /** Bytes. */
+  size: number;
+  /** Its media type ("application/pdf"). */
+  type: string;
+  /** Where it is in the bucket: "u/<user id>/<file id>/<name>". */
+  key: string;
+  /** When it was attached (ms). */
+  at: number;
+}
+
 export interface Item {
   id: string;
   text: string;
   done: boolean;
   completedAt?: number;
+  /** The files attached to it, if any. */
+  files?: TaskFile[];
 }
 
 /** Back-compat alias: older code refers to checklist items as "Task". */

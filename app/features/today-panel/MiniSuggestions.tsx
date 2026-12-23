@@ -56,7 +56,7 @@ export function MiniSuggestions({ suggestions, cells, todayKey, rescheduling }: 
             >
               <p id={textId} className="min-w-0 flex-1 break-words text-xs leading-4 text-text-secondary">
                 <span aria-hidden="true">
-                  <TrackIcon emoji={words.icon} size={16} />{" "}
+                  <TrackIcon emoji={words.icon} image={words.image} size={16} />{" "}
                 </span>
                 <span className="font-bold text-text-primary">{words.lead}</span>: {words.text}
               </p>

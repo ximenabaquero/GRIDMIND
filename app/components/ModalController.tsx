@@ -22,7 +22,7 @@ export function ModalController() {
         open={modal?.kind === "activity"}
         onClose={requestCloseModal}
         title={modal?.kind === "activity" ? modal.track.name : undefined}
-        titleIcon={modal?.kind === "activity" ? <TrackIcon emoji={modal.track.icon} /> : undefined}
+        titleIcon={modal?.kind === "activity" ? <TrackIcon track={modal.track} /> : undefined}
       >
         {modal?.kind === "activity" && (
           <ActivityModal key={modal.cell.id} track={modal.track} cell={modal.cell} />
@@ -48,7 +48,7 @@ export function ModalController() {
         open={modal?.kind === "trackTasks"}
         onClose={closeModal}
         title={modal?.kind === "trackTasks" ? modal.track.name : undefined}
-        titleIcon={modal?.kind === "trackTasks" ? <TrackIcon emoji={modal.track.icon} /> : undefined}
+        titleIcon={modal?.kind === "trackTasks" ? <TrackIcon track={modal.track} /> : undefined}
       >
         {modal?.kind === "trackTasks" && (
           <TrackTasksModal track={modal.track} weekId={modal.weekId} />

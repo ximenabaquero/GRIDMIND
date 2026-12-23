@@ -2,12 +2,20 @@
 import { useState, KeyboardEvent } from "react";
 import type { Track, Task } from "@/app/lib/types";
 import { DAY_ABBR, DAY_NAMES } from "@/app/features/calendar/dateLabels";
+import { isTaskTrack, repeatOf, repeatsOf } from "@/app/lib/repeats";
 import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
+import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { nanoid } from "@/app/lib/nanoid";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { FilesButton, TaskFiles } from "@/app/features/task-files/TaskFiles";
+import { keepsFiles } from "@/app/features/task-files/fileActions";
+import { RepeatForm } from "./RepeatForm";
+import { RepeatSection } from "./RepeatSection";
+import { changeRepeat, startRepeat } from "./repeatActions";
+import { describeDays } from "./repeatLabels";
 
 /** The ✓ and ✕ of each task: a comfortable size to tap on touch screens. */
 const iconButtonClass =
@@ -18,14 +26,31 @@ interface TrackTasksModalProps {
   weekId: string;
 }
 
-export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
+export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps) {
   const { cells, saveTasks } = useGridStore();
   const { closeModal, openEditTrackModal } = useUIStore();
+  // The track as it is now: its tasks "en bucle" change while this modal is open.
+  const track = useTrackStore((s) => s.tracks.find((t) => t.id === opened.id)) ?? opened;
+  const canRepeat = isTaskTrack(track);
+  const rules = repeatsOf(track);
+  /** The rule a task belongs to: the one that gave it, or the one made from it. */
+  const ruleOf = (task: Task, dayIndex: number) => {
+    const from = repeatOf(task.id);
+    return (
+      rules.find((rule) => rule.id === from?.ruleId) ??
+      // The one made from it is called as the rule is, or as the rule was before a change.
+      rules.find((rule) => (rule.text === task.text || rule.was?.includes(task.text)) && rule.days.includes(dayIndex))
+    );
+  };
 
   const [addingDay, setAddingDay] = useState<number | null>(null);
   const [inputText, setInputText] = useState("");
   const [editingTask, setEditingTask] = useState<{ dayIndex: number; taskId: string } | null>(null);
   const [editText, setEditText] = useState("");
+  // The task whose days are being picked, to put it "en bucle" or to change its rule.
+  const [repeating, setRepeating] = useState<{ dayIndex: number; taskId: string } | null>(null);
+  // The task whose files are open.
+  const [filesFor, setFilesFor] = useState<{ dayIndex: number; taskId: string } | null>(null);
 
   const getTasksForDay = (dayIndex: number): Task[] => {
     const id = `${track.id}_${weekId}_${dayIndex}`;
@@ -45,6 +70,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   const removeTask = async (dayIndex: number, taskId: string) => {
     try {
       const tasks = getTasksForDay(dayIndex);
+      if (keepsFiles(tasks.find((t) => t.id === taskId))) return;
       const updated = tasks.filter((t) => t.id !== taskId);
       await saveTasks(track.id, dayIndex, updated);
     } catch {
@@ -55,6 +81,16 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   const startEdit = (dayIndex: number, task: Task) => {
     setEditingTask({ dayIndex, taskId: task.id });
     setEditText(task.text);
+  };
+
+  /** Another text for a task, with a toast if it can't be saved. */
+  const renameTask = async (dayIndex: number, taskId: string, text: string) => {
+    try {
+      const updated = getTasksForDay(dayIndex).map((t) => (t.id === taskId ? { ...t, text } : t));
+      await saveTasks(track.id, dayIndex, updated);
+    } catch {
+      toast.error(SAVE_TASKS_ERROR);
+    }
   };
 
   const saveEdit = async () => {
@@ -124,7 +160,9 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    // What is scrolled into view stops above the fixed foot, which is taller on a phone
+    // (its two buttons, one over the other).
+    <div className="flex flex-col gap-4 **:scroll-mb-24 max-sm:**:scroll-mb-40">
       {/* Summary */}
       {totalCount > 0 ? (
         <p className="text-xs text-text-secondary">
@@ -135,8 +173,10 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
         <p className="text-xs text-text-secondary">Aún no hay tareas esta semana.</p>
       )}
 
+      {canRepeat && <RepeatSection track={track} />}
+
       {/* Days with tasks */}
-      <div className="flex flex-col gap-4 max-h-[60vh] overflow-y-auto -m-1 p-1">
+      <div className="flex flex-col gap-4">
         {daysWithTasks.length === 0 && addingDay === null && (
           <p className="text-sm text-text-secondary py-4">
             <span aria-hidden="true" className="text-accent">* </span>
@@ -158,8 +198,14 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
 
               {tasks.length > 0 && (
                 <ul className="flex flex-col gap-1 mb-2">
-                  {tasks.map((task) => (
-                    <li key={task.id} className="flex items-center gap-1">
+                  {tasks.map((task) => {
+                    const rule = canRepeat ? ruleOf(task, dayIndex) : undefined;
+                    const isRepeating = repeating?.dayIndex === dayIndex && repeating.taskId === task.id;
+                    const showsFiles = filesFor?.dayIndex === dayIndex && filesFor.taskId === task.id;
+                    const cell = cells[`${track.id}_${weekId}_${dayIndex}`];
+                    return (
+                    <li key={task.id}>
+                      <div className="flex items-center gap-1">
                       {editingTask?.dayIndex === dayIndex && editingTask?.taskId === task.id ? (
                         <>
                           <div className="shrink-0 w-7 pointer-coarse:w-10" />
@@ -204,6 +250,35 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                           >
                             {task.text}
                           </span>
+                          {canRepeat && (
+                            <button
+                              onClick={() => setRepeating(isRepeating ? null : { dayIndex, taskId: task.id })}
+                              aria-expanded={isRepeating}
+                              aria-label={
+                                rule
+                                  ? `En bucle, ${describeDays(rule.days)}: cambiar «${task.text}»`
+                                  : `Repetir «${task.text}»`
+                              }
+                              title={rule ? `En bucle: ${describeDays(rule.days)}` : "Repetir cada semana"}
+                              data-repeat-toggle={rule ? "on" : "off"}
+                              // Lit, it also has a frame: the two colours alone are hard to tell apart.
+                              className={`${iconButtonClass} hover:bg-dim ${
+                                rule
+                                  ? "text-accent shadow-[inset_0_0_0_2px_var(--accent)]"
+                                  : "text-text-muted hover:text-text-primary"
+                              }`}
+                            >
+                              <PixelIcon name="repeat" />
+                            </button>
+                          )}
+                          {cell && (
+                            <FilesButton
+                              item={task}
+                              open={showsFiles}
+                              onToggle={() => setFilesFor(showsFiles ? null : { dayIndex, taskId: task.id })}
+                              className={iconButtonClass}
+                            />
+                          )}
                           <button
                             onClick={() => removeTask(dayIndex, task.id)}
                             className={`${iconButtonClass} text-text-muted hover:text-danger hover:bg-dim`}
@@ -213,8 +288,36 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                           </button>
                         </>
                       )}
+                      </div>
+                      {isRepeating && (
+                        <div className="mt-1 mb-2 ml-7 pointer-coarse:ml-0">
+                          <RepeatForm
+                            // A task or a rule renamed meanwhile opens the form again with what it is now.
+                            key={rule ? `${rule.text}/${rule.days.join("")}` : task.text}
+                            title={rule ? `Cambiar «${rule.text}»` : `Repetir «${task.text}» cada semana`}
+                            initial={rule ? { text: rule.text, days: rule.days } : { text: task.text, days: [dayIndex] }}
+                            onSave={async (draft) => {
+                              const ok = rule
+                                ? await changeRepeat(track.id, rule.id, draft)
+                                : await startRepeat(track, draft, { weekId, dayIndex });
+                              if (!ok) return false;
+                              // The task it was made from stands for the one of its day: it takes the rule's text.
+                              if (!rule && draft.text !== task.text) await renameTask(dayIndex, task.id, draft.text);
+                              setRepeating(null);
+                              return true;
+                            }}
+                            onCancel={() => setRepeating(null)}
+                          />
+                        </div>
+                      )}
+                      {showsFiles && cell && (
+                        <div className="mt-1 mb-2 ml-7 pointer-coarse:ml-0">
+                          <TaskFiles cell={cell} item={task} />
+                        </div>
+                      )}
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
 
@@ -270,8 +373,8 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
         </div>
       )}
 
-      {/* Footer */}
-      <div className="flex flex-wrap gap-3 pt-3 pr-1 pb-1 border-t-2 border-border">
+      {/* Footer: stays in sight while the days scroll under it. */}
+      <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-3 border-t-2 border-border bg-black px-3 pt-3 pb-4">
         <button
           onClick={() => { closeModal(); setTimeout(() => openEditTrackModal(track), 50); }}
           className="pixel-btn pixel-btn-quiet pixel-brackets flex-[1_1_auto]"

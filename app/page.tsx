@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useUIStore } from "@/app/store/uiStore";
+import { startRepeatSync } from "@/app/store/repeatSync";
 import { ExportButton } from "@/app/features/export/ExportButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
 import { Dashboard, HudStats } from "@/app/features/dashboard/Dashboard";
@@ -20,6 +21,9 @@ const VIEWS: { id: View; label: string }[] = [
 export default function Home() {
   const { openAddTrackModal, openScanTasksModal } = useUIStore();
   const [view, setView] = useState<View>("grid");
+
+  // The tasks "en bucle": each day gets its own, in the grid and in the calendar.
+  useEffect(() => startRepeatSync(), []);
 
   // The view toggle, as a menu: the cursor marks the view shown. Each view draws it at the
   // start of its own header row, next to its dates, so the grid starts one row higher.

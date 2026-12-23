@@ -1,3 +1,4 @@
+import { imageOf } from "@/app/lib/trackImage";
 import { computeBossPct, computeBossWeek, isTrackInBossWeek } from "@/app/lib/bossResults";
 import { BOSS_VICTORY_PCT } from "@/app/lib/bossTiers";
 import type { Boss, Cell, Track } from "@/app/lib/types";
@@ -195,6 +196,8 @@ const weeksWords = (weeks: number) => (weeks === 1 ? "1 semana" : `${weeks} sema
 export interface SuggestionWords {
   /** An emoji that goes before it: the track's, or the boss's. */
   icon: string;
+  /** The track's own picture, when it has one, to draw in place of the emoji. */
+  image?: string;
   /** What it is about, said first: "Gym". */
   lead: string;
   /** The rest of the sentence, after "lead: ". */
@@ -211,6 +214,7 @@ export function describeSuggestion(suggestion: Suggestion, todayKey: string): Su
       const day = dayWords(suggestion.toDate, todayKey);
       return {
         icon: track.icon,
+        image: imageOf(track),
         lead: track.name,
         text: `${one ? "1 tarea atrasada" : `${suggestion.tasks.length} tareas atrasadas`}. Su próximo día libre es ${day.name}.`,
         action: `${one ? "Pasarla" : "Pasarlas"} ${day.to}`,
@@ -219,6 +223,7 @@ export function describeSuggestion(suggestion: Suggestion, todayKey: string): Su
     case "streak":
       return {
         icon: track.icon,
+        image: imageOf(track),
         lead: track.name,
         text: `completa hoy o se corta tu racha de ${weeksWords(suggestion.weeks)}.`,
         action: "Abrir hoy",

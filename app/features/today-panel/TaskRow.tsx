@@ -4,7 +4,9 @@ import { PixelCheck } from "@/app/components/pixel/PixelCheck";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { formatDayAndMonth } from "@/app/features/calendar/dateLabels";
+import { FilesButton, TaskFiles } from "@/app/features/task-files/TaskFiles";
 import { removeTask, renameTask, toggleTask, useTaskMoves } from "./panelActions";
+import { mayToggle } from "./toggleGuard";
 import { addDays, formatOverdueDay } from "./panelTasks";
 import type { PanelTask } from "./panelTasks";
 import { checkButtonClass, iconButtonClass, inputClass, moveButtonClass } from "./panelStyles";
@@ -33,6 +35,7 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
   // The text being typed while the task is edited. `returned`: it couldn't be saved and
   // came back by itself.
   const [draft, setDraft] = useState<{ text: string; returned?: boolean } | null>(null);
+  const [showsFiles, setShowsFiles] = useState(false);
   const isDragged = useTaskMoves((s) => s.dragged?.item.id === item.id && s.dragged.cell.id === task.cell.id);
   const { startDrag, endDrag } = useTaskMoves.getState();
   // A touch screen can't drag it (and neither can the keyboard): Hoy and Mañana do it.
@@ -82,9 +85,14 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
         {/* The "[ ]" stays small; the button around it is what gets tapped. */}
         <button
           type="button"
-          onClick={() => void toggleTask(task)}
+          onClick={(e) => {
+            // Not the second click of a double click: by then another task is under the pointer.
+            if (mayToggle(e.timeStamp)) void toggleTask(task);
+          }}
+          // While its text is being typed: checking it moves the row, and what was typed would be lost.
+          disabled={draft !== null}
           aria-label={item.done ? `Desmarcar: ${item.text}` : `Marcar como hecha: ${item.text}`}
-          className={`${checkButtonClass} hover:bg-dim`}
+          className={`${checkButtonClass} hover:bg-dim disabled:opacity-40`}
         >
           <PixelCheck checked={item.done} color={track.color} />
         </button>
@@ -97,7 +105,7 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
             title={track.name}
             className="col-start-2 row-start-1 row-span-3 flex shrink-0 self-start pointer-coarse:row-span-1 pointer-coarse:row-start-1"
           >
-            <TrackIcon emoji={track.icon} />
+            <TrackIcon track={track} />
           </span>
           <span className="sr-only">{track.name}:</span>
           <span
@@ -152,6 +160,12 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
               </button>
             )}
             <span className="flex-1" />
+            <FilesButton
+              item={item}
+              open={showsFiles}
+              onToggle={() => setShowsFiles(!showsFiles)}
+              className={iconButtonClass}
+            />
             <button
               type="button"
               onClick={() => setDraft({ text: item.text })}
@@ -169,6 +183,12 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
               <PixelIcon name="close" />
             </button>
           </div>
+
+          {showsFiles && (
+            <div className="col-span-3 col-start-1 row-start-4 mt-1.5 mb-1">
+              <TaskFiles cell={task.cell} item={item} />
+            </div>
+          )}
         </>
       ) : (
         <div className="col-span-2 col-start-2 row-start-1 flex items-center gap-1.5">

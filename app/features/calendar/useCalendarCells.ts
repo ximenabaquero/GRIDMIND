@@ -4,6 +4,8 @@ import type { Cell, Track, Task, CellStatus } from "@/app/lib/types";
 import { getWeekIdUTC, getWeekDates } from "@/app/lib/types";
 import { getCellsForWeeks } from "@/app/db/queries/cells";
 import { changedCells, overlayCells } from "@/app/lib/cellOverlay";
+import { projectCells } from "@/app/lib/repeats";
+import { getTodayLocal } from "@/app/lib/today";
 import { useTrackStore } from "@/app/store/trackStore";
 import { getUnsavedCells, useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
@@ -149,10 +151,14 @@ export function useCalendarCells(year: number, month: number) {
     []
   );
 
-  const { dayTaskMap, dayStatusMap } = useMemo(
-    () => buildDayMaps(monthCells ? Object.values(monthCells.cells) : [], tracks),
-    [monthCells, tracks]
-  );
+  const todayKey = getTodayLocal().dateKey;
+  const { dayTaskMap, dayStatusMap } = useMemo(() => {
+    if (!monthCells) return buildDayMaps([], tracks);
+    // The days to come show their tasks "en bucle", which aren't stored yet: a day is
+    // with its first change, and DayModal saves the list it was given (app/lib/repeats.ts).
+    const cells = projectCells(monthCells.cells, tracks, monthCells.weekIds, todayKey);
+    return buildDayMaps(Object.values(cells), tracks);
+  }, [monthCells, tracks, todayKey]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 

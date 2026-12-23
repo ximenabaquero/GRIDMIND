@@ -55,7 +55,7 @@ export function ActiveSessionNotice({
           {session.isPaused ? "Ya tienes una sesión en pausa" : "Ya tienes una sesión en curso"}:{" "}
           {track ? (
             <>
-              <TrackIcon emoji={track.icon} size={16} /> {track.name} · {where}
+              <TrackIcon track={track} size={16} /> {track.name} · {where}
             </>
           ) : (
             where

@@ -8,6 +8,7 @@ import { DAY_ABBREVIATIONS } from "@/app/features/grid/gridLabels";
 import { useTrackStore } from "@/app/store/trackStore";
 import { MAX_ORDER_TASKS, MIN_ORDER_TASKS } from "./orderDay/orderPayload";
 import { tasksToDo } from "./orderList";
+import { DoneTasks } from "./DoneTasks";
 import { MiniSuggestions } from "./MiniSuggestions";
 import { OrderInfo } from "./OrderInfo";
 import { moveTask, usePanelMemory, useTaskMoves } from "./panelActions";
@@ -205,7 +206,22 @@ export function TodayPanel({ streaks, extra }: TodayPanelProps) {
                 {today.length === 0 ? (
                   <p className="text-xs leading-4 text-text-secondary">Aún no hay tareas para hoy.</p>
                 ) : (
-                  <ul className="flex flex-col gap-1">{today.map((task) => rowOf(task))}</ul>
+                  <>
+                    {/* The ones still to do. The done ones wait under them, as green lines. */}
+                    {doneToday < today.length ? (
+                      <ul data-today-to-do className="flex flex-col gap-1">
+                        {today.filter((task) => !task.item.done).map((task) => rowOf(task))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs leading-4 text-text-secondary">Hoy no queda nada por hacer.</p>
+                    )}
+                    {/* Gone with the last done task, so the next one starts folded again. */}
+                    {doneToday > 0 && (
+                      <DoneTasks count={doneToday}>
+                        {today.filter((task) => task.item.done).map((task) => rowOf(task))}
+                      </DoneTasks>
+                    )}
+                  </>
                 )}
               </div>
 

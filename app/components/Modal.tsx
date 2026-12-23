@@ -88,6 +88,13 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false 
       if (focusables.length === 0) { e.preventDefault(); return; }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
+      // The focus is outside (what had it was taken off the screen): Tab brings it back in,
+      // instead of walking through the page behind the window.
+      if (!p.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+        return;
+      }
       if (e.shiftKey) {
         if (document.activeElement === first) { e.preventDefault(); last.focus(); }
       } else {
