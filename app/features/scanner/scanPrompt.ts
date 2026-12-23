@@ -30,7 +30,7 @@ function addDays(dateKey: string, days: number): string {
 }
 
 /** The days around today, one per line: models get weekday arithmetic wrong. */
-function nearbyDays(todayLocal: string): string {
+export function nearbyDays(todayLocal: string): string {
   return Array.from({ length: 22 }, (_, i) => {
     const dateKey = addDays(todayLocal, i - 7);
     return `${DAY_NAMES[getDayIndexUTC(...parseDateKey(dateKey))]} ${dateKey}`;

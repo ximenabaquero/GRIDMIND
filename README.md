@@ -68,6 +68,16 @@ hosting. Sin ella, el resto de la app funciona igual. La API de Claude se paga p
 plan gratuito: la cuenta necesita saldo. Según su documentación, Anthropic no usa las imágenes
 enviadas a la API para entrenar sus modelos.
 
+El mismo botón tiene una segunda pestaña, «Word / Texto», para sacar las tareas de la minuta o la
+transcripción de una reunión: un `.docx`, un `.txt` o un `.md` de hasta 2 MB, o el texto pegado. El
+archivo se lee en el navegador (los `.docx`, con [`mammoth`](https://github.com/mwilliamson/mammoth.js))
+y nunca sale del dispositivo. Solo cuando pulsas «Extraer tareas» se envía a `app/api/import-tasks`
+el texto que ves en el cuadro (como máximo los primeros 25.000 caracteres), con los nombres de los
+tracks y, si lo escribiste, el nombre de «Solo tareas de:». Claude devuelve solo las tareas
+concretas, hasta 20 por lectura (cada respuesta está limitada a 1.200 tokens), y pasan por la misma
+revisión y el mismo aviso de repetidas que las de una foto. El track destino y ese nombre se
+recuerdan en el dispositivo (`localStorage`); el texto no se guarda.
+
 El botón «Ordenar día con Claude» del panel «Hoy y Pendientes» usa la misma clave y el mismo modelo. Solo
 cuando lo pulsas, envía a `app/api/order-day` el texto de tus tareas sin hacer de hoy y de los días
 pasados, con el nombre de su track, y Claude devuelve un orden sugerido con una razón corta para

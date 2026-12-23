@@ -39,8 +39,8 @@ export default function Home() {
               <ExportButton />
               <button
                 onClick={openScanTasksModal}
-                aria-label="Escanear tareas desde foto"
-                title="Escanear tareas desde foto"
+                aria-label="Escanear tareas desde foto, Word o texto"
+                title="Escanear tareas desde foto, Word o texto"
                 className="pixel-btn pixel-btn-quiet max-md:w-10 max-md:px-0 md:px-2 md:pixel-brackets"
               >
                 <PixelIcon name="camera" />
