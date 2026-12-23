@@ -57,8 +57,8 @@ Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Projec
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
-| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos y para «Ordenar día con Claude» |
-| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que usan esas dos funciones; por defecto, `claude-haiku-4-5-20251001` |
+| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos, para «Ordenar día con Claude» y para el informe semanal del jefe |
+| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que usan esas funciones; por defecto, `claude-haiku-4-5-20251001` |
 
 El botón de la cámara del encabezado envía la foto de un cuaderno o un pantallazo, con los nombres
 de los tracks, a `app/api/scan-tasks`, que la lee con Claude (la API de Anthropic) y devuelve las
@@ -83,6 +83,14 @@ cuando lo pulsas, envía a `app/api/order-day` el texto de tus tareas sin hacer 
 pasados, con el nombre de su track, y Claude devuelve un orden sugerido con una razón corta para
 cada una. Nunca se llama solo (ni al cargar la página ni al editar tareas) y cada respuesta está
 limitada a 600 tokens.
+
+El botón «Pedir informe a Claude» de la ventana «Batalla semanal» (el resultado de una semana ya
+terminada; se vuelve a abrir con «Ver batalla» al navegar a esa semana) usa la misma clave y el
+mismo modelo. Solo cuando lo pulsas, envía a `app/api/week-review` los nombres de tus tracks y los
+números de esa semana: días hechos, metas, rachas y, si el gimnasio está conectado, su resumen.
+**No envía el texto de tus tareas.** Claude devuelve qué salió mejor, qué se cayó, un ajuste para
+la semana siguiente y una frase del jefe. Se pide una sola vez por semana: el informe queda guardado
+en ese dispositivo (`localStorage`), y cada respuesta está limitada a 400 tokens.
 
 Las otras dos variables, las de Supabase, son públicas:
 
@@ -194,16 +202,30 @@ Notas:
   filtros que hace el cliente.
 - Una celda solo puede apuntar a un track del mismo usuario (clave foránea `(user_id, track_id)`).
 
+### Gimnasio (opcional)
+
+La tarjeta «Gimnasio» de la página principal muestra cómo va la semana de entrenos: días frente a
+la meta, racha de semanas, volumen y récords. Esos datos no son de GridMind: los escribe el
+[gym tracker](https://github.com/ximenabaquero/gym-tracker) en la tabla **`gym_week_summaries`**
+cuando comparte este mismo proyecto de Supabase, con una fila por usuario y semana. GridMind solo
+la **lee** (`app/db/queries/gymSummaries.ts`), con la sesión del usuario y su misma RLS, y no guarda
+ninguna copia. El SQL que crea esa tabla vive en el repositorio del gym tracker, no en este.
+
+- Si la tabla no existe, la tarjeta no se dibuja y el resto de la app funciona igual (en la consola
+  del navegador queda un 404 de esa lectura; es inofensivo).
+- Si existe y aún no hay filas de esa cuenta, la tarjeta indica cómo sincronizar.
+- Las dos apps cortan la semana en el lunes del calendario local, así que hablan de los mismos días.
+
 ## Estructura
 
 ```
 app/
   components/      UI compartida: Modal, ModalController, Toaster, AuthGate,
                    ServiceWorkerRegister
-  features/        Módulos por dominio: grid, activity, boss, calendar, dashboard, tasks, tracks
-  store/           Stores de Zustand: gridStore, trackStore, uiStore, bossStore,
+  features/        Módulos por dominio: grid, activity, boss, calendar, dashboard, gym, tasks, tracks
+  store/           Stores de Zustand: gridStore, trackStore, uiStore, bossStore, gymStore,
                    activeSessionStore, toastStore
-  db/queries/      Acceso a Supabase (cells, tracks, bossResults, _auth)
+  db/queries/      Acceso a Supabase (cells, tracks, bossResults, gymSummaries, weekReview, _auth)
   lib/             Tipos de dominio y helpers de semana ISO, cliente Supabase, nanoid, rachas,
                    regla de «hecho», resultados del jefe
   offline/         Página sin conexión que muestra el service worker

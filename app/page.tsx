@@ -4,6 +4,7 @@ import { useUIStore } from "@/app/store/uiStore";
 import { ExportButton } from "@/app/features/export/ExportButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
 import { Dashboard, HudStats } from "@/app/features/dashboard/Dashboard";
+import { GymCard } from "@/app/features/gym/GymCard";
 import { CalendarMonth } from "@/app/features/calendar/CalendarMonth";
 import { ModalController } from "@/app/components/ModalController";
 import { GridMindLogo } from "@/app/components/pixel/GridMindLogo";
@@ -61,6 +62,9 @@ export default function Home() {
 
         {/* The weekly boss */}
         <Dashboard />
+
+        {/* The week at the gym, when the gym tracker shares this project */}
+        <GymCard />
 
         {/* View toggle, as a menu: the cursor marks the view shown */}
         <div className="flex items-center gap-3 self-start">
