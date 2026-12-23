@@ -65,7 +65,7 @@ export function TaskActivity({ track, config, cell }: { track: Track; config: Tr
         <TaskReflection track={track} config={config} cell={day} onSave={actions.saveNote} />
       )}
       {/* Always there, so that a screen reader says it when it changes. */}
-      <p role="status" className={hint ? "text-xs text-text-muted" : "sr-only"}>
+      <p role="status" className={hint ? "text-xs text-text-secondary" : "sr-only"}>
         {hint ?? (isDone ? "Día completado" : "")}
       </p>
       <ActionRow

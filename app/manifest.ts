@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 // itself: don't set `metadata.manifest` in app/layout.tsx as well.
 
 /** The app's background (--bg-base in app/globals.css): the app is dark only. */
-const BACKGROUND = "#0D0D0F";
+const BACKGROUND = "#000000";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

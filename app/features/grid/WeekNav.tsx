@@ -2,13 +2,14 @@
 import { getWeekDates, getWeekId } from "@/app/lib/types";
 import { getTodayLocal } from "@/app/lib/today";
 import { DAY_ABBREVIATIONS, formatWeekRange } from "./gridLabels";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface WeekNavProps {
   weekId: string;
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
-  /** Extra controls at the end of the header row (e.g. the mobile Reorder toggle). */
+  /** Extra controls of the header row, after the dates (e.g. the mobile Reorder toggle). */
   actions?: React.ReactNode;
 }
 
@@ -22,75 +23,70 @@ export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavPro
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Header row — one line from 360px up: compact ‹ / › controls on mobile, and no year in
-          the current week. The dates are never cut: if something doesn't fit (a narrower
-          screen, larger text), the badge goes below them, and then the controls. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <div className="flex flex-1 min-w-min flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-3">
-          <h2 className="text-sm font-semibold text-text-primary whitespace-nowrap">
-            {range}
-            <span className={isCurrentWeek ? "hidden sm:inline" : undefined}>{year}</span>
-          </h2>
-          {isCurrentWeek && (
-            <span className="shrink-0 whitespace-nowrap text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-white/8 text-text-secondary">
-              Esta semana
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {!isCurrentWeek && (
-            <button
-              onClick={onToday}
-              className="whitespace-nowrap text-[11px] font-medium px-2 py-1 rounded-full bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors"
-            >
-              Hoy
-            </button>
-          )}
+      {/* Header row: the dates, and the week selector as a menu, "[<] [ESTA SEMANA] [>]".
+          On a phone the selector takes its own line, arrows at the edges, and the extra
+          controls stay next to the dates, which are never cut. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="font-pixel text-base leading-5 text-text-primary whitespace-nowrap">
+          {range}
+          <span className={isCurrentWeek ? "hidden sm:inline" : undefined}>{year}</span>
+        </h2>
+        {actions}
+        <div className="flex items-center justify-between gap-x-2 pr-1 pb-1 max-sm:w-full">
           <button
             onClick={onPrev}
             aria-label="Semana anterior"
             title="Semana anterior"
-            className="whitespace-nowrap text-[11px] font-medium px-2.5 sm:px-2 py-1 rounded-full bg-white/8 hover:bg-white/12 text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
+            className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
           >
-            <span aria-hidden="true" className="sm:hidden">‹</span>
-            <span aria-hidden="true" className="hidden sm:inline">← Anterior</span>
+            <PixelIcon name="arrowRight" className="-scale-x-100" />
           </button>
+          {isCurrentWeek ? (
+            <span className="font-pixel pixel-brackets flex min-h-8 items-center gap-2 px-1 text-base leading-5 text-accent whitespace-nowrap">
+              Esta semana
+            </span>
+          ) : (
+            <button onClick={onToday} className="pixel-btn pixel-btn-sm pixel-btn-primary pixel-brackets">
+              Hoy
+            </button>
+          )}
           <button
             onClick={onNext}
             aria-label="Semana siguiente"
             title="Semana siguiente"
-            className="whitespace-nowrap text-[11px] font-medium px-2.5 sm:px-2 py-1 rounded-full bg-white/8 hover:bg-white/12 text-text-secondary hover:text-text-primary border border-white/10 hover:border-white/20 transition-colors"
+            className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
           >
-            <span aria-hidden="true" className="sm:hidden">›</span>
-            <span aria-hidden="true" className="hidden sm:inline">Siguiente →</span>
+            <PixelIcon name="arrowRight" />
           </button>
-          {actions}
         </div>
       </div>
 
-      {/* Day labels + dates */}
+      {/* Day labels + dates, over the cells of GridRow: the same columns. */}
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="hidden sm:block w-[10px] shrink-0" /> {/* spacer matching drag handle */}
-        <div className="w-11 sm:w-[130px] shrink-0" /> {/* spacer matching track label */}
-        <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5">
+        <div className="w-12 shrink-0 sm:w-auto sm:min-w-0 sm:flex-1" /> {/* spacer matching track label */}
+        <div className="grid flex-1 grid-cols-7 sm:w-[328px] sm:flex-none sm:gap-2">
           {dates.map((date, i) => {
             const isToday =
               isCurrentWeek &&
               getTodayLocal().dayIndex === i; // local time, Mon=0..Sun=6
             return (
-              <div key={i} className={`flex flex-col items-center gap-0.5 rounded-md py-1 ${isToday ? "bg-white/6" : ""}`}>
+              <div
+                key={i}
+                className={`flex flex-col items-center gap-1 py-1.5 ${
+                  isToday ? "pixel-box [--box-fill:var(--accent-shadow)] [--box-frame:var(--accent)]" : ""
+                }`}
+              >
                 <span
-                  className={`text-[11px] font-semibold uppercase tracking-wide leading-none ${
-                    isToday ? "text-violet-300" : "text-text-muted"
+                  className={`text-[11px] uppercase leading-none ${
+                    isToday ? "text-accent-soft" : "text-text-muted"
                   }`}
                 >
                   {DAY_ABBREVIATIONS[i]}
                 </span>
                 <span
-                  className={`text-[12px] leading-none ${
-                    isToday
-                      ? "text-violet-200 font-bold"
-                      : "text-text-muted"
+                  className={`font-pixel text-base leading-4 ${
+                    isToday ? "text-text-primary" : "text-text-secondary"
                   }`}
                 >
                   {date.getUTCDate()}

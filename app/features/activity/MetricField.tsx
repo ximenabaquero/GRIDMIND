@@ -14,7 +14,7 @@ export function MetricField({ label, value, onChange }: MetricFieldProps) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-xs font-medium text-text-muted">
+      <label htmlFor={id} className="text-xs font-bold text-text-secondary">
         {label || "Métrica"}
       </label>
       <input
@@ -24,7 +24,7 @@ export function MetricField({ label, value, onChange }: MetricFieldProps) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Escribe un valor"
-        className="bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder-text-muted outline-none focus:border-violet-500 transition-colors"
+        className="pixel-input px-3 py-2 text-sm"
       />
     </div>
   );

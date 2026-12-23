@@ -1,23 +1,15 @@
 "use client";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, steps } from "framer-motion";
+import { PixelIcon, type PixelIconName } from "@/app/components/pixel/PixelIcon";
 import { useToastStore, type Toast } from "@/app/store/toastStore";
 
-const KIND_STYLES: Record<Toast["kind"], { border: string; badge: string; srLabel: string }> = {
-  error: { border: "border-red-500/25", badge: "bg-red-500/15 text-red-400", srLabel: "Error: " },
-  success: { border: "border-emerald-500/25", badge: "bg-emerald-500/15 text-emerald-400", srLabel: "" },
+const KIND_STYLES: Record<Toast["kind"], { box: string; badge: string; icon: PixelIconName; srLabel: string }> = {
+  error: { box: "pixel-box-danger", badge: "bg-danger text-black", icon: "bang", srLabel: "Error: " },
+  success: { box: "pixel-box-lavender", badge: "bg-accent text-black", icon: "check", srLabel: "" },
 };
 
-function KindIcon({ kind }: { kind: Toast["kind"] }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className="w-3 h-3" aria-hidden="true">
-      {kind === "error" ? (
-        <path d="M8 4.5v4M8 11.25v.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      ) : (
-        <path d="M4 8.5l2.5 2.5L12 5.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      )}
-    </svg>
-  );
-}
+/** In and out in three hard frames (also the slide when another toast leaves). */
+const RETRO = { duration: 0.12, ease: steps(3) };
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
   const styles = KIND_STYLES[toast.kind];
@@ -25,17 +17,17 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 16, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
-      transition={{ type: "spring", stiffness: 400, damping: 32 }}
-      className={`pointer-events-auto flex items-start gap-3 rounded-xl border ${styles.border} bg-bg-elevated/95 backdrop-blur-sm pl-3.5 pr-1.5 py-2.5 shadow-2xl shadow-black/50`}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      transition={RETRO}
+      className={`pixel-box pixel-box-panel ${styles.box} pointer-events-auto flex items-start gap-3 pl-3 pr-1.5 py-2.5 shadow-[4px_4px_0_0_#000000]`}
     >
-      <span className={`mt-[3px] flex w-5 h-5 shrink-0 items-center justify-center rounded-full ${styles.badge}`}>
-        <KindIcon kind={toast.kind} />
+      <span aria-hidden="true" className={`mt-0.5 flex size-6 shrink-0 items-center justify-center ${styles.badge}`}>
+        <PixelIcon name={styles.icon} />
       </span>
       <div className="min-w-0 flex-1 py-0.5">
-        <p className="text-sm leading-snug text-text-primary">
+        <p className="text-sm leading-snug text-text-primary break-words">
           <span className="sr-only">{styles.srLabel}</span>
           {toast.message}
         </p>
@@ -49,11 +41,9 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
         type="button"
         onClick={onDismiss}
         aria-label="Cerrar notificación"
-        className="flex w-8 h-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-white/8 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
+        className="flex size-8 shrink-0 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary pointer-coarse:size-10"
       >
-        <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4" aria-hidden="true">
-          <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <PixelIcon name="close" />
       </button>
     </motion.div>
   );

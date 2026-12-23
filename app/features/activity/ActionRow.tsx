@@ -13,10 +13,12 @@ export interface ActionSpec {
   ref?: Ref<HTMLButtonElement>;
 }
 
+// The main action grows twice as much as the rest; a button that doesn't fit next to the
+// others takes its own line, and a label too long for the line wraps inside its button.
 const variantClass: Record<NonNullable<ActionSpec["variant"]>, string> = {
-  primary: "flex-1 bg-violet-500 text-white hover:bg-violet-600",
-  success: "flex-1 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30",
-  secondary: "only:flex-1 bg-white/5 text-text-muted hover:bg-white/10",
+  primary: "flex-[2_1_auto] pixel-btn-primary",
+  success: "flex-[2_1_auto] pixel-btn-selected",
+  secondary: "flex-[1_1_auto] pixel-btn-quiet",
 };
 
 interface ActionRowProps {
@@ -31,7 +33,7 @@ interface ActionRowProps {
 /** The action buttons at the bottom of the activity modal, main action first. */
 export function ActionRow({ phase, actions }: ActionRowProps) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-3 pr-1 pb-1">
       {actions
         .filter((action): action is ActionSpec => action !== false)
         .map(({ key, label, onClick, variant = "primary", disabled, ref }, index) => (
@@ -40,7 +42,7 @@ export function ActionRow({ phase, actions }: ActionRowProps) {
             ref={ref}
             onClick={onClick}
             disabled={disabled}
-            className={`px-4 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${variantClass[variant]}`}
+            className={`pixel-btn pixel-brackets ${variantClass[variant]}`}
           >
             {label}
           </button>

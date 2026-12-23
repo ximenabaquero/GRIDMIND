@@ -9,7 +9,7 @@ interface PhaseTransitionProps {
   children: ReactNode;
 }
 
-/** Fades the modal's content in when its phase changes (not on first render:
+/** Brings the modal's content in, in three hard frames, when its phase changes (not on first render:
  *  the modal panel has its own entrance). There is no exit animation, so the
  *  new phase replaces the old one at once.
  *  It runs on the Web Animations API with the default fill ("none"): the
@@ -32,7 +32,7 @@ export function PhaseTransition({ phase, className, children }: PhaseTransitionP
         { opacity: 0, transform: "translateY(4px)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: PHASE_TRANSITION_MS, easing: "ease-out" }
+      { duration: PHASE_TRANSITION_MS, easing: "steps(3, end)" }
     );
     return () => animation.cancel();
   }, [phase]);

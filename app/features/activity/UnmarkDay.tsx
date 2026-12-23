@@ -6,6 +6,7 @@ import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { describeRecord } from "./activityLogic";
 import { ConfirmPanel } from "./ConfirmPanel";
+import { PixelGlyph } from "@/app/components/pixel/PixelIcon";
 
 const UNMARK_ERROR = "No se pudo desmarcar el día. Revisa tu conexión e inténtalo de nuevo.";
 
@@ -80,15 +81,17 @@ interface UnmarkDayRowProps {
 /** Below the actions of a completed day: says it is completed, and takes it back. */
 export function UnmarkDayRow({ saving = false, disabled, triggerRef, onUnmark }: UnmarkDayRowProps) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-      <span className="text-xs text-emerald-400">✓ Día completado</span>
+    <div className="flex items-center justify-between gap-2 border-t-2 border-border pt-2">
+      <span className="flex items-center gap-1.5 text-xs text-accent">
+        <PixelGlyph char="✓" icon="check" /> Día completado
+      </span>
       {/* Not `disabled` while saving: it would lose the focus. */}
       <button
         ref={triggerRef}
         onClick={onUnmark}
         disabled={disabled}
         aria-disabled={saving}
-        className="shrink-0 px-2 py-1.5 pointer-coarse:min-h-10 rounded-md text-xs font-medium text-text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        className="shrink-0 px-2 py-1.5 pointer-coarse:min-h-10 text-xs font-bold text-text-secondary underline underline-offset-4 hover:text-danger disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {saving ? "Desmarcando…" : "Desmarcar día"}
       </button>

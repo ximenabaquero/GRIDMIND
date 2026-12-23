@@ -5,7 +5,8 @@ import { normalizeTrackConfig } from "@/app/features/activity/activityLogic";
 import { useUnsavedStore } from "@/app/features/activity/unsavedStore";
 import { addTask, usePanelMemory } from "./panelActions";
 import { cellOn, gridDayOf } from "./panelTasks";
-import { focusRing, inputClass } from "./panelStyles";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { inputClass } from "./panelStyles";
 
 interface QuickAddProps {
   /** The tracks a task can be added to: at least one. */
@@ -49,21 +50,23 @@ export function QuickAdd({ tracks, cells, todayKey }: QuickAddProps) {
 
   return (
     <div className="flex flex-col gap-1.5" data-quick-add>
-      <div className="flex gap-1">
-        <select
-          value={track.id}
-          onChange={(e) => usePanelMemory.setState({ trackId: e.target.value })}
-          aria-label="Track de la tarea"
-          title={track.name}
-          className={`h-9 w-[5.25rem] shrink-0 rounded-md border bg-bg-elevated pl-1.5 text-sm text-text-primary pointer-coarse:h-10 ${focusRing}`}
-          style={{ borderColor: `${track.color}88` }}
-        >
-          {tracks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.icon} {t.name}
-            </option>
-          ))}
-        </select>
+      {/* The track on its own row, then the text and "[ + ]": in one row neither the
+          track's name nor the placeholder fits. Its frame is the track's color. */}
+      <select
+        value={track.id}
+        onChange={(e) => usePanelMemory.setState({ trackId: e.target.value })}
+        aria-label="Track de la tarea"
+        title={track.name}
+        className="pixel-input pixel-select h-9 w-full min-w-0 pl-2 pointer-coarse:h-10"
+        style={{ borderColor: track.color }}
+      >
+        {tracks.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+      <div className="flex gap-2 pr-1 pb-1">
         <input
           ref={inputRef}
           type="text"
@@ -87,13 +90,13 @@ export function QuickAdd({ tracks, cells, todayKey }: QuickAddProps) {
           onClick={add}
           disabled={!text.trim()}
           aria-label={`Agregar tarea a ${track.name}`}
-          className={`h-9 w-9 shrink-0 rounded-md bg-violet-500/20 text-sm font-medium text-violet-300 transition-colors hover:bg-violet-500/30 disabled:opacity-40 disabled:hover:bg-violet-500/20 pointer-coarse:h-10 pointer-coarse:w-10 ${focusRing}`}
+          className="pixel-btn pixel-btn-primary pixel-brackets h-9 min-h-0 shrink-0 gap-1 px-1.5 pointer-coarse:h-10"
         >
-          +
+          <PixelIcon name="plus" />
         </button>
       </div>
       {typed === null && unsaved && (
-        <p className="break-words rounded-md border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[11px] leading-snug text-amber-300">
+        <p className="pixel-box pixel-box-danger break-words px-2 py-1 text-[11px] leading-4 text-text-secondary">
           No se guardó «{unsaved.text}». Agrégala de nuevo.
         </p>
       )}

@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
-import { motion, AnimatePresence, useDragControls } from "framer-motion";
+import { motion, AnimatePresence, steps, useDragControls } from "framer-motion";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface ModalProps {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
   title?: string;
+  /** A picture before the title (a track's icon, a tile). Decorative. */
+  titleIcon?: React.ReactNode;
 }
 
 /** Whether `field` is a text field with something typed that closing the modal would lose:
@@ -19,6 +22,9 @@ export function hasUnsavedText(
   return ["text", "number", "textarea"].includes(type) && value.trim() !== "" && value !== initialValue;
 }
 
+/** Entry and exit in three hard frames, as a menu of a 16-bit game opens: no spring, no blur. */
+const RETRO = { duration: 0.12, ease: steps(3) };
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -29,7 +35,7 @@ function getFocusables(panel: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Modal({ open, onClose, children, title }: ModalProps) {
+export function Modal({ open, onClose, children, title, titleIcon }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const titleId = useId();
@@ -99,9 +105,9 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+            transition={RETRO}
             onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+            className="pixel-dither fixed inset-0 z-40"
           />
 
           {/* Panel */}
@@ -111,10 +117,10 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}
-            initial={{ opacity: 0, y: 16, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 400, damping: 32 }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            transition={RETRO}
             drag="y"
             dragControls={dragControls}
             dragListener={false}
@@ -125,30 +131,35 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             onDragEnd={(_, info) => { if (info.offset.y > 80) onClose(); }}
             className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md z-50 flex flex-col max-h-[90dvh]"
           >
-            {/* Swipe-down handle pill — mobile only, initiates drag */}
+            {/* Swipe-down handle — mobile only, initiates drag */}
             <div
               onPointerDown={(e) => dragControls.start(e)}
-              className="shrink-0 flex justify-center pb-1 sm:hidden touch-none cursor-grab active:cursor-grabbing"
+              className="shrink-0 flex justify-center pb-1.5 sm:hidden touch-none cursor-grab active:cursor-grabbing"
             >
-              <div className="w-8 h-1 rounded-full bg-white/25" />
+              <div className="w-8 h-1 bg-text-secondary" />
             </div>
-            {/* The title and ✕ stay put; on a short screen only the content scrolls. */}
-            <div className="flex flex-col min-h-0 bg-bg-surface border border-border rounded-xl shadow-2xl overflow-hidden">
+            {/* The title and ✕ stay put; on a short screen only the content scrolls.
+                The frame takes 10px: with the 12px of padding, content sits 22px from the edge. */}
+            <div className="pixel-border-duo flex flex-col min-h-0">
               {title && (
-                <div className="shrink-0 flex items-center justify-between gap-2 px-5 pt-5 pb-4">
-                  <h3 id={titleId} className="min-w-0 font-semibold text-text-primary">{title}</h3>
+                <div className="shrink-0 flex items-center justify-between gap-2 px-3 pt-2 pb-3">
+                  <h3 id={titleId} className="font-pixel flex min-w-0 items-center gap-2 text-base leading-5 text-text-primary">
+                    {titleIcon}
+                    <span className="min-w-0 break-words">{title}</span>
+                  </h3>
+                  {/* The same in every modal: the ✕ alone, 40px to tap. The modal opens with the
+                      focus here, so its focus mark is a quiet one (see pixel-close), not the
+                      white box of the other controls. */}
                   <button
                     onClick={onClose}
                     aria-label="Cerrar"
-                    className="shrink-0 p-1 rounded-md hover:bg-white/8 text-text-muted hover:text-text-primary transition-colors"
+                    className="pixel-close flex size-10 shrink-0 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary"
                   >
-                    <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-                      <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                    </svg>
+                    <PixelIcon name="close" />
                   </button>
                 </div>
               )}
-              <div className={`min-h-0 overflow-x-hidden overflow-y-auto px-5 pb-5 ${title ? "" : "pt-5"}`}>
+              <div className={`min-h-0 overflow-x-hidden overflow-y-auto px-3 pb-3 ${title ? "" : "pt-3"}`}>
                 {children}
               </div>
             </div>

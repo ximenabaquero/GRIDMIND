@@ -61,7 +61,7 @@ export function ExportButton() {
         aria-label="Exportar datos"
         title="Exportar datos"
         aria-haspopup="dialog"
-        className="flex items-center justify-center w-10 h-10 shrink-0 rounded-lg text-text-muted hover:text-violet-300 border border-border hover:border-violet-500/40 hover:bg-violet-500/10 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
+        className="pixel-btn pixel-btn-quiet w-10 shrink-0 px-0"
       >
         <DownloadIcon />
       </button>

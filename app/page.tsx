@@ -3,11 +3,18 @@ import { useState } from "react";
 import { useUIStore } from "@/app/store/uiStore";
 import { ExportButton } from "@/app/features/export/ExportButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
-import { Dashboard } from "@/app/features/dashboard/Dashboard";
+import { Dashboard, HudStats } from "@/app/features/dashboard/Dashboard";
 import { CalendarMonth } from "@/app/features/calendar/CalendarMonth";
 import { ModalController } from "@/app/components/ModalController";
+import { GridMindLogo } from "@/app/components/pixel/GridMindLogo";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 type View = "grid" | "calendar";
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "grid", label: "Grilla" },
+  { id: "calendar", label: "Calendario" },
+];
 
 export default function Home() {
   const { openAddTrackModal, openScanTasksModal } = useUIStore();
@@ -15,71 +22,59 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-bg-base">
-      <div className="relative max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6 lg:has-[[data-side-panel]]:max-w-[1132px] lg:has-[[data-side-panel]]:pr-[380px]">
+      {/* With the side panel (TodayPanel) the page is wider from `lg` up: the header runs
+          over both columns, so its HUD fits in one line. */}
+      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6 lg:has-[[data-side-panel]]:max-w-[1132px]">
 
-        {/* Header */}
-        <header className="flex items-center justify-between pt-2">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-violet-400 to-blue-400 bg-clip-text text-transparent">
-              GridMind
+        {/* Header: logo and HUD. Below `md` the HUD's parts are laid out as items of the header. */}
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2">
+          <div className="mr-auto">
+            <h1>
+              <GridMindLogo />
             </h1>
-            <p className="text-xs text-text-muted mt-0.5">conquista el tablero</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.12em] text-text-secondary">conquista el tablero</p>
           </div>
-          <div className="flex items-center gap-2">
-            <ExportButton />
-            <button
-              onClick={openScanTasksModal}
-              aria-label="Escanear tareas desde foto"
-              title="Escanear tareas desde foto"
-              className="flex items-center justify-center w-10 h-10 rounded-lg text-text-muted hover:text-violet-300 border border-border hover:border-violet-500/40 hover:bg-violet-500/10 transition-colors"
-            >
-              <svg viewBox="0 0 16 16" fill="none" className="w-[18px] h-[18px]" aria-hidden="true">
-                <path
-                  d="M2.5 5.5h2L5.7 3.6h4.6l1.2 1.9h2a1 1 0 0 1 1 1v5.4a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1Z"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  strokeLinejoin="round"
-                />
-                <circle cx="8" cy="8.9" r="2.2" stroke="currentColor" strokeWidth="1.3" />
-              </svg>
-            </button>
-            <button
-              onClick={openAddTrackModal}
-              className="flex items-center gap-1.5 px-3 h-10 rounded-lg text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors"
-            >
-              <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5">
-                <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              Agregar track
-            </button>
+          <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:justify-end md:gap-x-3 md:gap-y-2">
+            <div className="flex items-center gap-3 pr-1 max-[519px]:w-full md:gap-2">
+              <ExportButton />
+              <button
+                onClick={openScanTasksModal}
+                aria-label="Escanear tareas desde foto"
+                title="Escanear tareas desde foto"
+                className="pixel-btn pixel-btn-quiet max-md:w-10 max-md:px-0 md:px-2 md:pixel-brackets"
+              >
+                <PixelIcon name="camera" />
+                <span aria-hidden="true" className="max-md:hidden">Escáner</span>
+              </button>
+              <button onClick={openAddTrackModal} className="pixel-btn pixel-btn-primary pixel-brackets max-[519px]:flex-1 md:px-2">
+                <PixelIcon name="plus" />
+                Agregar track
+              </button>
+            </div>
+            <HudStats />
           </div>
         </header>
 
-        {/* Dashboard stats */}
+        {/* Everything under the header. From `lg` up the side panel places itself at the right
+            of this block, which leaves it 364px: its 340 and a gap of 24. */}
+        <div className="relative flex flex-col gap-6 lg:has-[[data-side-panel]]:pr-[364px]">
+
+        {/* The weekly boss */}
         <Dashboard />
 
-        {/* View toggle */}
-        <div className="flex items-center bg-bg-surface border border-border rounded-lg p-0.5 self-start">
-          <button
-            onClick={() => setView("grid")}
-            className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-              view === "grid"
-                ? "bg-violet-500/20 text-violet-300 border border-violet-500/30"
-                : "text-text-muted hover:text-text-base"
-            }`}
-          >
-            Grilla
-          </button>
-          <button
-            onClick={() => setView("calendar")}
-            className={`px-4 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-              view === "calendar"
-                ? "bg-violet-500/20 text-violet-300 border border-violet-500/30"
-                : "text-text-muted hover:text-text-base"
-            }`}
-          >
-            Calendario
-          </button>
+        {/* View toggle, as a menu: the cursor marks the view shown */}
+        <div className="flex items-center gap-3 self-start">
+          {VIEWS.map(({ id, label }) => (
+            <button
+              key={id}
+              onClick={() => setView(id)}
+              aria-pressed={view === id}
+              className={`pixel-btn pixel-btn-sm ${view === id ? "pixel-btn-selected" : "pixel-btn-quiet"}`}
+            >
+              <PixelIcon name="arrowRight" className={view === id ? "text-accent" : "invisible"} />
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Active view */}
@@ -87,6 +82,7 @@ export default function Home() {
           {view === "grid" ? <WeeklyGrid /> : <CalendarMonth />}
         </section>
 
+        </div>
       </div>
 
       {/* Global modal controller */}

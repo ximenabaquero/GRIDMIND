@@ -1,17 +1,29 @@
 "use client";
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useBossStore } from "@/app/store/bossStore";
-import { getBossForWeek } from "./bosses";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { PixelMeter } from "@/app/components/pixel/PixelMeter";
+import { getBossForWeek, getBossLookForWeek } from "./bosses";
 import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
+import { BossPortrait } from "./BossPortrait";
 import { isWeekBefore } from "@/app/lib/types";
 import { getTodayLocal } from "@/app/lib/today";
 import { computeBossWeek, isSettledBossWeek } from "@/app/lib/bossResults";
 
 /** Past results shown in the current week's mini history. */
 const HISTORY_LENGTH = 4;
+
+/** A line of the narrator: monospace, with the "*" of RPG dialogs (decorative). */
+function Narration({ children, color }: { children: React.ReactNode; color?: string }) {
+  return (
+    <p className="col-span-2 text-xs leading-4 text-text-muted break-words" style={color ? { color } : undefined}>
+      <span aria-hidden="true" className="text-accent">* </span>
+      {children}
+    </p>
+  );
+}
 
 export function BossCard() {
   const { tracks } = useTrackStore();
@@ -40,21 +52,23 @@ export function BossCard() {
 
   // The live fight of the current week, with the same formula and the same tracks rule
   // that will settle it once it ends.
-  const { boss, hpPct, doneCells, totalTarget, defeated } = useMemo(() => {
-    const boss = getBossForWeek(weekId);
+  const { boss, look, doneCells, totalTarget, defeated } = useMemo(() => {
     const live = computeBossWeek(
       weekId,
       tracks,
       Object.values(cells).filter((c) => c.status === "done")
     );
-    const doneCells = live?.doneCells ?? 0;
-    const totalTarget = live?.totalTarget ?? 0;
-    const hpPct =
-      totalTarget > 0
-        ? Math.max(0, ((totalTarget - doneCells) / totalTarget) * 100)
-        : 100;
-    return { boss, hpPct, doneCells, totalTarget, defeated: live?.tier === "victory" };
+    return {
+      boss: getBossForWeek(weekId),
+      look: getBossLookForWeek(weekId),
+      doneCells: live?.doneCells ?? 0,
+      totalTarget: live?.totalTarget ?? 0,
+      defeated: live?.tier === "victory",
+    };
   }, [cells, tracks, weekId]);
+  // HP is what is left of the week's target: it starts at the target and each done cell
+  // takes one point (bonus cells past the target don't go below zero).
+  const hp = Math.max(0, totalTarget - doneCells);
 
   // The live fight comes from the week's cells. While they load, or if they failed to,
   // `cells` is empty because it is unknown: an untouched boss would be a lie. The rest of
@@ -62,133 +76,121 @@ export function BossCard() {
   const fightUnknown = isCurrentWeek && (loading || !!loadError);
   const currentDefeated = isCurrentWeek && !fightUnknown && defeated;
 
-  const hpColor = fightUnknown
-    ? "#6B7280"
-    : hpPct > 60 ? "#EF4444" : hpPct > 25 ? "#F59E0B" : "#10B981";
+  const spriteState = isFutureWeek
+    ? "hidden"
+    : isPastWeek
+      ? (pastTier?.sprite ?? "idle")
+      : currentDefeated ? "defeated" : "idle";
 
   return (
-    <div className="col-span-3 relative flex items-center gap-3 bg-bg-surface border border-border rounded-xl p-3 overflow-hidden">
-      {/* Colored top accent */}
-      <div
-        className="absolute inset-x-0 top-0 h-[2px] rounded-t-xl transition-colors duration-700"
-        style={{
-          backgroundColor: isFutureWeek
-            ? "rgba(139,92,246,0.4)"
-            : isPastWeek
-              ? (pastTier?.color ?? "#6B7280")
-              : hpColor,
-        }}
-      />
-
-      {/* Boss emoji */}
-      <motion.div
+    <div className="pixel-border-lavender flex items-center gap-3 px-1 sm:gap-4 sm:px-2">
+      {/* The boss. Remounted when it falls, so the flash plays once. */}
+      <span
         key={String(currentDefeated)}
-        className={`text-3xl flex-shrink-0 select-none transition-[opacity,filter] ${
-          fightUnknown ? "opacity-50 grayscale delay-200" : ""
+        className={`flex shrink-0 ${fightUnknown ? "opacity-50 grayscale" : ""} ${
+          currentDefeated ? "pixel-flash" : ""
         }`}
-        animate={currentDefeated ? { rotate: [0, -10, 10, -10, 0], scale: [1, 1.1, 1] } : {}}
-        transition={{ duration: 0.5 }}
       >
-        {isPastWeek
-          ? (pastTier?.emoji ?? boss.emoji)
-          : currentDefeated ? BOSS_TIER_DISPLAY.victory.emoji : boss.emoji}
-      </motion.div>
+        <BossPortrait look={look} state={spriteState} />
+      </span>
 
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between mb-0.5">
-          <p className="text-xs font-semibold text-text-primary truncate">
-            {isPastWeek
-              ? (pastTier?.cardLabel ?? boss.name)
-              : currentDefeated ? "¡Derrotado!" : boss.name}
-          </p>
-          {isFutureWeek ? (
-            <span className="ml-2 flex-shrink-0 text-[11px] font-semibold uppercase tracking-wider leading-none px-1.5 py-0.5 rounded-full bg-violet-500/15 text-violet-400 border border-violet-500/25">
-              Próximo jefe
-            </span>
-          ) : isPastWeek ? (
-            pastResult && (
-              <p className="text-[11px] text-text-muted ml-2 flex-shrink-0 tabular-nums">
-                {pastResult.doneCells}/{pastResult.totalTarget}
-              </p>
-            )
-          ) : (
-            <p className="text-[11px] text-text-muted ml-2 flex-shrink-0 tabular-nums">
-              {fightUnknown ? "—" : doneCells}/{totalTarget}
-            </p>
-          )}
-        </div>
+      {/* Info. On a phone the history goes last, on its own line; from `sm` it sits next to the name. */}
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+        <p
+          className={`font-pixel text-base leading-5 text-text-primary break-words ${
+            isCurrentWeek ? "col-span-2 sm:col-span-1" : ""
+          }`}
+        >
+          {isPastWeek
+            ? (pastTier?.cardLabel ?? boss.name)
+            : currentDefeated ? "¡Derrotado!" : boss.name}
+        </p>
 
         {isFutureWeek ? (
-          <p className="text-[11px] text-text-muted mb-1.5 truncate">{boss.flavor}</p>
+          <span className="pixel-box pixel-box-violet font-pixel px-2 py-1 text-base leading-5 text-text-secondary whitespace-nowrap">
+            Próximo jefe
+          </span>
         ) : isPastWeek ? (
+          // Nothing in the second column without a result: the name takes the row.
           pastResult ? (
-            <p className="text-[11px] mb-1.5" style={{ color: pastTier?.color }}>
-              {pastResult.pct}% de daño infligido
+            <p className="font-pixel text-base leading-5 text-text-secondary tabular-nums">
+              {pastResult.doneCells}/{pastResult.totalTarget}
+              <span className="sr-only"> casillas completadas</span>
             </p>
           ) : (
-            <p className="text-[11px] text-text-muted mb-1.5 truncate">
-              {historyStatus === "loading" ? "Calculando el resultado…" : boss.flavor}
-            </p>
+            <span />
           )
+        ) : history.length === 0 ? (
+          // Nothing settled yet: the name takes the row.
+          <span />
         ) : (
-          <p className="text-[11px] text-text-muted mb-1.5 truncate">
-            {loadError
-              ? "Sin datos de esta semana"
-              : currentDefeated ? "Has completado la semana" : boss.flavor}
-          </p>
-        )}
-
-        {/* Health bar, only for the current week. Without data it is an outline: an empty
-            bar would read as a boss without health. */}
-        {isCurrentWeek &&
-          (fightUnknown ? (
-            <div
-              className={`h-1.5 rounded-full border border-dashed border-white/20 ${loadError ? "" : "animate-pulse"}`}
-            />
-          ) : (
-            <div className="h-1.5 bg-white/8 rounded-full overflow-hidden">
-              {/* initial={false}: it appears at its real value instead of draining from full. */}
-              <motion.div
-                className="h-full rounded-full"
-                style={{ backgroundColor: hpColor }}
-                initial={false}
-                animate={{ width: `${hpPct}%` }}
-                transition={{ type: "spring", stiffness: 80, damping: 18 }}
-              />
-            </div>
-          ))}
-
-        {/* Mini history (only on current week) */}
-        {isCurrentWeek && (
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <span className="text-[11px] text-text-muted uppercase tracking-widest">Historial</span>
+          /* Mini history (only on current week) */
+          <div className="order-last col-span-2 flex items-center gap-2 sm:order-none sm:col-span-1">
+            <span className="text-[11px] uppercase tracking-widest text-text-muted">Historial</span>
             {history.map((result) => {
               const tier = BOSS_TIER_DISPLAY[result.tier];
+              const name = getBossForWeek(result.weekId).name;
               return (
                 <span
                   key={result.weekId}
-                  className="text-[11px] font-bold"
+                  className="flex"
                   style={{ color: tier.color }}
-                  title={`${getBossForWeek(result.weekId).name} — ${result.pct}%`}
+                  title={`${name} — ${result.pct}%`}
                 >
-                  {tier.icon}
+                  <PixelIcon name={tier.mark} />
+                  <span className="sr-only">
+                    {name}: {tier.cardLabel}, {result.pct}%
+                  </span>
                 </span>
               );
             })}
           </div>
         )}
-      </div>
 
-      {/* Health label, only for the current week */}
-      {isCurrentWeek && (
-        <p
-          className="text-[11px] uppercase tracking-widest font-semibold flex-shrink-0"
-          style={{ color: `${hpColor}99` }}
-        >
-          Vida
-        </p>
-      )}
+        {/* Health, only for the current week. */}
+        {isCurrentWeek && (
+          <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="font-pixel text-base leading-5 text-text-primary whitespace-nowrap tabular-nums">
+              <span aria-hidden="true" className="text-danger">HP </span>
+              <span className="sr-only">Vida: </span>
+              {fightUnknown ? "—" : hp}/{totalTarget}
+              {!fightUnknown && (
+                <span className="sr-only">
+                  . {doneCells} de {totalTarget} casillas completadas
+                </span>
+              )}
+            </p>
+            {/* Without data the bar is an outline: an empty one would read as a boss without health. */}
+            {fightUnknown ? (
+              <span
+                aria-hidden="true"
+                className={`pixel-gem-empty block h-2 w-[152px] ${loadError ? "" : "animate-pulse"}`}
+              />
+            ) : (
+              <>
+                <PixelMeter value={hp} max={totalTarget} cap={152} className="sm:hidden" />
+                <PixelMeter value={hp} max={totalTarget} cap={248} className="hidden sm:block" />
+              </>
+            )}
+          </div>
+        )}
+
+        {isFutureWeek ? (
+          <Narration>{boss.flavor}</Narration>
+        ) : isPastWeek ? (
+          pastResult ? (
+            <Narration color={pastTier?.color}>{pastResult.pct}% de daño infligido</Narration>
+          ) : (
+            <Narration>{historyStatus === "loading" ? "Calculando el resultado…" : boss.flavor}</Narration>
+          )
+        ) : (
+          <Narration>
+            {loadError
+              ? "Sin datos de esta semana"
+              : currentDefeated ? "Has completado la semana" : boss.flavor}
+          </Narration>
+        )}
+      </div>
     </div>
   );
 }

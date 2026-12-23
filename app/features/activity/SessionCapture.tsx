@@ -1,5 +1,6 @@
 "use client";
 import { SESSION_AUTO_PAUSED_MESSAGE } from "@/app/store/activeSessionStore";
+import { PixelGlyph } from "@/app/components/pixel/PixelIcon";
 import { formatTime, type SessionTimer } from "./activityLogic";
 import { MetricField } from "./MetricField";
 
@@ -21,30 +22,37 @@ export function SessionCapture({ timer, hasTimer, metric }: SessionCaptureProps)
       {timer.wasAutoPaused && (
         <div
           role="status"
-          className="flex items-start justify-between gap-3 text-xs text-amber-300 bg-amber-400/10 border border-amber-400/20 rounded-md px-3 py-2"
+          className="pixel-box pixel-box-panel pixel-box-lavender flex items-start justify-between gap-3 text-xs text-accent-soft px-3 py-2"
         >
           <p>
             {SESSION_AUTO_PAUSED_MESSAGE} Reanúdala si sigues con ella, o guárdala.
           </p>
-          <button onClick={timer.acknowledgeAutoPause} className="shrink-0 font-medium text-amber-200 hover:text-amber-100">
+          <button
+            onClick={timer.acknowledgeAutoPause}
+            className="shrink-0 px-1 py-1 pointer-coarse:min-h-10 font-bold text-text-primary underline underline-offset-4 hover:text-accent"
+          >
             Entendido
           </button>
         </div>
       )}
       {hasTimer && (
         <div className="flex flex-col items-center gap-3">
-          <div role="timer" className="text-5xl font-bold text-violet-400 font-mono">
+          <div role="timer" className="font-pixel text-5xl leading-none text-accent tabular-nums">
             {formatTime(timer.elapsedSeconds)}
           </div>
           <button
             onClick={timer.toggle}
-            className={`px-4 py-2 rounded-md font-medium text-sm transition-colors ${
-              timer.isRunning
-                ? "bg-white/10 text-text-primary hover:bg-white/15"
-                : "bg-green-500 text-white hover:bg-green-600"
-            }`}
+            className={`pixel-btn pixel-brackets mr-1 mb-1 ${timer.isRunning ? "" : "pixel-btn-primary"}`}
           >
-            {timer.isRunning ? "⏸ Pausar" : "▶ Reanudar"}
+            {timer.isRunning ? (
+              <>
+                <PixelGlyph char="⏸" icon="pause" /> Pausar
+              </>
+            ) : (
+              <>
+                <PixelGlyph char="▶" icon="play" /> Reanudar
+              </>
+            )}
           </button>
         </div>
       )}

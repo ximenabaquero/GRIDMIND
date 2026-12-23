@@ -9,6 +9,9 @@ import { getWeekIdUTC, getDayIndexUTC } from "@/app/lib/types";
 import type { CellStatus, Task } from "@/app/lib/types";
 import { formatFullDate, parseDateKey } from "./dateLabels";
 import type { DayTask, DayStatus } from "./useCalendarCells";
+import { PixelCheck } from "@/app/components/pixel/PixelCheck";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface DayModalProps {
   dateKey: string; // "YYYY-MM-DD"
@@ -123,28 +126,21 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
 
         {/* Habit status for this day */}
         {tracks.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {tracks.map((track) => {
               const isDone = dayStatuses.some((s) => s.track.id === track.id);
               return (
                 <div
                   key={track.id}
-                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px]"
-                  style={{
-                    backgroundColor: isDone ? `${track.color}22` : "rgba(255,255,255,0.04)",
-                    border: `1px solid ${isDone ? track.color + "44" : "rgba(255,255,255,0.08)"}`,
-                  }}
+                  className="flex items-center gap-1.5 border-2 px-1.5 py-1 text-[11px]"
+                  style={{ borderColor: isDone ? track.color : "var(--border)" }}
                   title={isDone ? `${track.name}: hecho` : `${track.name}: sin hacer`}
                 >
-                  <span className="leading-none">{track.icon}</span>
-                  <span style={{ color: isDone ? track.color : "rgba(255,255,255,0.3)" }}>
+                  <TrackIcon emoji={track.icon} size={16} />
+                  <span className={isDone ? "text-text-primary" : "text-text-muted"}>
                     {track.name}
                   </span>
-                  {isDone && (
-                    <svg viewBox="0 0 8 8" fill="none" className="w-2 h-2 shrink-0">
-                      <path d="M1 4l2 2 4-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: track.color }} />
-                    </svg>
-                  )}
+                  {isDone && <PixelIcon name="check" scale={1} style={{ color: track.color }} />}
                 </div>
               );
             })}
@@ -153,57 +149,39 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
 
         {/* Tasks grouped by track */}
         {tracksWithTasks.length > 0 ? (
-          <div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-1">
+          <div className="flex flex-col gap-3 max-h-60 overflow-y-auto -m-1 p-1">
             {tracksWithTasks.map((track) => (
               <div key={track.id}>
                 <div className="flex items-center gap-1.5 mb-1.5">
-                  <span className="text-sm leading-none">{track.icon}</span>
-                  <span className="text-xs font-semibold" style={{ color: track.color }}>
+                  <TrackIcon emoji={track.icon} />
+                  <span className="text-xs font-bold" style={{ color: track.color }}>
                     {track.name}
                   </span>
                 </div>
-                <ul className="flex flex-col gap-1 pl-1">
+                <ul className="flex flex-col gap-1">
                   {(tasksByTrack[track.id] ?? []).map((task) => (
-                    <li key={task.id} className="flex items-center gap-2">
+                    <li key={task.id} className="flex items-center gap-1">
                       <button
                         onClick={() => toggleTask(track.id, task.id)}
                         aria-label={task.done ? `Desmarcar: ${task.text}` : `Marcar como hecha: ${task.text}`}
-                        className="shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors"
-                        style={{
-                          backgroundColor: task.done ? track.color : "transparent",
-                          borderColor: task.done ? track.color : "rgba(255,255,255,0.2)",
-                        }}
+                        className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center hover:bg-dim"
                       >
-                        {task.done && (
-                          <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
-                            <path
-                              d="M2 5.5L4 7.5L8 3"
-                              stroke="white"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        )}
+                        <PixelCheck checked={task.done} color={track.color} />
                       </button>
                       <span
-                        className="flex-1 text-sm"
-                        style={{
-                          color: task.done ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.85)",
-                          textDecoration: task.done ? "line-through" : "none",
-                        }}
+                        className={`min-w-0 flex-1 break-words text-sm ${
+                          task.done ? "pixel-strike text-text-muted" : "text-text-primary"
+                        }`}
                       >
                         {task.text}
                       </span>
                       {/* Always visible: a touch screen has no hover to reveal it with. */}
                       <button
                         onClick={() => deleteTask(track.id, task.id)}
-                        className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded transition-colors text-text-muted hover:text-red-400 hover:bg-white/5"
+                        className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center text-text-muted hover:text-danger hover:bg-dim"
                         aria-label={`Borrar «${task.text}»`}
                       >
-                        <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
-                          <path d="M2 2l6 6M8 2L2 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        </svg>
+                        <PixelIcon name="close" />
                       </button>
                     </li>
                   ))}
@@ -212,16 +190,17 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
             ))}
           </div>
         ) : (
-          <p className="text-sm text-text-muted text-center py-2">
+          <p className="text-sm text-text-secondary py-2">
+            <span aria-hidden="true" className="text-accent">* </span>
             Aún no hay tareas. Agrega una aquí abajo.
           </p>
         )}
 
-        <div className="border-t border-border" />
+        <div className="border-t-2 border-border" />
 
         {/* Add task */}
         <div className="flex flex-col gap-2">
-          <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wide">
+          <p className="text-xs font-bold text-text-secondary uppercase tracking-wide">
             Agregar tarea
           </p>
           {/* Track picker on its own row, then input + button: in one row, neither
@@ -231,15 +210,16 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
               value={selectedTrackId}
               onChange={(e) => setSelectedTrackId(e.target.value)}
               aria-label="Track de la tarea"
-              className="w-full min-w-0 bg-bg-elevated border border-border rounded-md px-2 py-2 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
+              className="pixel-input pixel-select w-full min-w-0 pl-2 py-2 text-sm"
             >
               {sortedTracks.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.icon} {t.name}
+                  {t.name}
                 </option>
               ))}
             </select>
-            <div className="flex gap-2 min-w-0">
+            {/* Stacked: next to the button, the monospace placeholder would be cut. */}
+            <div className="flex flex-col gap-3 min-w-0">
               <input
                 ref={inputRef}
                 type="text"
@@ -248,12 +228,12 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                 onKeyDown={(e) => e.key === "Enter" && addTask()}
                 placeholder="Descripción de la tarea…"
                 aria-label="Descripción de la tarea"
-                className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-3 py-2 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
+                className="pixel-input min-w-0 px-3 py-2 text-sm"
               />
               <button
                 onClick={addTask}
                 disabled={!newTaskText.trim() || saving}
-                className="shrink-0 px-3 py-2 rounded-md text-sm font-medium bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 transition-colors disabled:opacity-30"
+                className="pixel-btn pixel-btn-primary pixel-brackets mr-1 mb-1 shrink-0"
               >
                 Agregar
               </button>

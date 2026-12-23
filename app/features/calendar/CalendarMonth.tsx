@@ -6,6 +6,9 @@ import { getTodayLocal } from "@/app/lib/today";
 import { DAY_ABBR, formatMonth } from "./dateLabels";
 import { daySummaryLabel, getTrackDots } from "./daySummary";
 import type { DayTask } from "./useCalendarCells";
+import { PixelButton } from "@/app/components/pixel/PixelButton";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { PixelTile } from "@/app/components/pixel/PixelTile";
 
 /** Track dots a day shows on mobile: two rows of four, which fit at 360 px. With
  *  more tracks, the last two dots leave their place to a "+N". */
@@ -58,24 +61,14 @@ function buildCalendarGrid(year: number, month: number): CalendarDay[] {
  *  retry is in flight. Same look as the grid's WeekLoadError. */
 function MonthLoadError({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 bg-bg-surface border border-red-500/20 rounded-xl p-4">
-      <span
-        aria-hidden="true"
-        className="flex w-9 h-9 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400"
-      >
-        <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-          <path d="M8 4.5v4M8 11.25v.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+    <div className="pixel-box pixel-box-danger flex flex-wrap items-center gap-3 p-4">
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-danger text-black">
+        <PixelIcon name="bang" />
       </span>
-      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{MONTH_LOAD_ERROR}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={retrying}
-        className="ml-auto px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait"
-      >
+      <p className="flex-1 min-w-[12rem] text-sm leading-5 text-text-secondary">{MONTH_LOAD_ERROR}</p>
+      <PixelButton onClick={onRetry} disabled={retrying} className="ml-auto disabled:cursor-wait">
         {retrying ? "Reintentando…" : "Reintentar"}
-      </button>
+      </PixelButton>
     </div>
   );
 }
@@ -102,41 +95,41 @@ export function CalendarMonth() {
     <div className="flex flex-col gap-3">
 
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-text-primary">
-          {formatMonth(year, month)}
-          {loading && (
-            <span className="ml-2 text-xs font-normal text-text-muted">…</span>
-          )}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-pixel flex min-w-0 items-center gap-2 text-base leading-5 text-text-primary">
+          {/* On a phone the month and the two arrows fill the line. */}
+          <PixelTile name="calendar" className="max-sm:hidden" />
+          <span>
+            {formatMonth(year, month)}
+            {loading && (
+              <span className="ml-2 text-text-muted">…</span>
+            )}
+          </span>
         </h2>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2 pr-1">
           <button
             onClick={prevMonth}
-            className="p-1.5 rounded-md hover:bg-white/8 text-text-secondary hover:text-text-primary transition-colors"
+            className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
             aria-label="Mes anterior"
           >
-            <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-              <path d="M10 12L6 8l4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <PixelIcon name="arrowRight" className="-scale-x-100" />
           </button>
           <button
             onClick={nextMonth}
-            className="p-1.5 rounded-md hover:bg-white/8 text-text-secondary hover:text-text-primary transition-colors"
+            className="pixel-btn pixel-btn-sm pixel-btn-quiet pixel-brackets"
             aria-label="Mes siguiente"
           >
-            <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-              <path d="M6 12l4-4-4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <PixelIcon name="arrowRight" />
           </button>
         </div>
       </div>
 
       {/* Day-of-week headers */}
-      <div className="grid grid-cols-7 gap-px">
+      <div className="grid grid-cols-7 gap-0.5">
         {DAY_ABBR.map((label) => (
           <div
             key={label}
-            className="text-center text-[11px] font-semibold tracking-wide text-text-muted py-1"
+            className="text-center text-[11px] uppercase text-text-muted py-1"
           >
             {label}
           </div>
@@ -151,7 +144,7 @@ export function CalendarMonth() {
         <div
           inert={!ready}
           aria-busy={loading}
-          className={`grid grid-cols-7 gap-px transition-opacity ${ready ? "" : "opacity-50 delay-200"}`}
+          className={`grid grid-cols-7 gap-0.5 transition-opacity ${ready ? "" : "opacity-50 delay-200"}`}
         >
           {days.map((day) => {
             const tasks: DayTask[] = dayTaskMap[day.dateKey] ?? [];
@@ -171,20 +164,20 @@ export function CalendarMonth() {
                 aria-label={daySummaryLabel(day.dateKey, trackDots)}
                 aria-current={day.isToday ? "date" : undefined}
                 className={[
-                  "relative flex flex-col gap-0.5 p-1 sm:p-1.5 rounded-md text-left transition-colors min-h-[56px]",
-                  "hover:bg-white/5",
+                  "pixel-box relative flex flex-col gap-0.5 p-1.5 text-left min-h-[56px]",
+                  "hover:[--box-fill:var(--dim)]",
                   day.isToday
-                    ? "ring-1 ring-violet-500/40 bg-violet-500/5"
-                    : "bg-white/2",
-                  !day.isCurrentMonth ? "opacity-30" : "",
+                    ? "[--box-frame:var(--accent)] [--box-fill:var(--accent-shadow)]"
+                    : "[--box-frame:var(--dim)]",
+                  !day.isCurrentMonth ? "opacity-40" : "",
                 ]
                   .filter(Boolean)
                   .join(" ")}
               >
                 <span
                   className={[
-                    "text-xs font-semibold leading-none",
-                    day.isToday ? "text-violet-300" : "text-text-secondary",
+                    "font-pixel text-base leading-4",
+                    day.isToday ? "text-text-primary" : "text-text-secondary",
                   ].join(" ")}
                 >
                   {day.dayOfMonth}
@@ -197,7 +190,7 @@ export function CalendarMonth() {
                     {visibleDots.map(({ track, done }) => (
                       <span
                         key={track.id}
-                        className="w-2 h-2 rounded-full border-[1.5px]"
+                        className="size-2 border-2"
                         style={{ borderColor: track.color, backgroundColor: done ? track.color : "transparent" }}
                       />
                     ))}
@@ -215,17 +208,13 @@ export function CalendarMonth() {
                       className="flex items-center gap-0.5 overflow-hidden"
                     >
                       <div
-                        className="shrink-0 w-1 h-1 rounded-full"
+                        className="shrink-0 size-1"
                         style={{ backgroundColor: dt.track.color }}
                       />
                       <span
-                        className="text-[11px] leading-tight truncate"
-                        style={{
-                          color: dt.task.done
-                            ? "rgba(255,255,255,0.3)"
-                            : "rgba(255,255,255,0.7)",
-                          textDecoration: dt.task.done ? "line-through" : "none",
-                        }}
+                        className={`text-[11px] leading-tight truncate ${
+                          dt.task.done ? "text-text-muted line-through" : "text-accent-soft"
+                        }`}
                       >
                         {dt.task.text}
                       </span>
@@ -240,11 +229,11 @@ export function CalendarMonth() {
 
                 {/* sm+: done-habit dots */}
                 {doneStatuses.length > 0 && (
-                  <div className="hidden sm:flex flex-wrap gap-px mt-auto pt-0.5">
+                  <div className="hidden sm:flex flex-wrap gap-0.5 mt-auto pt-0.5">
                     {doneStatuses.map((s) => (
                       <div
                         key={s.track.id}
-                        className="w-1.5 h-1.5 rounded-sm"
+                        className="size-1.5"
                         style={{ backgroundColor: s.track.color }}
                         title={s.track.name}
                       />

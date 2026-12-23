@@ -4,7 +4,8 @@ import type { Cell } from "@/app/lib/types";
 import { useUIStore } from "@/app/store/uiStore";
 import { rescheduleTasks } from "./panelActions";
 import { cellOn, gridDayOf } from "./panelTasks";
-import { desktopCardClass, moveButtonClass, sectionTitleClass } from "./panelStyles";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
+import { sectionTitleClass, smallButtonClass, titleNoteClass } from "./panelStyles";
 import { describeSuggestion } from "./suggestions";
 import type { Suggestion } from "./suggestions";
 
@@ -35,10 +36,10 @@ export function MiniSuggestions({ suggestions, cells, todayKey, rescheduling }: 
   };
 
   return (
-    <div data-panel-part="suggestions" className={`flex flex-col gap-2 ${desktopCardClass}`}>
-      <h2 className={`flex items-center justify-between gap-2 ${sectionTitleClass}`}>
-        Sugerencias
-        <span className="text-[11px] font-normal normal-case tracking-normal">Sin IA</span>
+    <div data-panel-part="suggestions" className="pixel-box pixel-box-violet flex flex-col gap-1.5 p-2">
+      <h2 className="flex items-center justify-between gap-2">
+        <span className={sectionTitleClass}>Sugerencias</span>
+        <span className={titleNoteClass}>Sin IA</span>
       </h2>
       <ul className="flex flex-col gap-1">
         {suggestions.map((suggestion, i) => {
@@ -50,12 +51,14 @@ export function MiniSuggestions({ suggestions, cells, todayKey, rescheduling }: 
             <li
               key={`${suggestion.kind}-${suggestion.track.id}`}
               data-suggestion={suggestion.kind}
-              className="flex items-center gap-2 rounded-lg border-l-2 bg-white/3 py-1.5 pl-2 pr-1.5"
+              className="flex items-center gap-2 border-l-4 py-0.5 pl-1.5"
               style={{ borderLeftColor: suggestion.track.color }}
             >
-              <p id={textId} className="min-w-0 flex-1 break-words text-xs leading-snug text-text-secondary">
-                <span aria-hidden="true">{words.icon} </span>
-                <span className="font-semibold text-text-primary">{words.lead}</span>: {words.text}
+              <p id={textId} className="min-w-0 flex-1 break-words text-xs leading-4 text-text-secondary">
+                <span aria-hidden="true">
+                  <TrackIcon emoji={words.icon} size={16} />{" "}
+                </span>
+                <span className="font-bold text-text-primary">{words.lead}</span>: {words.text}
               </p>
               <button
                 type="button"
@@ -63,7 +66,7 @@ export function MiniSuggestions({ suggestions, cells, todayKey, rescheduling }: 
                 disabled={busy}
                 aria-busy={busy}
                 aria-describedby={textId}
-                className={`disabled:cursor-wait disabled:opacity-50 ${moveButtonClass}`}
+                className={`max-w-[6.5rem] disabled:cursor-wait ${smallButtonClass}`}
               >
                 {busy ? "Moviendo…" : words.action}
               </button>

@@ -57,7 +57,7 @@ Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Projec
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
-| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos y para «Ordéname el día» |
+| `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos y para «Ordenar día con Claude» |
 | `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que usan esas dos funciones; por defecto, `claude-haiku-4-5-20251001` |
 
 El botón de la cámara del encabezado envía la foto de un cuaderno o un pantallazo, con los nombres
@@ -68,7 +68,7 @@ hosting. Sin ella, el resto de la app funciona igual. La API de Claude se paga p
 plan gratuito: la cuenta necesita saldo. Según su documentación, Anthropic no usa las imágenes
 enviadas a la API para entrenar sus modelos.
 
-El botón «Ordéname el día» del panel «Hoy y Pendientes» usa la misma clave y el mismo modelo. Solo
+El botón «Ordenar día con Claude» del panel «Hoy y Pendientes» usa la misma clave y el mismo modelo. Solo
 cuando lo pulsas, envía a `app/api/order-day` el texto de tus tareas sin hacer de hoy y de los días
 pasados, con el nombre de su track, y Claude devuelve un orden sugerido con una razón corta para
 cada una. Nunca se llama solo (ni al cargar la página ni al editar tareas) y cada respuesta está

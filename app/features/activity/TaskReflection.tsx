@@ -11,6 +11,7 @@ import {
 import type { TaskDayActions } from "./taskDay";
 import { useUnsavedStore } from "./unsavedStore";
 import { ReflectForm } from "./ReflectForm";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface TaskReflectionProps {
   track: Track;
@@ -44,25 +45,20 @@ export function TaskReflection({ track, config, cell, onSave }: TaskReflectionPr
   useEffect(() => () => saveTyped.current(), []);
 
   return (
-    <div className="flex flex-col gap-2 border-t border-white/10 pt-2">
+    <div className="flex flex-col gap-2 border-t-2 border-border pt-2">
       <button
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={`${id}-form`}
-        className="flex items-center gap-2 min-w-0 py-1.5 pointer-coarse:min-h-10 text-left text-xs font-medium text-text-muted hover:text-text-primary transition-colors"
+        className="flex items-center gap-2 min-w-0 py-1.5 pointer-coarse:min-h-10 text-left text-xs font-bold text-text-secondary hover:text-text-primary"
       >
-        <svg
-          viewBox="0 0 10 10"
-          fill="none"
-          aria-hidden
-          className={`shrink-0 w-2.5 h-2.5 transition-transform ${open ? "rotate-90" : ""}`}
-        >
-          <path d="M3.5 2l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-accent">
+          <PixelIcon name={open ? "arrowDown" : "arrowRight"} />
+        </span>
         <span className="shrink-0">
           {summary ? `${label[0].toUpperCase()}${label.slice(1)}` : `Añadir ${label}`}
         </span>
-        {summary && !open && <span className="min-w-0 truncate font-normal text-text-secondary">{summary}</span>}
+        {summary && !open && <span className="min-w-0 truncate font-normal text-text-muted">{summary}</span>}
       </button>
 
       {open && (
@@ -81,11 +77,11 @@ export function TaskReflection({ track, config, cell, onSave }: TaskReflectionPr
             onMetric={(metric) => setTyped({ ...draft, metric })}
           />
           {unsaved ? (
-            <p role="alert" className="flex items-center justify-between gap-2 text-xs text-red-400">
+            <p role="alert" className="flex items-center justify-between gap-2 text-xs text-danger">
               No se guardó. Lo que escribiste sigue aquí.
               <button
                 onClick={() => void onSave(draft)}
-                className="shrink-0 px-2 py-1.5 pointer-coarse:min-h-10 rounded-md font-medium text-text-primary bg-white/5 hover:bg-white/10 transition-colors"
+                className="pixel-btn pixel-btn-sm pixel-brackets shrink-0 mr-1 mb-1"
               >
                 Reintentar
               </button>

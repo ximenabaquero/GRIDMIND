@@ -6,10 +6,12 @@ import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { nanoid } from "@/app/lib/nanoid";
+import { PixelCheck } from "@/app/components/pixel/PixelCheck";
+import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 /** The ✓ and ✕ of each task: a comfortable size to tap on touch screens. */
 const iconButtonClass =
-  "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded text-xs transition-colors";
+  "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center";
 
 interface TrackTasksModalProps {
   track: Track;
@@ -125,18 +127,19 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
     <div className="flex flex-col gap-4">
       {/* Summary */}
       {totalCount > 0 ? (
-        <p className="text-xs text-text-muted">
+        <p className="text-xs text-text-secondary">
           {pendingCount} {pendingCount === 1 ? "pendiente" : "pendientes"} · {doneCount}{" "}
           {doneCount === 1 ? "hecha" : "hechas"} esta semana
         </p>
       ) : (
-        <p className="text-xs text-text-muted">Aún no hay tareas esta semana.</p>
+        <p className="text-xs text-text-secondary">Aún no hay tareas esta semana.</p>
       )}
 
       {/* Days with tasks */}
-      <div className="flex flex-col gap-4 max-h-[60vh] overflow-y-auto pr-1">
+      <div className="flex flex-col gap-4 max-h-[60vh] overflow-y-auto -m-1 p-1">
         {daysWithTasks.length === 0 && addingDay === null && (
-          <p className="text-sm text-text-muted/50 text-center py-4">
+          <p className="text-sm text-text-secondary py-4">
+            <span aria-hidden="true" className="text-accent">* </span>
             Toca un día para agregar tareas.
           </p>
         )}
@@ -149,17 +152,17 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
 
           return (
             <div key={dayIndex}>
-              <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide mb-1.5">
+              <p className="font-pixel text-base leading-5 text-accent mb-1.5">
                 {DAY_NAMES[dayIndex]}
               </p>
 
               {tasks.length > 0 && (
                 <ul className="flex flex-col gap-1 mb-2">
                   {tasks.map((task) => (
-                    <li key={task.id} className="flex items-center gap-2">
+                    <li key={task.id} className="flex items-center gap-1">
                       {editingTask?.dayIndex === dayIndex && editingTask?.taskId === task.id ? (
                         <>
-                          <div className="shrink-0 w-4" />
+                          <div className="shrink-0 w-7 pointer-coarse:w-10" />
                           <input
                             autoFocus
                             type="text"
@@ -167,22 +170,21 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                             onChange={(e) => setEditText(e.target.value)}
                             onKeyDown={handleEditKeyDown}
                             aria-label="Editar tarea"
-                            className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1 text-sm text-text-primary outline-none focus:border-white/20 transition-colors"
+                            className="pixel-input min-w-0 flex-1 px-2 py-1 pointer-coarse:py-2 text-sm"
                           />
                           <button
                             onClick={saveEdit}
                             aria-label="Guardar cambio"
-                            className={iconButtonClass}
-                            style={{ backgroundColor: `${track.color}22`, color: track.color }}
+                            className={`${iconButtonClass} text-accent hover:bg-dim`}
                           >
-                            ✓
+                            <PixelIcon name="check" />
                           </button>
                           <button
                             onClick={cancelEdit}
                             aria-label="Cancelar edición"
-                            className={`${iconButtonClass} text-text-muted hover:text-text-secondary hover:bg-white/5`}
+                            className={`${iconButtonClass} text-text-muted hover:text-text-primary hover:bg-dim`}
                           >
-                            ✕
+                            <PixelIcon name="close" />
                           </button>
                         </>
                       ) : (
@@ -190,40 +192,24 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                           <button
                             onClick={() => toggleTask(dayIndex, task.id)}
                             aria-label={task.done ? `Desmarcar: ${task.text}` : `Marcar como hecha: ${task.text}`}
-                            className="shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors"
-                            style={{
-                              backgroundColor: task.done ? track.color : "transparent",
-                              borderColor: task.done ? track.color : "rgba(255,255,255,0.2)",
-                            }}
+                            className={`${iconButtonClass} hover:bg-dim`}
                           >
-                            {task.done && (
-                              <svg viewBox="0 0 10 10" fill="none" className="w-2.5 h-2.5">
-                                <path
-                                  d="M2 5.5L4 7.5L8 3"
-                                  stroke="white"
-                                  strokeWidth="1.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                />
-                              </svg>
-                            )}
+                            <PixelCheck checked={task.done} color={track.color} />
                           </button>
                           <span
                             onClick={() => startEdit(dayIndex, task)}
-                            className="flex-1 text-sm cursor-text hover:text-text-primary transition-colors"
-                            style={{
-                              color: task.done ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.85)",
-                              textDecoration: task.done ? "line-through" : "none",
-                            }}
+                            className={`min-w-0 flex-1 break-words text-sm cursor-text hover:text-text-primary ${
+                              task.done ? "pixel-strike text-text-muted" : "text-accent-soft"
+                            }`}
                           >
                             {task.text}
                           </span>
                           <button
                             onClick={() => removeTask(dayIndex, task.id)}
-                            className={`${iconButtonClass} text-text-muted hover:text-red-400 hover:bg-white/5`}
+                            className={`${iconButtonClass} text-text-muted hover:text-danger hover:bg-dim`}
                             aria-label={`Borrar «${task.text}»`}
                           >
-                            ✕
+                            <PixelIcon name="close" />
                           </button>
                         </>
                       )}
@@ -233,7 +219,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
               )}
 
               {isAdding ? (
-                <div className="flex gap-2">
+                <div className="flex gap-3 pr-1 pb-1">
                   <input
                     autoFocus
                     type="text"
@@ -242,17 +228,12 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                     onKeyDown={(e) => handleKeyDown(e, dayIndex)}
                     placeholder="Nueva tarea…"
                     aria-label={`Nueva tarea, ${DAY_NAMES[dayIndex]}`}
-                    className="min-w-0 flex-1 bg-bg-elevated border border-border rounded-md px-2 py-1.5 text-sm text-text-primary placeholder:text-text-muted outline-none focus:border-white/20 transition-colors"
+                    className="pixel-input min-w-0 flex-1 px-2 py-1.5 text-sm"
                   />
                   <button
                     onClick={() => addTask(dayIndex)}
                     disabled={!inputText.trim()}
-                    className="px-3 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-30"
-                    style={{
-                      backgroundColor: `${track.color}22`,
-                      color: track.color,
-                      border: `1px solid ${track.color}44`,
-                    }}
+                    className="pixel-btn pixel-btn-primary pixel-brackets shrink-0 px-2"
                   >
                     Agregar
                   </button>
@@ -261,7 +242,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                 <button
                   onClick={() => { setAddingDay(dayIndex); setInputText(""); }}
                   aria-label={`Agregar tarea, ${DAY_NAMES[dayIndex]}`}
-                  className="text-[11px] text-text-muted/50 hover:text-text-muted transition-colors"
+                  className="py-1 pointer-coarse:min-h-10 text-xs text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
                 >
                   + agregar tarea
                 </button>
@@ -273,7 +254,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
 
       {/* Add task to a day that has no tasks yet */}
       {addingDay === null && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-3 pr-1 pb-1">
           {Array.from({ length: 7 }, (_, i) => i)
             .filter((i) => getTasksForDay(i).length === 0)
             .map((dayIndex) => (
@@ -281,7 +262,7 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
                 key={dayIndex}
                 onClick={() => { setAddingDay(dayIndex); setInputText(""); }}
                 aria-label={`Agregar tarea, ${DAY_NAMES[dayIndex]}`}
-                className="text-[11px] px-2 py-1 rounded border border-border text-text-muted/60 hover:text-text-muted hover:border-white/20 transition-colors"
+                className="pixel-btn pixel-btn-sm pixel-btn-quiet"
               >
                 + {DAY_ABBR[dayIndex]}
               </button>
@@ -290,16 +271,16 @@ export function TrackTasksModal({ track, weekId }: TrackTasksModalProps) {
       )}
 
       {/* Footer */}
-      <div className="flex gap-2 pt-1 border-t border-border">
+      <div className="flex flex-wrap gap-3 pt-3 pr-1 pb-1 border-t-2 border-border">
         <button
           onClick={() => { closeModal(); setTimeout(() => openEditTrackModal(track), 50); }}
-          className="px-4 py-2.5 rounded-md text-sm font-medium bg-white/4 hover:bg-white/8 text-text-muted transition-colors"
+          className="pixel-btn pixel-btn-quiet pixel-brackets flex-[1_1_auto]"
         >
           Editar track
         </button>
         <button
           onClick={closeModal}
-          className="flex-1 py-2.5 rounded-md text-sm font-medium bg-white/4 hover:bg-white/8 text-text-muted transition-colors"
+          className="pixel-btn pixel-brackets flex-[1_1_auto]"
         >
           Cerrar
         </button>

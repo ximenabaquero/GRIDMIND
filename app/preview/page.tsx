@@ -13,6 +13,7 @@ import { GridRow } from "@/app/features/grid/GridRow";
 import { ModalController } from "@/app/components/ModalController";
 import { DayModal } from "@/app/features/calendar/DayModal";
 import type { DayTask, DayStatus } from "@/app/features/calendar/useCalendarCells";
+import { PixelKitSheet } from "./PixelKitSheet";
 
 const WEEK_ID = getWeekId(new Date());
 
@@ -132,7 +133,7 @@ function Btn({ id, onClick, children }: { id: string; onClick: () => void; child
     <button
       data-testid={id}
       onClick={onClick}
-      className="px-3 py-2 rounded-md text-sm font-medium bg-violet-500/20 text-violet-300 hover:bg-violet-500/30 transition-colors"
+      className="pixel-btn pixel-btn-sm pixel-btn-quiet"
     >
       {children}
     </button>
@@ -164,11 +165,11 @@ export default function PreviewPage() {
   return (
     <div className="min-h-screen bg-bg-base text-text-primary">
       <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-8">
-        <h1 className="text-xl font-bold">GridMind — Preview harness</h1>
+        <h1 className="font-pixel text-2xl leading-7">GridMind — Preview harness</h1>
 
         {/* Grid rows (cell states: done / in-progress / empty / ghost / bonus) */}
         <section data-testid="grid-gallery" className="flex flex-col gap-3">
-          <h2 className="text-sm text-text-muted">Grid rows</h2>
+          <h2 className="font-pixel text-base leading-5 text-accent">Grid rows</h2>
           <div className="flex flex-col gap-2">
             {rows.map(({ track, cells }) => (
               <GridRow
@@ -186,7 +187,7 @@ export default function PreviewPage() {
         </section>
 
         {/* Modal launchers */}
-        <section className="flex flex-wrap gap-2">
+        <section className="flex flex-wrap gap-3">
           <Btn id="open-activity-task" onClick={() => openActivityModal(trackTask, cell(trackTask, 4, "empty"))}>
             Activity (task)
           </Btn>
@@ -209,6 +210,9 @@ export default function PreviewPage() {
             Boss: defeat
           </Btn>
         </section>
+
+        {/* The shared pieces of the pixel theme, in every state */}
+        <PixelKitSheet />
       </div>
 
       <ModalController />
