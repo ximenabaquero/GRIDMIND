@@ -1,4 +1,5 @@
 import type { Boss } from "@/app/lib/types";
+import type { MonsterId } from "./MonsterSprite";
 
 const BOSSES: Boss[] = [
   { name: "El Procrastinador", emoji: "😴", flavor: "Señor del tiempo perdido" },
@@ -13,30 +14,20 @@ const BOSSES: Boss[] = [
   { name: "El Miedo",           emoji: "👻", flavor: "¿Y si no puedo?" },
 ];
 
-export type BossEyes = "sleepy" | "uneven" | "droopy" | "content" | "angry" | "round" | "cyclops" | "hollow" | "wide";
-export type BossTint = "violet" | "deep" | "bright";
-
-/** What tells one boss from another: every boss is the same portrait (BossPortrait), with
- *  its own tint. `eyes` belonged to the sprite drawn in code and isn't shown by the tile. */
-export interface BossLook {
-  eyes: BossEyes;
-  tint: BossTint;
-  /** Drawn in red. */
-  fierce?: boolean;
-}
-
-/** In the order of BOSSES. */
-const LOOKS: BossLook[] = [
-  { eyes: "sleepy", tint: "violet" },
-  { eyes: "uneven", tint: "bright" },
-  { eyes: "droopy", tint: "deep" },
-  { eyes: "content", tint: "violet" },
-  { eyes: "angry", tint: "deep", fierce: true },
-  { eyes: "round", tint: "bright" },
-  { eyes: "cyclops", tint: "violet" },
-  { eyes: "hollow", tint: "deep" },
-  { eyes: "sleepy", tint: "bright" },
-  { eyes: "wide", tint: "violet", fierce: true },
+/** The creature of each boss, in the order of BOSSES: a clock that never rings, a phone
+ *  with a crown, a melted thing, a sloth, a whirlwind, a cloud, a crystal, a brain, a sofa
+ *  and a ghost. Their art is in monsterArt.ts. */
+const MONSTERS: MonsterId[] = [
+  "procrastinador",
+  "distraccion",
+  "agotamiento",
+  "pereza",
+  "caos",
+  "duda",
+  "perfeccionismo",
+  "olvido",
+  "comodidad",
+  "miedo",
 ];
 
 function bossIndex(weekId: string): number {
@@ -48,6 +39,6 @@ export function getBossForWeek(weekId: string): Boss {
   return BOSSES[bossIndex(weekId)];
 }
 
-export function getBossLookForWeek(weekId: string): BossLook {
-  return LOOKS[bossIndex(weekId)];
+export function getMonsterForWeek(weekId: string): MonsterId {
+  return MONSTERS[bossIndex(weekId)];
 }

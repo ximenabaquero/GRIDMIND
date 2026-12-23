@@ -12,7 +12,7 @@ import { RpgDialog } from "@/app/components/pixel/RpgDialog";
 import { PixelTile, type PixelTileName } from "@/app/components/pixel/PixelTile";
 import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { BossPortrait, type BossPortraitState } from "@/app/features/boss/BossPortrait";
-import type { BossLook } from "@/app/features/boss/bosses";
+import { MONSTER_IDS } from "@/app/features/boss/MonsterSprite";
 
 const VARIANTS: PixelButtonVariant[] = ["primary", "secondary", "quiet", "danger", "ghost"];
 
@@ -25,17 +25,6 @@ const ICONS: PixelIconName[] = [
   "star", "sparkle", "bang", "pause", "play", "tilde",
 ];
 
-const LOOKS: BossLook[] = [
-  { eyes: "sleepy", tint: "violet" },
-  { eyes: "uneven", tint: "bright" },
-  { eyes: "droopy", tint: "deep" },
-  { eyes: "content", tint: "violet" },
-  { eyes: "angry", tint: "deep", fierce: true },
-  { eyes: "round", tint: "bright" },
-  { eyes: "cyclops", tint: "violet" },
-  { eyes: "hollow", tint: "deep" },
-  { eyes: "wide", tint: "violet", fierce: true },
-];
 const TILES: PixelTileName[] = ["dumbbell", "book", "star", "camera", "calendar", "ghost"];
 const STATES: BossPortraitState[] = ["idle", "wounded", "defeated", "escaped", "hidden"];
 
@@ -197,17 +186,23 @@ export function PixelKitSheet() {
         </div>
       </Block>
 
-      <Block id="boss" title="Boss portrait: one tile, its tints, five states">
+      <Block id="boss" title="Boss portrait: ten creatures, hurt, in trouble, five states">
         <div className="flex flex-wrap gap-3">
-          {LOOKS.map((look) => (
-            <BossPortrait key={`${look.eyes}-${look.tint}`} look={look} />
+          {MONSTER_IDS.map((monster) => (
+            <BossPortrait key={monster} monster={monster} />
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {MONSTER_IDS.map((monster) => (
+            <BossPortrait key={monster} monster={monster} hit="task" strain={1} />
           ))}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           {STATES.map((state) => (
-            <BossPortrait key={state} look={LOOKS[2]} state={state} />
+            <BossPortrait key={state} monster="agotamiento" state={state} />
           ))}
-          <BossPortrait look={LOOKS[4]} size={128} />
+          <BossPortrait monster="caos" strain={2} />
+          <BossPortrait monster="comodidad" size={128} />
         </div>
       </Block>
 

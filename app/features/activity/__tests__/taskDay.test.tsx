@@ -47,6 +47,7 @@ import { normalizeTrackConfig } from "@/app/features/activity/activityLogic";
 import { taskDayActions } from "@/app/features/activity/taskDay";
 import { useUnsavedStore } from "@/app/features/activity/unsavedStore";
 import { resetTaskTrash, useTaskTrash } from "@/app/features/task-trash/trashStore";
+import { BOSS_HIT_MS, resetBossHits, useBossHits } from "@/app/store/bossHitStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useToastStore } from "@/app/store/toastStore";
 import { useTrackStore } from "@/app/store/trackStore";
@@ -107,6 +108,7 @@ beforeEach(() => {
   useUnsavedStore.setState({ tasks: {}, notes: {} });
   useToastStore.setState({ toasts: [] });
   resetTaskTrash();
+  resetBossHits();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -199,6 +201,67 @@ describe("the list is stored with each action, and the status is always its own"
     const cell = dayOf({ dayIndex: SUNDAY });
     await actionsOf(cell).addTask("a");
     expect(stored(cell)).toMatchObject({ status: "in-progress", dayIndex: SUNDAY });
+  });
+});
+
+describe("the weekly boss feels what gets done", () => {
+  const blows = () => useBossHits.getState();
+
+  it("a task done is a blow, the one that completes the day a harder one, and each one passes", async () => {
+    const cell = seed({ status: "in-progress", items: [item("a"), item("b")] });
+    const day = actionsOf(cell);
+    await day.toggleTask("a");
+    expect(blows()).toEqual({ count: 1, kind: "task" });
+    await vi.advanceTimersByTimeAsync(BOSS_HIT_MS);
+    expect(blows()).toEqual({ count: 1, kind: null });
+    await day.toggleTask("b");
+    expect(stored(cell).status).toBe("done");
+    expect(blows()).toEqual({ count: 2, kind: "day" });
+    await vi.advanceTimersByTimeAsync(BOSS_HIT_MS);
+    expect(blows()).toEqual({ count: 2, kind: null });
+  });
+
+  it("adding, renaming, unchecking or deleting a task does nothing to it", async () => {
+    const cell = seed({ status: "in-progress", items: [item("a", true), item("b"), item("c")] });
+    const day = actionsOf(cell);
+    await day.addTask("d");
+    await day.renameTask("b", "be");
+    await day.toggleTask("a");
+    await day.removeTask("c");
+    expect(texts(stored(cell))).toEqual(["a", "be", "d"]);
+    expect(blows()).toEqual({ count: 0, kind: null });
+  });
+
+  it("marking a day without tasks as done is the hard blow; unmarking it, none", async () => {
+    const cell = dayOf();
+    const day = actionsOf(cell);
+    expect(await day.markDone()).toBe(true);
+    expect(blows()).toEqual({ count: 1, kind: "day" });
+    await day.unmark();
+    expect(blows().count).toBe(1);
+  });
+
+  it("a day of another week takes no HP from this week's boss: it is only a blow", async () => {
+    const cell = seed({ id: "gym_2026-W50_2", weekId: "2026-W50", dayIndex: 2, status: "in-progress", items: [item("a")] });
+    await actionsOf(cell).toggleTask("a");
+    expect(stored(cell).status).toBe("done");
+    expect(blows()).toEqual({ count: 1, kind: "task" });
+  });
+
+  it("nor a day of a track that is out of this week's fight", async () => {
+    const late = { ...gym, id: "tarde", createdAt: new Date("2027-01-10T00:00:00-05:00").getTime() };
+    useTrackStore.setState({ tracks: [gym, late] });
+    const cell = seed({ status: "in-progress", items: [item("a")] }, late);
+    await actionsOf(cell, late).toggleTask("a");
+    expect(blows()).toEqual({ count: 1, kind: "task" });
+  });
+
+  it("a blow is felt at once, even if the save then fails", async () => {
+    const cell = seed({ status: "in-progress", items: [item("a"), item("b")] });
+    db.fail = true;
+    expect(await actionsOf(cell).toggleTask("a")).toBe(false);
+    expect(blows().count).toBe(1);
+    expect(texts(shown(cell))).toEqual(["a", "b"]);
   });
 });
 

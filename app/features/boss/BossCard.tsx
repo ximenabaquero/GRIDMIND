@@ -3,11 +3,12 @@ import { useMemo } from "react";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useBossStore } from "@/app/store/bossStore";
+import { bossStrain, useBossHits } from "@/app/store/bossHitStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { PixelButton } from "@/app/components/pixel/PixelButton";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { PixelMeter } from "@/app/components/pixel/PixelMeter";
-import { getBossForWeek, getBossLookForWeek } from "./bosses";
+import { getBossForWeek, getMonsterForWeek } from "./bosses";
 import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
 import { BossPortrait } from "./BossPortrait";
 import { isWeekBefore } from "@/app/lib/types";
@@ -33,6 +34,8 @@ export function BossCard() {
   // Past results come from the `boss_results` table (see bossStore), never from localStorage.
   const { results, status: historyStatus } = useBossStore();
   const openBossResultModal = useUIStore((s) => s.openBossResultModal);
+  // The blow it is taking right now: a task done, or a whole day.
+  const blow = useBossHits();
   const todayWeekId = getTodayLocal().weekId;
   const isCurrentWeek = weekId === todayWeekId;
   const isPastWeek = isWeekBefore(weekId, todayWeekId);
@@ -55,7 +58,7 @@ export function BossCard() {
 
   // The live fight of the current week, with the same formula and the same tracks rule
   // that will settle it once it ends.
-  const { boss, look, doneCells, totalTarget, defeated } = useMemo(() => {
+  const { boss, monster, doneCells, totalTarget, defeated } = useMemo(() => {
     const live = computeBossWeek(
       weekId,
       tracks,
@@ -63,7 +66,7 @@ export function BossCard() {
     );
     return {
       boss: getBossForWeek(weekId),
-      look: getBossLookForWeek(weekId),
+      monster: getMonsterForWeek(weekId),
       doneCells: live?.doneCells ?? 0,
       totalTarget: live?.totalTarget ?? 0,
       defeated: live?.tier === "victory",
@@ -84,17 +87,36 @@ export function BossCard() {
     : isPastWeek
       ? (pastTier?.sprite ?? "idle")
       : currentDefeated ? "defeated" : "idle";
+  // Only the boss being fought feels it: this week's, with its fight known and not over.
+  const fighting = isCurrentWeek && !fightUnknown && !currentDefeated;
+  const hit = fighting ? blow.kind : null;
 
   return (
     <div className="pixel-border-lavender flex items-center gap-3 px-1 sm:gap-4 sm:px-2">
-      {/* The boss. Remounted when it falls, so the flash plays once. */}
+      {/* The boss. Remounted when it falls, so the flash plays once, and at each blow, so
+          each one is felt even if the one before hasn't finished. */}
       <span
-        key={String(currentDefeated)}
-        className={`flex shrink-0 ${fightUnknown ? "opacity-50 grayscale" : ""} ${
+        key={`${currentDefeated}/${hit ? blow.count : 0}`}
+        className={`relative flex shrink-0 ${fightUnknown ? "opacity-50 grayscale" : ""} ${
           currentDefeated ? "pixel-flash" : ""
         }`}
       >
-        <BossPortrait look={look} state={spriteState} />
+        <BossPortrait
+          monster={monster}
+          state={spriteState}
+          hit={hit}
+          strain={fighting ? bossStrain(hp, totalTarget) : 0}
+        />
+        {/* The point of HP a completed day takes, rising off it. */}
+        {hit === "day" && (
+          <span
+            aria-hidden="true"
+            data-boss-damage
+            className="boss-damage font-pixel pointer-events-none absolute top-1 left-1/2 -ml-5 w-10 text-center text-xl leading-5 text-danger"
+          >
+            -1
+          </span>
+        )}
       </span>
 
       {/* Info. On a phone the history goes last, on its own line; from `sm` it sits next to the name. */}

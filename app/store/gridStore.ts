@@ -14,10 +14,12 @@ import {
 import { nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
 import { removedRepeats, skipDay, weekDateKeys } from "@/app/lib/repeats";
 import { restoreInto } from "@/app/lib/taskTrash";
+import { isTrackInBossWeek } from "@/app/lib/bossResults";
 import { getTodayLocal } from "@/app/lib/today";
 import { createCellWrites, type CellWrite } from "@/app/store/cellWrites";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useBossStore } from "@/app/store/bossStore";
+import { bossHit, hitOf } from "@/app/store/bossHitStore";
 import { toast } from "@/app/store/toastStore";
 
 export const WEEK_LOAD_ERROR = "No se pudo cargar esta semana. Revisa tu conexión.";
@@ -125,8 +127,7 @@ function trackKind(trackId: string): CaptureMode {
   return kind === "session-based" || kind === "practice" ? "session-based" : "task-based";
 }
 
-// Every change of a day goes through here, except saving a session.
-const cellWrites = createCellWrites((id, cell, saving) =>
+const dayWrites = createCellWrites((id, cell, saving) =>
   useGridStore.setState((s) => {
     const savingCells = { ...s.savingCells };
     if (saving) savingCells[id] = true;
@@ -134,6 +135,28 @@ const cellWrites = createCellWrites((id, cell, saving) =>
     return { savingCells, cells: cell ? { ...s.cells, [id]: cell } : s.cells };
   })
 );
+
+/** The weekly boss feels what a change of a day gets done (bossHitStore): a task, or the
+ *  whole day. Only a day of this week, of a track that is in the fight, takes HP from it. */
+function tellBoss(before: Cell, after: Cell): void {
+  const kind = hitOf(before, after);
+  if (!kind) return;
+  const today = getTodayLocal().weekId;
+  const track = useTrackStore.getState().tracks.find((t) => t.id === after.trackId);
+  const takesHp = kind === "day" && after.weekId === today && !!track && isTrackInBossWeek(track, today);
+  bossHit(takesHp ? "day" : "task");
+}
+
+// Every change of a day goes through here, except saving a session.
+const cellWrites = {
+  ...dayWrites,
+  /** `seenItems`: the tasks the caller last saw in a day the store doesn't know. */
+  save(base: Cell, write: CellWrite, known = true, seenItems?: readonly Item[]): Promise<Cell> {
+    const before = dayWrites.unsaved(base.id) ?? (known || !seenItems ? base : { ...base, items: [...seenItems] });
+    tellBoss(before, write.apply(before));
+    return dayWrites.save(base, write, known);
+  },
+};
 
 /** The cells of `weekIds` whose changes are still on their way, for whoever has just read
  *  the `rows` of those weeks: they may not have them. */
@@ -338,7 +361,7 @@ export const useGridStore = create<GridState>((set, get) => ({
     // The store's may have tasks "en bucle" that are only shown (repeatSync.ts): a caller
     // that never saw them (the scanner reads the stored day) didn't take them out.
     skipRemovedRepeats(ref, prevItems ?? known?.items, items);
-    return cellWrites.save(known ?? { ...ref, status: prevStatus ?? "empty" }, tasksWrite(trackId, items), !!known);
+    return cellWrites.save(known ?? { ...ref, status: prevStatus ?? "empty" }, tasksWrite(trackId, items), !!known, prevItems);
   },
 
   editTasks: (cell, change) => {
@@ -446,6 +469,7 @@ export const useGridStore = create<GridState>((set, get) => ({
   completeSessionCell: async (trackId, dayIndex, session, reflection) => {
     const cell = get().ensureCell(trackId, dayIndex);
     const status = nextCellStatus("session-based", cell.status, { type: "complete" });
+    tellBoss(cell, { ...cell, status });
     const updated = await upsertCellFields(cell, { status, completedAt: Date.now(), session, reflection });
     set((s) => ({ cells: { ...s.cells, [updated.id]: updated } }));
     return updated;
