@@ -14,6 +14,9 @@ import { PixelTile } from "@/app/components/pixel/PixelTile";
  *  more tracks, the last two dots leave their place to a "+N". */
 const MAX_TRACK_DOTS = 8;
 
+/** Tasks a day lists from `sm` up: the ones still to do, each in up to two lines. */
+const MAX_DAY_TASKS = 3;
+
 interface CalendarDay {
   dateKey: string;
   dayOfMonth: number;
@@ -138,7 +141,7 @@ export function CalendarMonth({ viewSwitch }: CalendarMonthProps) {
         {DAY_ABBR.map((label) => (
           <div
             key={label}
-            className="text-center text-[11px] uppercase text-text-muted py-1"
+            className="text-center text-xs uppercase text-text-muted py-1"
           >
             {label}
           </div>
@@ -157,8 +160,13 @@ export function CalendarMonth({ viewSwitch }: CalendarMonthProps) {
         >
           {days.map((day) => {
             const tasks: DayTask[] = dayTaskMap[day.dateKey] ?? [];
-            const visibleTasks = tasks.slice(0, 3);
-            const overflow = tasks.length - visibleTasks.length;
+            // Only what is left to do is listed, and what is done is counted: a week that is
+            // finished takes one line per day, so today is in sight without scrolling, and
+            // there is room for a task's name at a size that can be read.
+            const toDo = tasks.filter((dt) => !dt.task.done);
+            const doneCount = tasks.length - toDo.length;
+            const visibleTasks = toDo.slice(0, MAX_DAY_TASKS);
+            const overflow = toDo.length - visibleTasks.length;
             const statuses = dayStatusMap[day.dateKey] ?? [];
             const doneStatuses = statuses.slice(0, 7);
             const trackDots = getTrackDots(tasks, statuses);
@@ -209,29 +217,28 @@ export function CalendarMonth({ viewSwitch }: CalendarMonthProps) {
                   </div>
                 )}
 
-                {/* sm+: the first tasks of the day */}
-                <div className="hidden sm:flex flex-col gap-px mt-0.5">
+                {/* sm+: the first tasks of the day still to do, and how many are done */}
+                <div data-day-tasks className="hidden sm:flex flex-col gap-0.5 mt-0.5">
                   {visibleTasks.map((dt) => (
-                    <div
-                      key={dt.task.id}
-                      className="flex items-center gap-0.5 overflow-hidden"
-                    >
+                    <div key={dt.task.id} data-day-task className="flex items-start gap-1">
                       <div
-                        className="shrink-0 size-1"
+                        className="mt-1.5 shrink-0 size-1"
                         style={{ backgroundColor: dt.track.color }}
                       />
-                      <span
-                        className={`text-[11px] leading-tight truncate ${
-                          dt.task.done ? "text-text-muted line-through" : "text-accent-soft"
-                        }`}
-                      >
+                      <span className="line-clamp-2 min-w-0 text-xs leading-4 break-words text-accent-soft">
                         {dt.task.text}
                       </span>
                     </div>
                   ))}
                   {overflow > 0 && (
-                    <span className="text-[11px] text-text-muted leading-tight">
+                    <span className="text-[11px] text-text-muted leading-4">
                       +{overflow} más
+                    </span>
+                  )}
+                  {doneCount > 0 && (
+                    <span data-day-done className="flex items-center gap-1 text-[11px] leading-4 text-done tabular-nums">
+                      <PixelIcon name="check" scale={1} />
+                      {doneCount} {doneCount === 1 ? "hecha" : "hechas"}
                     </span>
                   )}
                 </div>

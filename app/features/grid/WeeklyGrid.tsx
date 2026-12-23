@@ -8,13 +8,11 @@ import { toast } from "@/app/store/toastStore";
 import { getWeekId } from "@/app/lib/types";
 import { getTodayLocal } from "@/app/lib/today";
 import type { Track, Cell } from "@/app/lib/types";
-import { TodayPanel } from "@/app/features/today-panel/TodayPanel";
 import { dropDraggedTask } from "@/app/features/today-panel/panelActions";
 import { PixelButton } from "@/app/components/pixel/PixelButton";
 import { PixelGlyph, PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { WeekNav } from "./WeekNav";
 import { GridRow } from "./GridRow";
-import { useStreaks } from "./useStreaks";
 
 const REORDER_ERROR = "No se pudo guardar el nuevo orden de tus tracks.";
 
@@ -87,12 +85,11 @@ function WeekLoadError({ message, retrying, onRetry }: { message: string; retryi
 interface WeeklyGridProps {
   /** The page's view toggle: it leads the row of the week (WeekNav). */
   viewSwitch?: React.ReactNode;
-  /** What goes with the side panel: in its column from `lg` up, under the rows below that
-   *  (TodayPanel's `extra`). */
-  aside?: React.ReactNode;
+  /** Per track id, as the page reads them (useStreaks); empty until known. */
+  streaks: Readonly<Record<string, number>>;
 }
 
-export function WeeklyGrid({ viewSwitch, aside }: WeeklyGridProps) {
+export function WeeklyGrid({ viewSwitch, streaks }: WeeklyGridProps) {
   const { tracks, status: tracksStatus, load, reorder } = useTrackStore();
   const { weekId, cells, loading, loadError, retryWeek, nextWeek, prevWeek, goToWeek, ensureCell } =
     useGridStore();
@@ -142,7 +139,6 @@ export function WeeklyGrid({ viewSwitch, aside }: WeeklyGridProps) {
   }, [orderedTracks, reorder]);
 
   const todayIdx = todayIndex();
-  const streaks = useStreaks(tracks);
 
   // Overplanning indicator
   const totalCells = orderedTracks.reduce((acc, t) => acc + t.weeklyTarget, 0);
@@ -150,11 +146,6 @@ export function WeeklyGrid({ viewSwitch, aside }: WeeklyGridProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Today's tasks and the ones left from past days. It is here, and not in the page,
-          because its tasks are dragged to these rows; from `lg` up it places itself in a
-          column to the right of the page (see TodayPanel). `aside` goes where it says. */}
-      <TodayPanel streaks={streaks} extra={aside} />
-
       {/* Week header. The Reorder toggle (mobile only; desktop uses drag handles) sits in
           WeekNav's header row so the day labels keep the full width and line up with the cells. */}
       <WeekNav

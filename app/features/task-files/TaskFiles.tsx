@@ -135,9 +135,10 @@ export function TaskFiles({ cell, item }: TaskFilesProps) {
                   onClick={() => setAsking(file.id)}
                   disabled={busy !== null}
                   aria-label={`Quitar «${file.name}»`}
+                  title="Quitar"
                   className="flex size-7 shrink-0 items-center justify-center text-text-muted hover:bg-dim hover:text-danger pointer-coarse:size-10"
                 >
-                  <PixelIcon name="close" />
+                  <PixelIcon name="trash" />
                 </button>
               </li>
             )

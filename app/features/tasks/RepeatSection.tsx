@@ -12,6 +12,9 @@ import { StopRepeat } from "./StopRepeat";
 const iconButtonClass =
   "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center hover:bg-dim";
 
+/** What they are, for whoever has none yet. */
+const WHAT_FOR = "Tareas que vuelven solas cada semana, los días que elijas.";
+
 /** The tasks "en bucle" of a track: the ones that come back by themselves every week.
  *  Here they are listed, started, changed and stopped; each day shows its own. */
 export function RepeatSection({ track }: { track: Track }) {
@@ -20,16 +23,22 @@ export function RepeatSection({ track }: { track: Track }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [stopping, setStopping] = useState<string | null>(null);
 
+  // With none, and none being written, it is a single line: its name and how to start
+  // one. What they are for is said by the button, and by the form once it opens.
+  const compact = rules.length === 0 && editing === null;
+
   return (
-    <section aria-label="Tareas en bucle" data-repeats className="pixel-box pixel-box-violet flex flex-col gap-2 p-2.5">
+    <section
+      aria-label="Tareas en bucle"
+      data-repeats
+      className={`pixel-box pixel-box-violet flex ${
+        compact ? "flex-wrap items-center justify-between gap-x-3 px-2.5 py-1" : "flex-col gap-2 p-2.5"
+      }`}
+    >
       <h4 className="font-pixel flex items-center gap-2 text-base leading-5 text-accent">
         <PixelIcon name="repeat" />
         En bucle
       </h4>
-
-      {rules.length === 0 && editing === null && (
-        <p className="text-xs text-text-secondary">Tareas que vuelven solas cada semana, los días que elijas.</p>
-      )}
 
       {rules.length > 0 && (
         <ul className="flex flex-col gap-1">
@@ -97,7 +106,7 @@ export function RepeatSection({ track }: { track: Track }) {
 
       {editing === "new" ? (
         <RepeatForm
-          title="Nueva tarea en bucle"
+          title="Nueva tarea en bucle: vuelve sola cada semana, los días que elijas"
           initial={{ text: "", days: WEEKDAYS }}
           onSave={async (draft) => {
             const ok = await startRepeat(track, draft);
@@ -113,6 +122,7 @@ export function RepeatSection({ track }: { track: Track }) {
             setStopping(null);
             setEditing("new");
           }}
+          title={WHAT_FOR}
           className="self-start py-1 pointer-coarse:min-h-10 text-xs text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
         >
           + tarea en bucle

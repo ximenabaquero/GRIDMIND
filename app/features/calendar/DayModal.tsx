@@ -193,6 +193,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                       <button
                         onClick={() => toggleTask(track.id, task.id)}
                         aria-label={task.done ? `Desmarcar: ${task.text}` : `Marcar como hecha: ${task.text}`}
+                        title={task.done ? "Desmarcar" : "Marcar como hecha"}
                         className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center hover:bg-dim"
                       >
                         <PixelCheck checked={task.done} color={track.color} />
@@ -209,8 +210,9 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                         onClick={() => deleteTask(track.id, task.id)}
                         className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center text-text-muted hover:text-danger hover:bg-dim"
                         aria-label={`Borrar «${task.text}»`}
+                        title="Borrar"
                       >
-                        <PixelIcon name="close" />
+                        <PixelIcon name="trash" />
                       </button>
                     </li>
                   ))}

@@ -92,6 +92,9 @@ export function BossCard() {
   const hit = fighting ? blow.kind : null;
 
   return (
+    // What goes in one line depends on the card's own width (`@container`), not the
+    // screen's: in the header of a wide page it is narrower than on a tablet.
+    <div className="@container">
     <div className="pixel-border-lavender flex items-center gap-3 px-1 sm:gap-4 sm:px-2">
       {/* The boss. Remounted when it falls, so the flash plays once, and at each blow, so
           each one is felt even if the one before hasn't finished. */}
@@ -119,11 +122,11 @@ export function BossCard() {
         )}
       </span>
 
-      {/* Info. On a phone the history goes last, on its own line; from `sm` it sits next to the name. */}
+      {/* Info. In a narrow card the history goes last, on its own line; with room it sits next to the name. */}
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
         <p
           className={`font-pixel text-base leading-5 text-text-primary break-words ${
-            isCurrentWeek ? "col-span-2 sm:col-span-1" : ""
+            isCurrentWeek ? "col-span-2 @min-[26rem]:col-span-1" : ""
           }`}
         >
           {isPastWeek
@@ -150,7 +153,7 @@ export function BossCard() {
           <span />
         ) : (
           /* Mini history (only on current week) */
-          <div className="order-last col-span-2 flex items-center gap-2 sm:order-none sm:col-span-1">
+          <div className="order-last col-span-2 flex items-center gap-2 @min-[26rem]:order-none @min-[26rem]:col-span-1">
             <span className="text-[11px] uppercase tracking-widest text-text-muted">Historial</span>
             {history.map((result) => {
               const tier = BOSS_TIER_DISPLAY[result.tier];
@@ -193,8 +196,8 @@ export function BossCard() {
               />
             ) : (
               <>
-                <PixelMeter value={hp} max={totalTarget} cap={152} className="sm:hidden" />
-                <PixelMeter value={hp} max={totalTarget} cap={248} className="hidden sm:block" />
+                <PixelMeter value={hp} max={totalTarget} cap={152} className="@min-[30rem]:hidden" />
+                <PixelMeter value={hp} max={totalTarget} cap={248} className="hidden @min-[30rem]:block" />
               </>
             )}
           </div>
@@ -222,6 +225,7 @@ export function BossCard() {
           </Narration>
         )}
       </div>
+    </div>
     </div>
   );
 }

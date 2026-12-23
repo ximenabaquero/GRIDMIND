@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* The tabs at the foot of a phone or a tablet (app/page.tsx): what floats over the page
+   (the toasts) stays above them. From `lg` up there are none. */
+:root:has([data-tabs]) {
+  --tabs-h: 3.75rem;
+}
+@media (min-width: 64rem) {
+  :root:has([data-tabs]) {
+    --tabs-h: 0px;
+  }
+}
+
 :root {
   /* Dark-only app: native controls (number spinners, selects, checkboxes) render dark too */
   color-scheme: dark;

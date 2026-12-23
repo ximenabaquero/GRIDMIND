@@ -49,7 +49,8 @@ describe("RepeatSection", () => {
 
   it("says what it is for while the track has none", () => {
     const html = renderToStaticMarkup(<RepeatSection track={track()} />);
-    expect(textOf(html)).toContain("Tareas que vuelven solas cada semana, los días que elijas.");
+    // One line while it is empty: what they are is said by the button itself.
+    expect(html).toContain('title="Tareas que vuelven solas cada semana, los días que elijas."');
     expect(html).not.toContain("data-repeat-rule=");
     expect(textOf(html)).toContain("+ tarea en bucle");
   });

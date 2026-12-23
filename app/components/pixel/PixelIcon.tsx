@@ -248,6 +248,17 @@ const ICONS = {
     "#.#.#.#.#",
     "#########",
   ],
+  // The board: rows of squares.
+  grid: [
+    "##.##.##",
+    "##.##.##",
+    "........",
+    "##.##.##",
+    "##.##.##",
+    "........",
+    "##.##.##",
+    "##.##.##",
+  ],
 } as const satisfies Record<string, readonly string[]>;
 
 export type PixelIconName = keyof typeof ICONS;
