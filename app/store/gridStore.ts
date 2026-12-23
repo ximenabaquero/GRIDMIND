@@ -13,6 +13,7 @@ import {
 } from "@/app/db/queries/cells";
 import { nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
 import { removedRepeats, skipDay, weekDateKeys } from "@/app/lib/repeats";
+import { restoreInto } from "@/app/lib/taskTrash";
 import { getTodayLocal } from "@/app/lib/today";
 import { createCellWrites, type CellWrite } from "@/app/store/cellWrites";
 import { useTrackStore } from "@/app/store/trackStore";
@@ -85,6 +86,13 @@ interface GridState {
    *  Never rejects: it resolves to whether the task was moved, and a failure is undone
    *  and told with a toast. */
   moveTask: (trackId: string, fromDate: string, toDate: string, itemId: string, seen?: SeenDays) => Promise<boolean>;
+  /** Puts back a task that was deleted from a day (app/lib/taskTrash.ts): where it was, or
+   *  at the end of a list that is shorter now. The list is always stored,
+   *  with the task once: the copy of the day here may still show a task that was deleted
+   *  somewhere else (another tab shares the trash). The day can be of any week: one the
+   *  store doesn't hold is read first. Rejects when the day can't be read or stored, and
+   *  nothing has changed then. */
+  restoreTask: (trackId: string, weekId: string, dayIndex: number, item: Item, index: number) => Promise<Cell>;
   /** Completes a day without tasks. One with pending tasks stays in progress. */
   markDayDone: (cell: Cell) => Promise<Cell>;
   /** Stores the notes, rating and metric of a day (null erases them), and nothing else. */
@@ -402,6 +410,14 @@ export const useGridStore = create<GridState>((set, get) => ({
       toast.error(MOVE_TASK_COPIED_ERROR);
     }
     return false;
+  },
+
+  restoreTask: async (trackId, weekId, dayIndex, item, index) => {
+    const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
+    const [day] = await readDays([ref], []);
+    // Never taken for done because this copy of the day has the task: the copy may be
+    // older than what is stored. The list goes whole, with the task once (restoreInto).
+    return get().editTasks(day, (items) => restoreInto(items, item, index));
   },
 
   // The checklist isn't sent: if the day got tasks somewhere else, they are not lost.

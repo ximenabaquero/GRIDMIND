@@ -11,7 +11,8 @@ const KIND_STYLES: Record<Toast["kind"], { box: string; badge: string; icon: Pix
 /** In and out in three hard frames (also the slide when another toast leaves). */
 const RETRO = { duration: 0.12, ease: steps(3) };
 
-function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+/** One toast: its message, the button of what can be done about it (if any) and its ✕. */
+export function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
   const styles = KIND_STYLES[toast.kind];
   const extra = toast.grouped.length;
   return (
@@ -37,6 +38,19 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
           </p>
         )}
       </div>
+      {toast.action && (
+        <button
+          type="button"
+          data-toast-action
+          onClick={() => {
+            toast.action?.run();
+            onDismiss();
+          }}
+          className="pixel-btn pixel-btn-sm mr-1.5 mb-1 shrink-0 self-center"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}

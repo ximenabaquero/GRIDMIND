@@ -12,6 +12,7 @@ import { PixelCheck } from "@/app/components/pixel/PixelCheck";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { FilesButton, TaskFiles } from "@/app/features/task-files/TaskFiles";
 import { keepsFiles } from "@/app/features/task-files/fileActions";
+import { taskDeleted } from "@/app/features/task-trash/trashStore";
 import { RepeatForm } from "./RepeatForm";
 import { RepeatSection } from "./RepeatSection";
 import { changeRepeat, startRepeat } from "./repeatActions";
@@ -70,9 +71,12 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
   const removeTask = async (dayIndex: number, taskId: string) => {
     try {
       const tasks = getTasksForDay(dayIndex);
-      if (keepsFiles(tasks.find((t) => t.id === taskId))) return;
+      const index = tasks.findIndex((t) => t.id === taskId);
+      const task = tasks[index];
+      if (keepsFiles(task)) return;
       const updated = tasks.filter((t) => t.id !== taskId);
       await saveTasks(track.id, dayIndex, updated);
+      if (task) taskDeleted({ trackId: track.id, weekId, dayIndex }, task, index);
     } catch {
       toast.error(SAVE_TASKS_ERROR);
     }

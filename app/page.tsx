@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useUIStore } from "@/app/store/uiStore";
 import { startRepeatSync } from "@/app/store/repeatSync";
 import { ExportButton } from "@/app/features/export/ExportButton";
+import { TrashButton } from "@/app/features/task-trash/TrashButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
 import { Dashboard, HudStats } from "@/app/features/dashboard/Dashboard";
 import { GymCard } from "@/app/features/gym/GymCard";
@@ -55,7 +56,12 @@ export default function Home() {
             <h1>
               <GridMindLogo />
             </h1>
-            <p className="mt-1 text-xs uppercase tracking-[0.12em] text-text-secondary">conquista el tablero</p>
+            {/* On the tagline's line, and only while there is a deleted task to recover: there
+                it takes no room from the header's row, whatever the HUD says. */}
+            <div className="mt-1 flex items-center gap-2.5">
+              <p className="text-xs uppercase tracking-[0.12em] text-text-secondary">conquista el tablero</p>
+              <TrashButton />
+            </div>
           </div>
           <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:justify-end md:gap-x-3 md:gap-y-2">
             <div className="flex items-center gap-3 pr-1 max-[519px]:w-full md:gap-2">

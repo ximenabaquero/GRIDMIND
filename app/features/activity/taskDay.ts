@@ -4,6 +4,7 @@ import { nanoid } from "@/app/lib/nanoid";
 import { repeatOf } from "@/app/lib/repeats";
 import { DAY_NAMES } from "@/app/features/calendar/dateLabels";
 import { keepsFiles } from "@/app/features/task-files/fileActions";
+import { taskDeleted } from "@/app/features/task-trash/trashStore";
 import { CellNotSavedError } from "@/app/store/cellWrites";
 import { useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
@@ -41,11 +42,16 @@ export function taskDayActions(track: Track, config: TrackConfig, cell: Cell) {
     toggleTask: (id: string) =>
       editTask(id, (item) => ({ ...item, done: !item.done, completedAt: item.done ? undefined : Date.now() })),
     renameTask: (id: string, text: string) => editTask(id, (item) => ({ ...item, text })),
-    /** A task that has files isn't deleted: it says to take them out first. */
+    /** A task that has files isn't deleted: it says to take them out first. A deleted one
+     *  can be put back for a while (the trash). */
     removeTask: async (id: string) => {
       const newest = useGridStore.getState().cells[cell.id] ?? cell;
-      if (keepsFiles(newest.items?.find((item) => item.id === id))) return false;
-      return stored(editTasks(cell, (items) => items.filter((item) => item.id !== id)));
+      const index = newest.items?.findIndex((item) => item.id === id) ?? -1;
+      const task = newest.items?.[index];
+      if (keepsFiles(task)) return false;
+      const ok = await stored(editTasks(cell, (items) => items.filter((item) => item.id !== id)));
+      if (ok && task) taskDeleted(cell, task, index);
+      return ok;
     },
 
     /** "Marcar día como hecho": only a day without tasks, and not a future one. */

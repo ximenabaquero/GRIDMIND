@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { Modal } from "@/app/components/Modal";
 import { useTrackStore } from "@/app/store/trackStore";
 import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
@@ -8,6 +8,8 @@ import { nanoid } from "@/app/lib/nanoid";
 import { getWeekIdUTC, getDayIndexUTC } from "@/app/lib/types";
 import type { CellStatus, Task } from "@/app/lib/types";
 import { keepsFiles } from "@/app/features/task-files/fileActions";
+import { onTaskRestored, taskDeleted } from "@/app/features/task-trash/trashStore";
+import { restoreInto } from "@/app/lib/taskTrash";
 import { formatFullDate, parseDateKey } from "./dateLabels";
 import type { DayTask, DayStatus } from "./useCalendarCells";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
@@ -59,6 +61,27 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
   const [togglingIds, setTogglingIds] = useState<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // A task deleted here and put back ("Deshacer") returns to this copy of the day too:
+  // the next save sends the whole list, and would take it out again. It comes as soon as
+  // it is on its way, before it is stored: a change made here meanwhile has to carry it.
+  useEffect(
+    () =>
+      onTaskRestored((task) => {
+        if (task.weekId !== weekId || task.dayIndex !== dayIndex) return;
+        setTasksByTrack((prev) => {
+          const list = prev[task.trackId] ?? [];
+          return {
+            ...prev,
+            // `undone`: it couldn't be stored after all, and it is still in the trash.
+            [task.trackId]: task.undone
+              ? list.filter((t) => t.id !== task.item.id)
+              : restoreInto(list, task.item, task.index),
+          };
+        });
+      }),
+    [weekId, dayIndex]
+  );
+
   const tracksWithTasks = tracks.filter((t) => (tasksByTrack[t.id]?.length ?? 0) > 0);
 
   const toggleTask = async (trackId: string, taskId: string) => {
@@ -103,12 +126,15 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
 
   const deleteTask = async (trackId: string, taskId: string) => {
     const previous = tasksByTrack[trackId] ?? [];
-    if (keepsFiles(previous.find((t) => t.id === taskId))) return;
+    const index = previous.findIndex((t) => t.id === taskId);
+    const task = previous[index];
+    if (keepsFiles(task)) return;
     const updated = previous.filter((t) => t.id !== taskId);
     setTasksByTrack((prev) => ({ ...prev, [trackId]: updated }));
     try {
       // With the list as it was: a task "en bucle" erased here isn't given to this day again.
       await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId], previous);
+      if (task) taskDeleted({ trackId, weekId, dayIndex }, task, index);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
       toast.error(SAVE_TASKS_ERROR);

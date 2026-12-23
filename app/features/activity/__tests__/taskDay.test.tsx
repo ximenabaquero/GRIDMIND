@@ -46,6 +46,7 @@ import { ActivityModal } from "@/app/features/activity/ActivityModal";
 import { normalizeTrackConfig } from "@/app/features/activity/activityLogic";
 import { taskDayActions } from "@/app/features/activity/taskDay";
 import { useUnsavedStore } from "@/app/features/activity/unsavedStore";
+import { resetTaskTrash, useTaskTrash } from "@/app/features/task-trash/trashStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useToastStore } from "@/app/store/toastStore";
 import { useTrackStore } from "@/app/store/trackStore";
@@ -105,6 +106,7 @@ beforeEach(() => {
   useGridStore.setState({ weekId: WEEK, cells: {}, savingCells: {}, loading: false, loadError: null });
   useUnsavedStore.setState({ tasks: {}, notes: {} });
   useToastStore.setState({ toasts: [] });
+  resetTaskTrash();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -147,6 +149,44 @@ describe("the list is stored with each action, and the status is always its own"
     expect(stored(cell).status).toBe("done"); // the one left is checked
     await day.removeTask("b");
     expect(stored(cell)).toMatchObject({ status: "empty", items: [], completedAt: undefined });
+  });
+
+  it("a deleted task waits in the trash, with its place, and the toast offers to undo it", async () => {
+    const cell = seed({ status: "in-progress", items: [item("a"), item("b", true), item("c")] });
+    expect(await actionsOf(cell).removeTask("b")).toBe(true);
+    expect(texts(stored(cell))).toEqual(["a", "c"]);
+    const [deleted] = useTaskTrash.getState().entries;
+    expect(deleted).toMatchObject({ trackId: "gym", weekId: WEEK, dayIndex: SATURDAY, index: 1, item: item("b", true) });
+    const [shownToast] = useToastStore.getState().toasts;
+    expect(shownToast.message).toBe("Borraste «b».");
+    expect(shownToast.action?.label).toBe("Deshacer");
+
+    shownToast.action!.run();
+    await tick();
+    expect(texts(stored(cell))).toEqual(["a", "[b]", "c"]);
+    expect(shown(cell)).toEqual(stored(cell));
+    expect(useTaskTrash.getState().entries).toEqual([]);
+  });
+
+  it("one that couldn't be deleted is still in its day, not in the trash", async () => {
+    const cell = seed({ status: "in-progress", items: [item("a"), item("b")] });
+    db.fail = true;
+    expect(await actionsOf(cell).removeTask("a")).toBe(false);
+    expect(texts(shown(cell))).toEqual(["a", "b"]);
+    expect(useTaskTrash.getState().entries).toEqual([]);
+    expect(toasts().some((message) => message.startsWith("Borraste"))).toBe(false);
+  });
+
+  it("one with files isn't deleted, so it never reaches the trash", async () => {
+    const withFile: Item = {
+      ...item("a"),
+      files: [{ id: "f", name: "informe.pdf", size: 1, type: "application/pdf", key: "u/0f8fad5b-d9cb-469f-a165-70867728950e/c3d2e1f0-a9b8-4c7d-8e6f-5a4b3c2d1e01/informe.pdf", at: 1 }],
+    };
+    const cell = seed({ status: "in-progress", items: [withFile] });
+    expect(await actionsOf(cell).removeTask("a")).toBe(false);
+    expect(db.writes).toEqual([]);
+    expect(useTaskTrash.getState().entries).toEqual([]);
+    expect(toasts()).toEqual(["«a» tiene 1 archivo. Quítalo antes de borrar la tarea."]);
   });
 
   it("editing a text keeps the rest of the list", async () => {

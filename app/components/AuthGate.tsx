@@ -7,6 +7,7 @@ import { supabase } from "@/app/lib/supabase";
 import { toast } from "@/app/store/toastStore";
 import { useActiveSessionStore } from "@/app/store/activeSessionStore";
 import { useTrackStore } from "@/app/store/trackStore";
+import { sweepTaskTrash } from "@/app/features/task-trash/trashStore";
 import { GridMindLogo } from "@/app/components/pixel/GridMindLogo";
 import { PixelLoader } from "@/app/components/pixel/PixelLoader";
 
@@ -57,6 +58,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   // The pages shown without auth (/preview, /offline) leave the active session alone.
   useActiveSessionOwner(userId, !isOpen);
+
+  // The tasks deleted on this device are kept for some hours (task-trash). The ones whose
+  // time is over leave it as the app opens, signed in or not, and when it is looked at
+  // again: with nobody signed in nothing else would take them out.
+  useEffect(() => {
+    sweepTaskTrash();
+    const sweep = () => {
+      if (document.visibilityState === "visible") sweepTaskTrash();
+    };
+    document.addEventListener("visibilitychange", sweep);
+    return () => document.removeEventListener("visibilitychange", sweep);
+  }, []);
 
   useEffect(() => {
     supabase.auth
