@@ -17,6 +17,7 @@
        text-secondary #C4B5FD  11.4 / 10.7 /  9.7
        accent         #A78BFA   7.7 /  7.3 /  6.6
        text-muted     #8E84A8   6.0 /  5.7 /  5.2
+       done           #34D399  10.9 / 10.3 /  9.3
        danger         #F43F5E   5.7 /  5.4 /  4.9
        accent-strong  #8B5CF6   5.0 /  4.7 /  4.2  (as text, only on the first two)
      Never text: danger-strong #E11D48 (4.47 on black), border #4B3F5C (2.2), dim #1E112A (1.2);
@@ -33,6 +34,8 @@
   --accent-shadow: #2E1045;
   --danger: #F43F5E;
   --danger-strong: #E11D48;
+  /* What is already done: the lines of today's finished tasks. */
+  --done: #34D399;
   --dim: #1E112A;
 
   /* Pixel art as SVG data URIs, 1 art pixel = 2 CSS px, drawn with crispEdges.
@@ -63,6 +66,7 @@
   --color-accent-shadow: var(--accent-shadow);
   --color-danger: var(--danger);
   --color-danger-strong: var(--danger-strong);
+  --color-done: var(--done);
   --color-dim: var(--dim);
   /* The body face is monospace: `font-sans` and `font-mono` are the same family. */
   --font-sans: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
