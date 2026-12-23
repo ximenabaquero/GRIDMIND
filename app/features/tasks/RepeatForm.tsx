@@ -11,10 +11,13 @@ interface RepeatFormProps {
   /** Resolves to whether it was saved: if not, the form stays with what was typed. */
   onSave: (draft: RepeatDraft) => Promise<boolean>;
   onCancel: () => void;
+  /** Only for a rule that exists: the way out of the loop itself, which «Cancelar» is not
+   *  (that one only closes the form). Whoever opened the form asks before stopping. */
+  onStop?: () => void;
 }
 
 /** The text of a task "en bucle" and the days of the week it comes back on. */
-export function RepeatForm({ title, initial, onSave, onCancel }: RepeatFormProps) {
+export function RepeatForm({ title, initial, onSave, onCancel, onStop }: RepeatFormProps) {
   const [text, setText] = useState(initial.text);
   const [days, setDays] = useState<number[]>(initial.days);
   const [busy, setBusy] = useState(false);
@@ -105,13 +108,24 @@ export function RepeatForm({ title, initial, onSave, onCancel }: RepeatFormProps
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-3 pr-1 pb-1">
+      <div className="flex flex-wrap items-center gap-3 pr-1 pb-1">
         <button type="button" onClick={save} disabled={!ready} className="pixel-btn pixel-btn-sm pixel-btn-primary pixel-brackets">
           Guardar
         </button>
         <button type="button" onClick={onCancel} className="pixel-btn pixel-btn-sm pixel-btn-quiet">
           Cancelar
         </button>
+        {onStop && (
+          // On the far side, away from the two answers of the form.
+          <button
+            type="button"
+            onClick={onStop}
+            data-repeat-stop
+            className="ml-auto py-1 pointer-coarse:min-h-10 text-xs text-danger underline-offset-4 hover:underline"
+          >
+            Detener bucle
+          </button>
+        )}
       </div>
     </div>
   );

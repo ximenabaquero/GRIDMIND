@@ -15,6 +15,7 @@ import { keepsFiles } from "@/app/features/task-files/fileActions";
 import { taskDeleted } from "@/app/features/task-trash/trashStore";
 import { RepeatForm } from "./RepeatForm";
 import { RepeatSection } from "./RepeatSection";
+import { StopRepeat } from "./StopRepeat";
 import { changeRepeat, startRepeat } from "./repeatActions";
 import { describeDays } from "./repeatLabels";
 
@@ -50,6 +51,8 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
   const [editText, setEditText] = useState("");
   // The task whose days are being picked, to put it "en bucle" or to change its rule.
   const [repeating, setRepeating] = useState<{ dayIndex: number; taskId: string } | null>(null);
+  // The task whose loop is about to be stopped: the question shows under it.
+  const [stoppingLoop, setStoppingLoop] = useState<{ dayIndex: number; taskId: string } | null>(null);
   // The task whose files are open.
   const [filesFor, setFilesFor] = useState<{ dayIndex: number; taskId: string } | null>(null);
 
@@ -256,7 +259,10 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                           </span>
                           {canRepeat && (
                             <button
-                              onClick={() => setRepeating(isRepeating ? null : { dayIndex, taskId: task.id })}
+                              onClick={() => {
+                                setStoppingLoop(null);
+                                setRepeating(isRepeating ? null : { dayIndex, taskId: task.id });
+                              }}
                               aria-expanded={isRepeating}
                               aria-label={
                                 rule
@@ -311,7 +317,21 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                               return true;
                             }}
                             onCancel={() => setRepeating(null)}
+                            // A task that is already en bucle: the form can also stop its loop.
+                            onStop={
+                              rule
+                                ? () => {
+                                    setRepeating(null);
+                                    setStoppingLoop({ dayIndex, taskId: task.id });
+                                  }
+                                : undefined
+                            }
                           />
+                        </div>
+                      )}
+                      {rule && stoppingLoop?.dayIndex === dayIndex && stoppingLoop.taskId === task.id && (
+                        <div className="mt-1 mb-2 ml-7 pointer-coarse:ml-0">
+                          <StopRepeat trackId={track.id} rule={rule} onClose={() => setStoppingLoop(null)} />
                         </div>
                       )}
                       {showsFiles && cell && (

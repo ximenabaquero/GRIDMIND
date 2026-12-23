@@ -42,6 +42,9 @@ describe("RepeatSection", () => {
     expect(html).toContain('aria-label="Detener la tarea en bucle «Taller de cálculo»"');
     expect(html.match(/data-repeat-rule=/g)).toHaveLength(2);
     expect(textOf(html)).toContain("+ tarea en bucle");
+    // The two icons say what they do to a mouse too.
+    expect(html.match(/title="Cambiar"/g)).toHaveLength(2);
+    expect(html.match(/title="Detener bucle"/g)).toHaveLength(2);
   });
 
   it("says what it is for while the track has none", () => {
@@ -90,6 +93,23 @@ describe("RepeatForm", () => {
     expect(saveButton(form("Repasar apuntes", [0]))).not.toContain("disabled");
     expect(saveButton(form("   ", [0]))).toContain("disabled");
     expect(saveButton(form("Repasar apuntes", []))).toContain("disabled");
+  });
+
+  it("offers to stop the loop when it changes one that exists, not for a new one", () => {
+    const changing = renderToStaticMarkup(
+      <RepeatForm
+        title="Cambiar «Repasar apuntes»"
+        initial={{ text: "Repasar apuntes", days: [0] }}
+        onSave={async () => true}
+        onCancel={() => {}}
+        onStop={() => {}}
+      />
+    );
+    expect(changing).toMatch(/<button[^>]*data-repeat-stop[^>]*>Detener bucle<\/button>/);
+    // After the two answers of the form, so «Cancelar» is not taken for it.
+    expect(textOf(changing)).toContain("Guardar Cancelar Detener bucle");
+    expect(form("Repasar apuntes", [0])).not.toContain("data-repeat-stop");
+    expect(textOf(form("Repasar apuntes", [0]))).not.toContain("Detener");
   });
 
   it("says what the fields are for", () => {
