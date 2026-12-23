@@ -1,10 +1,13 @@
 "use client";
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type ChangeEvent, type CSSProperties } from "react";
 import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
+import { keepRepeats } from "@/app/lib/repeats";
+import { MAX_ZOOM, MIN_ZOOM, imageOf, withImage } from "@/app/lib/trackImage";
+import { PictureError, UNREADABLE, iconFrom, readPicture } from "./pickImage";
 import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
@@ -80,6 +83,19 @@ export function TrackForm({ existing }: TrackFormProps) {
   const [preset, setPreset] = useState<TrackTypePreset>(() => presetFromConfig(existing?.config));
   const [color, setColor] = useState(existing?.color ?? PRESET_COLORS[0].hex);
   const [icon, setIcon] = useState(existing?.icon ?? "🎯");
+  // The user's own picture as the icon, and whether it is the one chosen (an emoji picked
+  // after it takes its place). `picture` is the file just picked, kept to bring it closer:
+  // a picture saved before has none, so it is only kept or replaced.
+  const [image, setImage] = useState<string | undefined>(() => (existing ? imageOf(existing) : undefined));
+  const [imageChosen, setImageChosen] = useState(image !== undefined);
+  const [picture, setPicture] = useState<HTMLCanvasElement | null>(null);
+  // A picture is being read: saving waits for it. `picks` tells the newest one from an older
+  // one that takes longer to read.
+  const [reading, setReading] = useState(false);
+  const picks = useRef(0);
+  const [zoom, setZoom] = useState(MIN_ZOOM);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const shownImage = imageChosen ? image : undefined;
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 5);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // A request in flight: the actions are disabled so a double click doesn't
@@ -158,14 +174,55 @@ export function TrackForm({ existing }: TrackFormProps) {
   // an icon saved before (cut by the old maxLength) may not be.
   const iconValid = isSingleGrapheme(icon);
 
+  const pickImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // Emptied, so that picking the same file again is a change too.
+    event.target.value = "";
+    if (!file) return;
+    const pick = ++picks.current;
+    setImageError(null);
+    setReading(true);
+    try {
+      const next = await readPicture(file);
+      if (pick !== picks.current) return;
+      setImage(iconFrom(next, MIN_ZOOM));
+      setPicture(next);
+      setZoom(MIN_ZOOM);
+      setImageChosen(true);
+    } catch (err) {
+      // What there was stays as it was.
+      if (pick === picks.current) setImageError(err instanceof PictureError ? err.message : UNREADABLE);
+    } finally {
+      if (pick === picks.current) setReading(false);
+    }
+  };
+
+  const changeZoom = (next: number) => {
+    setZoom(next);
+    if (!picture) return;
+    try {
+      setImage(iconFrom(picture, next));
+    } catch (err) {
+      setImageError(err instanceof PictureError ? err.message : UNREADABLE);
+    }
+  };
+
   const handleSave = async () => {
-    if (!name.trim() || !iconValid || busy) return;
+    if (!name.trim() || !iconValid || busy || reading) return;
     const data = {
       name: name.trim(),
       color,
       icon,
       weeklyTarget,
-      config: buildConfig(),
+      // The tasks "en bucle" aren't edited here, and may have changed since the form opened.
+      // The picture is the form's: the one chosen, or none when an emoji took its place.
+      config: withImage(
+        keepRepeats(
+          buildConfig(),
+          useTrackStore.getState().tracks.find((t) => t.id === existing?.id)?.config ?? existing?.config
+        ),
+        shownImage
+      ),
     };
     setBusy(true);
     try {
@@ -213,7 +270,7 @@ export function TrackForm({ existing }: TrackFormProps) {
             className="pixel-input size-11 flex items-center justify-center has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-white"
             style={iconValid ? undefined : { borderColor: "var(--danger)" }}
           >
-            {iconValid ? <TrackIcon emoji={icon} /> : <span className="text-xl">{icon}</span>}
+            {iconValid ? <TrackIcon emoji={icon} image={shownImage} /> : <span className="text-xl">{icon}</span>}
           </span>
           {/* No maxLength: it counts UTF-16 units and cuts compound emojis
               (🏋️‍♀️, 😵‍💫, flags). Typing or pasting keeps the newest grapheme. */}
@@ -222,7 +279,11 @@ export function TrackForm({ existing }: TrackFormProps) {
             value={icon}
             onChange={(e) => {
               const next = pickSingleGrapheme(e.target.value, icon);
-              if (next) setIcon(next);
+              if (next) {
+                setIcon(next);
+                setImageChosen(false);
+                setImageError(null);
+              }
             }}
             aria-label="Ícono (escribe o pega un emoji)"
             aria-invalid={!iconValid}
@@ -250,11 +311,15 @@ export function TrackForm({ existing }: TrackFormProps) {
           {PRESET_ICONS.map((e) => (
             <button
               key={e}
-              onClick={() => setIcon(e)}
+              onClick={() => {
+                setIcon(e);
+                setImageChosen(false);
+                setImageError(null);
+              }}
               aria-label={`Ícono ${e}`}
-              aria-pressed={icon === e}
+              aria-pressed={!imageChosen && icon === e}
               className={`flex size-10 items-center justify-center ${
-                icon === e
+                !imageChosen && icon === e
                   ? "pixel-box [--box-frame:var(--accent)] [--box-fill:var(--accent-shadow)]"
                   : "hover:bg-dim"
               }`}
@@ -262,7 +327,53 @@ export function TrackForm({ existing }: TrackFormProps) {
               <TrackIcon emoji={e} />
             </button>
           ))}
+          {/* The user's own picture, one more to choose from, and where to pick it. */}
+          {image && (
+            <button
+              onClick={() => setImageChosen(true)}
+              aria-label="Tu imagen"
+              aria-pressed={imageChosen}
+              className={`flex size-10 items-center justify-center ${
+                imageChosen
+                  ? "pixel-box [--box-frame:var(--accent)] [--box-fill:var(--accent-shadow)]"
+                  : "hover:bg-dim"
+              }`}
+            >
+              <TrackIcon emoji={icon} image={image} />
+            </button>
+          )}
+          <label className="relative flex h-10 cursor-pointer items-center gap-1.5 px-2 text-xs leading-4 text-text-secondary hover:bg-dim has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white">
+            <PixelIcon name="camera" />
+            {image ? "Cambiar imagen" : "Subir imagen"}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={pickImage}
+              aria-label={image ? "Cambiar imagen" : "Subir imagen"}
+              className="sr-only"
+            />
+          </label>
         </div>
+        {imageChosen && picture && (
+          <label className="mt-1.5 flex items-center gap-2 text-xs leading-4 text-text-secondary pointer-coarse:min-h-10">
+            Acercar
+            <input
+              type="range"
+              min={MIN_ZOOM}
+              max={MAX_ZOOM}
+              step={0.1}
+              value={zoom}
+              onChange={(e) => changeZoom(Number(e.target.value))}
+              aria-label="Acercar la imagen"
+              className="w-40 accent-accent"
+            />
+          </label>
+        )}
+        {imageError && (
+          <p role="alert" className="mt-1.5 text-xs text-danger">
+            {imageError}
+          </p>
+        )}
       </div>
 
       {/* Track type presets */}
@@ -403,7 +514,7 @@ export function TrackForm({ existing }: TrackFormProps) {
       <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap items-center gap-3 border-t-2 border-border bg-black px-3 pt-3 pb-4">
         <button
           onClick={handleSave}
-          disabled={!name.trim() || !iconValid || busy}
+          disabled={!name.trim() || !iconValid || busy || reading}
           className="pixel-btn pixel-btn-primary pixel-brackets flex-[2_1_auto]"
         >
           {existing ? "Guardar cambios" : "Agregar track"}
