@@ -5,7 +5,7 @@ import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { toast } from "@/app/store/toastStore";
 import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
-import { PixelEmoji } from "@/app/components/pixel/PixelEmoji";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 const PRESET_COLORS = [
@@ -212,7 +212,7 @@ export function TrackForm({ existing }: TrackFormProps) {
             className="pixel-input size-11 flex items-center justify-center has-[+input:focus-visible]:outline-2 has-[+input:focus-visible]:outline-offset-2 has-[+input:focus-visible]:outline-white"
             style={iconValid ? undefined : { borderColor: "var(--danger)" }}
           >
-            {iconValid ? <PixelEmoji emoji={icon} scale={2} /> : <span className="text-xl">{icon}</span>}
+            {iconValid ? <TrackIcon emoji={icon} /> : <span className="text-xl">{icon}</span>}
           </span>
           {/* No maxLength: it counts UTF-16 units and cuts compound emojis
               (🏋️‍♀️, 😵‍💫, flags). Typing or pasting keeps the newest grapheme. */}
@@ -252,13 +252,13 @@ export function TrackForm({ existing }: TrackFormProps) {
               onClick={() => setIcon(e)}
               aria-label={`Ícono ${e}`}
               aria-pressed={icon === e}
-              className={`flex size-9 items-center justify-center text-lg pointer-coarse:size-10 ${
+              className={`flex size-10 items-center justify-center ${
                 icon === e
                   ? "pixel-box [--box-frame:var(--accent)] [--box-fill:var(--accent-shadow)]"
                   : "hover:bg-dim"
               }`}
             >
-              {e}
+              <TrackIcon emoji={e} />
             </button>
           ))}
         </div>

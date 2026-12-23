@@ -1,20 +1,23 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { brighten, isFaint } from "./legibility";
 
 /** The emoji is drawn this many times bigger, then averaged down to the grid. */
 const SUPERSAMPLE = 4;
 /** Color steps per channel (4 bits): a small palette, like the consoles'. */
 const COLOR_STEP = 17;
 
+/** Every size of an emoji is judged on this one drawing of it, so they all agree. */
+const REFERENCE_GRID = 16;
+/** An emoji with a skin tone: that color is its own, only its outline is made lighter. */
+const SKIN_TONE = /[\u{1F3FB}-\u{1F3FF}]/u;
+
 const cache = new Map<string, ImageData | null>();
+const faintCache = new Map<string, boolean>();
 
 /** `emoji` as grid×grid hard pixels (each one opaque or transparent, no soft edges), fitted
  *  to the square whatever the system's emoji font. Null if nothing could be drawn. */
-function rasterize(emoji: string, grid: number): ImageData | null {
-  const key = `${grid}:${emoji}`;
-  const cached = cache.get(key);
-  if (cached !== undefined) return cached;
-
+function draw(emoji: string, grid: number): ImageData | null {
   let result: ImageData | null = null;
   const size = grid * SUPERSAMPLE * 2; // room around the glyph: fonts place it differently
   const canvas = document.createElement("canvas");
@@ -71,6 +74,28 @@ function rasterize(emoji: string, grid: number): ImageData | null {
       }
     }
   }
+  return result;
+}
+
+/** Whether the system draws `emoji` so dark that it is lost on the frame of a track icon. */
+function isFaintEmoji(emoji: string): boolean {
+  let faint = faintCache.get(emoji);
+  if (faint === undefined) {
+    const reference = draw(emoji, REFERENCE_GRID);
+    faint = reference !== null && isFaint(reference);
+    faintCache.set(emoji, faint);
+  }
+  return faint;
+}
+
+/** The pixels of `emoji` to show: as drawn, or in light tones if they would be lost. */
+function rasterize(emoji: string, grid: number): ImageData | null {
+  const key = `${grid}:${emoji}`;
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached;
+
+  const result = draw(emoji, grid);
+  if (result && isFaintEmoji(emoji)) brighten(result, SKIN_TONE.test(emoji));
   cache.set(key, result);
   return result;
 }

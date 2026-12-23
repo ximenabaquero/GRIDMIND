@@ -16,12 +16,12 @@ const BOSSES: Boss[] = [
 export type BossEyes = "sleepy" | "uneven" | "droopy" | "content" | "angry" | "round" | "cyclops" | "hollow" | "wide";
 export type BossTint = "violet" | "deep" | "bright";
 
-/** What tells one boss's sprite from another's: every boss is the same shadow (BossSprite),
- *  with its own eyes and tint. */
+/** What tells one boss from another: every boss is the same portrait (BossPortrait), with
+ *  its own tint. `eyes` belonged to the sprite drawn in code and isn't shown by the tile. */
 export interface BossLook {
   eyes: BossEyes;
   tint: BossTint;
-  /** Rose eyes instead of white ones. */
+  /** Drawn in red. */
   fierce?: boolean;
 }
 

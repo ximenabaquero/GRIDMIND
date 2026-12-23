@@ -10,7 +10,7 @@ import type { CellStatus, Task } from "@/app/lib/types";
 import { formatFullDate, parseDateKey } from "./dateLabels";
 import type { DayTask, DayStatus } from "./useCalendarCells";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
-import { PixelEmoji } from "@/app/components/pixel/PixelEmoji";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
 interface DayModalProps {
@@ -136,7 +136,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                   style={{ borderColor: isDone ? track.color : "var(--border)" }}
                   title={isDone ? `${track.name}: hecho` : `${track.name}: sin hacer`}
                 >
-                  <PixelEmoji emoji={track.icon} />
+                  <TrackIcon emoji={track.icon} size={16} />
                   <span className={isDone ? "text-text-primary" : "text-text-muted"}>
                     {track.name}
                   </span>
@@ -153,7 +153,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
             {tracksWithTasks.map((track) => (
               <div key={track.id}>
                 <div className="flex items-center gap-1.5 mb-1.5">
-                  <PixelEmoji emoji={track.icon} />
+                  <TrackIcon emoji={track.icon} />
                   <span className="text-xs font-bold" style={{ color: track.color }}>
                     {track.name}
                   </span>
@@ -214,7 +214,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
             >
               {sortedTracks.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.icon} {t.name}
+                  {t.name}
                 </option>
               ))}
             </select>

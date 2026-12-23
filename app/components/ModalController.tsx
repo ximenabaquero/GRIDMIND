@@ -1,6 +1,8 @@
 "use client";
 import { useUIStore } from "@/app/store/uiStore";
 import { Modal } from "./Modal";
+import { PixelTile } from "./pixel/PixelTile";
+import { TrackIcon } from "./pixel/TrackIcon";
 import { ActivityModal } from "@/app/features/activity/ActivityModal";
 import { TrackForm } from "@/app/features/tracks/TrackForm";
 import { TrackTasksModal } from "@/app/features/tasks/TrackTasksModal";
@@ -19,7 +21,8 @@ export function ModalController() {
       <Modal
         open={modal?.kind === "activity"}
         onClose={requestCloseModal}
-        title={modal?.kind === "activity" ? `${modal.track.icon} ${modal.track.name}` : undefined}
+        title={modal?.kind === "activity" ? modal.track.name : undefined}
+        titleIcon={modal?.kind === "activity" ? <TrackIcon emoji={modal.track.icon} /> : undefined}
       >
         {modal?.kind === "activity" && (
           <ActivityModal key={modal.cell.id} track={modal.track} cell={modal.cell} />
@@ -44,7 +47,8 @@ export function ModalController() {
       <Modal
         open={modal?.kind === "trackTasks"}
         onClose={closeModal}
-        title={modal?.kind === "trackTasks" ? `${modal.track.icon} ${modal.track.name}` : undefined}
+        title={modal?.kind === "trackTasks" ? modal.track.name : undefined}
+        titleIcon={modal?.kind === "trackTasks" ? <TrackIcon emoji={modal.track.icon} /> : undefined}
       >
         {modal?.kind === "trackTasks" && (
           <TrackTasksModal track={modal.track} weekId={modal.weekId} />
@@ -62,7 +66,12 @@ export function ModalController() {
 
       {/* Photo scanner. Through requestCloseModal, which ignores the gesture
           while the tasks are being saved. */}
-      <Modal open={modal?.kind === "scanTasks"} onClose={requestCloseModal} title="Escanear tareas">
+      <Modal
+        open={modal?.kind === "scanTasks"}
+        onClose={requestCloseModal}
+        title="Escanear tareas"
+        titleIcon={<PixelTile name="camera" />}
+      >
         {modal?.kind === "scanTasks" && <ScanTasksModal />}
       </Modal>
     </>

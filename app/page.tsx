@@ -22,7 +22,9 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-bg-base">
-      <div className="relative max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6 lg:has-[[data-side-panel]]:max-w-[1132px] lg:has-[[data-side-panel]]:pr-[380px]">
+      {/* With the side panel (TodayPanel) the page is wider from `lg` up: the header runs
+          over both columns, so its HUD fits in one line. */}
+      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-6 flex flex-col gap-6 lg:has-[[data-side-panel]]:max-w-[1132px]">
 
         {/* Header: logo and HUD. Below `md` the HUD's parts are laid out as items of the header. */}
         <header className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2">
@@ -32,19 +34,19 @@ export default function Home() {
             </h1>
             <p className="mt-1 text-xs uppercase tracking-[0.12em] text-text-secondary">conquista el tablero</p>
           </div>
-          <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:justify-end md:gap-x-5 md:gap-y-2">
-            <div className="flex items-center gap-3 pr-1 max-[519px]:w-full">
+          <div className="contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:justify-end md:gap-x-3 md:gap-y-2">
+            <div className="flex items-center gap-3 pr-1 max-[519px]:w-full md:gap-2">
               <ExportButton />
               <button
                 onClick={openScanTasksModal}
                 aria-label="Escanear tareas desde foto"
                 title="Escanear tareas desde foto"
-                className="pixel-btn pixel-btn-quiet max-md:w-10 max-md:px-0 md:pixel-brackets"
+                className="pixel-btn pixel-btn-quiet max-md:w-10 max-md:px-0 md:px-2 md:pixel-brackets"
               >
                 <PixelIcon name="camera" />
                 <span aria-hidden="true" className="max-md:hidden">Escáner</span>
               </button>
-              <button onClick={openAddTrackModal} className="pixel-btn pixel-btn-primary pixel-brackets max-[519px]:flex-1">
+              <button onClick={openAddTrackModal} className="pixel-btn pixel-btn-primary pixel-brackets max-[519px]:flex-1 md:px-2">
                 <PixelIcon name="plus" />
                 Agregar track
               </button>
@@ -52,6 +54,10 @@ export default function Home() {
             <HudStats />
           </div>
         </header>
+
+        {/* Everything under the header. From `lg` up the side panel places itself at the right
+            of this block, which leaves it 364px: its 340 and a gap of 24. */}
+        <div className="relative flex flex-col gap-6 lg:has-[[data-side-panel]]:pr-[364px]">
 
         {/* The weekly boss */}
         <Dashboard />
@@ -76,6 +82,7 @@ export default function Home() {
           {view === "grid" ? <WeeklyGrid /> : <CalendarMonth />}
         </section>
 
+        </div>
       </div>
 
       {/* Global modal controller */}

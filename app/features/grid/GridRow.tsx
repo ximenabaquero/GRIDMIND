@@ -4,6 +4,9 @@ import { getWeekDates } from "@/app/lib/types";
 import { useGridStore } from "@/app/store/gridStore";
 import { useActiveSessionStore, isSessionFor } from "@/app/store/activeSessionStore";
 import { useTaskMoves } from "@/app/features/today-panel/panelActions";
+import { PixelGlyph, PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { PixelMeter } from "@/app/components/pixel/PixelMeter";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { GridCell, type CellDrop, type CellSessionState } from "./GridCell";
 
 interface GridRowProps {
@@ -39,7 +42,6 @@ export function GridRow({
 }: GridRowProps) {
   const doneCount = cells.filter((c) => c?.status === "done").length;
   const doneText = `${loading ? "—" : doneCount}/${track.weeklyTarget}`;
-  const pct = Math.round((doneCount / track.weeklyTarget) * 100);
 
   // The session started from ActivityModal and not saved yet, if it is on
   // this row (see activeSessionStore). Cells can be null (virtual), so the
@@ -73,99 +75,89 @@ export function GridRow({
   return (
     <div
       data-drop-row={takesDrop ? "" : undefined}
-      className={[
-        "flex items-center gap-2 sm:gap-3 group rounded-lg transition-[opacity,box-shadow,background-color] duration-150",
-        dragged && !takesDrop ? "opacity-40" : "",
-      ].filter(Boolean).join(" ")}
+      className={`group flex items-center gap-2 sm:gap-3 ${dragged && !takesDrop ? "opacity-40" : ""}`}
       // A shadow, not a border: the row keeps its size.
-      style={takesDrop ? { boxShadow: `0 0 0 4px ${track.color}14, 0 0 0 5px ${track.color}66`, backgroundColor: `${track.color}14` } : undefined}
+      style={takesDrop ? { boxShadow: `0 0 0 2px #000000, 0 0 0 4px ${track.color}` } : undefined}
     >
       {/* Drag handle — hidden on mobile */}
       <div
         onPointerDown={onDragHandlePointerDown}
-        className="hidden sm:flex opacity-0 group-hover:opacity-40 hover:!opacity-100 cursor-grab active:cursor-grabbing shrink-0 items-center touch-none"
+        className="hidden w-[10px] shrink-0 cursor-grab touch-none items-center justify-center text-text-muted opacity-0 hover:text-text-primary group-hover:opacity-100 active:cursor-grabbing sm:flex"
         title="Arrastra para reordenar"
       >
-        <svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" className="text-text-muted">
-          <circle cx="2.5" cy="2.5"  r="1.5"/>
-          <circle cx="7.5" cy="2.5"  r="1.5"/>
-          <circle cx="2.5" cy="8"    r="1.5"/>
-          <circle cx="7.5" cy="8"    r="1.5"/>
-          <circle cx="2.5" cy="13.5" r="1.5"/>
-          <circle cx="7.5" cy="13.5" r="1.5"/>
-        </svg>
+        <PixelIcon name="grip" />
       </div>
 
       {/* Track label on mobile: compact, exactly as wide as WeekNav's spacer so the cells sit
           under their day. In reorder mode the icon and the ↑/↓ buttons go over it, not next to
           it: the label stays, invisible, and the row keeps its size. */}
-      <div className="relative w-11 shrink-0 sm:hidden">
+      <div className="relative w-12 shrink-0 sm:hidden">
         <button
           onClick={onTrackClick}
-          className={[
-            "w-full flex flex-col items-center gap-0.5 rounded-md py-1 hover:bg-white/5 transition-colors",
-            isReordering ? "invisible" : "",
-          ].filter(Boolean).join(" ")}
+          className={`flex min-h-12 w-full flex-col items-center justify-center gap-0.5 hover:bg-dim ${
+            isReordering ? "invisible" : ""
+          }`}
         >
-          <span className="text-xl leading-none">{track.icon}</span>
-          <span className="sr-only">{track.name}</span>
-          <p className="text-[11px] text-text-muted tabular-nums leading-tight">{doneText}</p>
-          {streak >= 1 && (
-            <p className="text-[11px] text-orange-400 leading-tight">🔥{streak}</p>
-          )}
+          <span className="flex items-center gap-0.5">
+            <TrackIcon emoji={track.icon} />
+            <span className="sr-only">{track.name}</span>
+          </span>
+          <span className="flex items-center gap-0.5 text-[11px] leading-3 text-text-muted tabular-nums">
+            {doneText}
+            {streak >= 1 && (
+              <span className="flex items-center gap-px text-accent">
+                <PixelGlyph char="🔥" icon="flame" />
+                {streak}
+              </span>
+            )}
+          </span>
         </button>
         {isReordering && (
           <div className="absolute inset-0 flex items-center justify-between">
-            <span aria-hidden="true" className="text-sm leading-none">{track.icon}</span>
+            <TrackIcon emoji={track.icon} size={16} />
             <div className="flex flex-col">
               <button
                 onClick={onMoveUp}
                 disabled={!onMoveUp}
-                className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors disabled:opacity-20"
+                className="flex h-6 w-7 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary disabled:text-border"
                 aria-label={`Subir ${track.name}`}
               >
-                <svg viewBox="0 0 10 10" fill="none" className="w-3 h-3">
-                  <path d="M2 7l3-4 3 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <PixelIcon name="arrowDown" className="-scale-y-100" />
               </button>
               <button
                 onClick={onMoveDown}
                 disabled={!onMoveDown}
-                className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors disabled:opacity-20"
+                className="flex h-6 w-7 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary disabled:text-border"
                 aria-label={`Bajar ${track.name}`}
               >
-                <svg viewBox="0 0 10 10" fill="none" className="w-3 h-3">
-                  <path d="M2 3l3 4 3-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <PixelIcon name="arrowDown" />
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Track label on desktop: a fixed width, the same as WeekNav's spacer, so a long name
-          is cut (the whole one is in the tooltip) instead of pushing the cells off their day. */}
+      {/* Track label on desktop: it takes the room the cells leave, the same as WeekNav's
+          spacer, so a long name is cut (the whole one is in the tooltip) instead of pushing
+          the cells off their day. */}
       <button
         onClick={onTrackClick}
         title={track.name}
-        className="hidden sm:flex items-center gap-1.5 w-[130px] text-left shrink-0 rounded-md px-1.5 py-1 hover:bg-white/5 transition-colors"
+        className="hidden min-h-10 min-w-0 flex-1 items-center gap-2 px-1 text-left hover:bg-dim sm:flex"
       >
-        <span className="shrink-0 text-base leading-none">{track.icon}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-text-primary truncate leading-tight">
-            {track.name}
-          </p>
-          <p className="text-[11px] text-text-muted leading-tight flex items-center gap-1">
-            {doneText}
-            {streak >= 1 && (
-              <span className="font-semibold text-orange-400">🔥{streak}</span>
-            )}
-          </p>
-        </div>
+        <TrackIcon emoji={track.icon} />
+        <span className="min-w-0 flex-1 truncate text-sm leading-5 text-text-primary">{track.name}</span>
+        {streak >= 1 && (
+          <span className="font-pixel flex shrink-0 items-center gap-1 text-base leading-5 text-accent">
+            <PixelGlyph char="🔥" icon="flame" />
+            {streak}
+          </span>
+        )}
+        <span className="font-pixel shrink-0 text-base leading-5 text-text-secondary tabular-nums">{doneText}</span>
       </button>
 
-      {/* Cells */}
-      <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5">
+      {/* Cells: as wide as their column on a phone, 40px each from `sm` up. */}
+      <div className="grid flex-1 grid-cols-7 sm:w-[328px] sm:flex-none sm:gap-2">
         {cells.map((cell, i) => {
           const virtualCell: Cell = cell ?? {
             id: `${track.id}_virtual_${i}`,
@@ -190,17 +182,9 @@ export function GridRow({
         })}
       </div>
 
-      {/* Progress bar */}
-      <div className="hidden sm:flex items-center w-12 shrink-0">
-        <div className="w-full h-1 rounded-full bg-white/5 overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{
-              width: `${pct}%`,
-              backgroundColor: track.color,
-            }}
-          />
-        </div>
+      {/* The week's goal: one block per day it asks for. */}
+      <div className="hidden w-12 shrink-0 items-center sm:flex">
+        <PixelMeter value={doneCount} max={track.weeklyTarget} tone="accent" cap={48} />
       </div>
     </div>
   );

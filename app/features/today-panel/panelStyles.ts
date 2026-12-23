@@ -1,20 +1,31 @@
-// Looks shared by the parts of the panel.
+// Looks shared by the parts of the panel, all from the pixel kit (app/globals.css).
 
-export const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60";
+// On a touch screen the small buttons of a task are 40px to tap, but only as tall on the
+// page as what they draw: the rest is a transparent edge, above and below, that reaches
+// into the space around the line (nothing else to tap is there).
 
-/** The small buttons of a task: a comfortable size to tap on touch screens. */
-export const iconButtonClass = `shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center rounded text-xs transition-colors ${focusRing}`;
+/** The small buttons of a task's line of actions (edit, delete, save, cancel). */
+export const iconButtonClass =
+  "flex size-6 shrink-0 items-center justify-center pointer-coarse:-my-1.5 pointer-coarse:size-10 pointer-coarse:border-y-[6px] pointer-coarse:border-transparent pointer-coarse:bg-clip-padding";
 
-/** "Hoy", "Mañana". */
-export const moveButtonClass = `shrink-0 h-7 pointer-coarse:h-10 px-2.5 rounded-md text-[11px] font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/25 hover:border-violet-500/40 transition-colors ${focusRing}`;
+/** The "[ ]" of a task, next to its 32px icon. */
+export const checkButtonClass =
+  "flex size-6 shrink-0 items-center justify-center pointer-coarse:-my-1 pointer-coarse:size-10 pointer-coarse:border-y-4 pointer-coarse:border-transparent pointer-coarse:bg-clip-padding";
 
-export const inputClass =
-  "min-w-0 flex-1 rounded-md border border-border bg-bg-elevated text-sm text-text-primary placeholder:text-text-muted outline-none transition-colors focus:border-violet-500";
+/** "Hoy", "Mañana": a small menu button in the body face, without the shadow of the big
+ *  ones. Each one sets its width, in whole pixels (the letters of this face don't add up to one). */
+export const moveButtonClass =
+  "pixel-btn pixel-btn-quiet h-6 min-h-0 shrink-0 p-0 font-sans text-[11px] leading-none font-bold [--btn-shadow:transparent] pointer-coarse:-my-1.5 pointer-coarse:h-10 pointer-coarse:border-y-[6px] pointer-coarse:border-transparent";
 
-/** The main button of a card. */
-export const primaryButtonClass = `rounded-lg border border-violet-500/30 bg-violet-500/20 text-xs font-semibold text-violet-300 transition-colors hover:border-violet-500/50 hover:bg-violet-500/30 disabled:opacity-50 disabled:hover:border-violet-500/30 disabled:hover:bg-violet-500/20 ${focusRing}`;
+/** A small button whose label is too long for the bitmap face: the same frame, in the body
+ *  face. It may take two lines. */
+export const smallButtonClass =
+  "pixel-btn pixel-btn-quiet min-h-7 shrink-0 px-2 font-sans text-[11px] leading-3 font-bold [--btn-shadow:transparent] pointer-coarse:h-10";
 
-/** A card of the side column. On a phone the whole panel is one card already. */
-export const desktopCardClass = "lg:rounded-xl lg:border lg:border-border lg:bg-bg-surface lg:p-3";
+export const inputClass = "pixel-input min-w-0 flex-1";
 
-export const sectionTitleClass = "text-[11px] font-semibold uppercase tracking-widest text-text-muted";
+/** A title of the panel ("Hoy", "Pendientes"), in the bitmap face. */
+export const sectionTitleClass = "font-pixel text-base leading-5 text-text-primary";
+
+/** What goes next to a title, in small print. */
+export const titleNoteClass = "text-[11px] leading-4 text-text-muted";

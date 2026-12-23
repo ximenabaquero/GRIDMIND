@@ -26,9 +26,9 @@ const CLAUDE_API_VERSION = "2023-06-01";
 const NO_SESSION_ERROR = "Tu sesión no es válida. Vuelve a iniciar sesión.";
 const SESSION_CHECK_ERROR = "No se pudo comprobar tu sesión. Inténtalo de nuevo.";
 const BAD_REQUEST_ERROR = "La solicitud no es válida.";
-const NO_KEY_ERROR = "«Ordéname el día» aún no está configurado: falta la clave de Anthropic en el servidor.";
+const NO_KEY_ERROR = "«Ordenar día con Claude» aún no está configurado: falta la clave de Anthropic en el servidor.";
 const BAD_CONFIG_ERROR =
-  "«Ordéname el día» no está bien configurado en el servidor: revisa la clave y el modelo de Anthropic.";
+  "«Ordenar día con Claude» no está bien configurado en el servidor: revisa la clave y el modelo de Anthropic.";
 const BILLING_ERROR =
   "La cuenta de Anthropic no tiene saldo o llegó a su límite de gasto. Revísala en la consola de Anthropic.";
 const QUOTA_ERROR = "Se alcanzó por ahora el límite de uso de Claude. Espera un momento e inténtalo de nuevo.";

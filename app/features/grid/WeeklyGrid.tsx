@@ -10,6 +10,8 @@ import { getTodayLocal } from "@/app/lib/today";
 import type { Track, Cell } from "@/app/lib/types";
 import { TodayPanel } from "@/app/features/today-panel/TodayPanel";
 import { dropDraggedTask } from "@/app/features/today-panel/panelActions";
+import { PixelButton } from "@/app/components/pixel/PixelButton";
+import { PixelGlyph, PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { WeekNav } from "./WeekNav";
 import { GridRow } from "./GridRow";
 import { useStreaks } from "./useStreaks";
@@ -70,24 +72,14 @@ function SortableRow({ track, cells, todayIndex, streak, loading, onCellClick, o
  *  flight. Same look as the Dashboard's TracksLoadError. */
 function WeekLoadError({ message, retrying, onRetry }: { message: string; retrying: boolean; onRetry: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 bg-bg-surface border border-red-500/20 rounded-xl p-4">
-      <span
-        aria-hidden="true"
-        className="flex w-9 h-9 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400"
-      >
-        <svg viewBox="0 0 16 16" fill="none" className="w-4 h-4">
-          <path d="M8 4.5v4M8 11.25v.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+    <div className="pixel-box pixel-box-danger flex flex-wrap items-center gap-3 p-4">
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-danger text-black">
+        <PixelIcon name="bang" />
       </span>
-      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={retrying}
-        className="ml-auto px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-wait"
-      >
+      <p className="flex-1 min-w-[12rem] text-sm leading-5 text-text-secondary">{message}</p>
+      <PixelButton onClick={onRetry} disabled={retrying} className="ml-auto disabled:cursor-wait">
         {retrying ? "Reintentando…" : "Reintentar"}
-      </button>
+      </PixelButton>
     </div>
   );
 }
@@ -164,14 +156,12 @@ export function WeeklyGrid() {
         onToday={() => goToWeek(getWeekId(new Date()))}
         actions={
           orderedTracks.length > 1 && !loadError && (
+            // 40px to tap; its frame is the quiet one of the kit, without a shadow.
             <button
               onClick={() => setIsReordering((v) => !v)}
-              className={[
-                "sm:hidden whitespace-nowrap text-[11px] font-medium px-2 py-1 rounded-full border transition-colors",
-                isReordering
-                  ? "bg-violet-500/20 text-violet-300 border-violet-500/30"
-                  : "bg-white/5 text-text-muted border-white/10 hover:text-text-primary",
-              ].join(" ")}
+              className={`pixel-btn min-h-10 px-2 [--btn-shadow:transparent] sm:hidden ${
+                isReordering ? "pixel-btn-selected" : "pixel-btn-quiet"
+              }`}
             >
               {isReordering ? "Listo" : "Reordenar"}
             </button>
@@ -180,31 +170,29 @@ export function WeeklyGrid() {
       />
 
       {overplanning && (
-        <div className="text-[11px] text-amber-400/70 bg-amber-400/5 border border-amber-400/15 rounded-md px-3 py-1.5">
+        <p className="text-xs leading-4 text-text-secondary">
+          <span aria-hidden="true" className="text-danger">* </span>
           Probabilidad de sufrimiento detectada: {totalCells} casillas esta semana.
-        </div>
+        </p>
       )}
 
       {tracks.length === 0 && (tracksStatus === "idle" || tracksStatus === "loading") ? (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-10 rounded-md bg-white/3 animate-pulse" />
+            <div key={i} className="h-10 bg-dim animate-pulse sm:h-10" />
           ))}
         </div>
       ) : tracks.length === 0 && tracksStatus === "error" ? (
         // The error notice with "Reintentar" is in the Dashboard, above.
-        <div className="rounded-xl border border-dashed border-border py-10 px-4 text-center text-sm text-text-muted">
+        <div className="pixel-gem-empty py-10 px-4 text-center text-sm text-text-muted">
           Tus tracks aparecerán aquí en cuanto se carguen.
         </div>
       ) : tracks.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
           <p className="text-text-muted text-sm">Aún no tienes tracks. Empieza agregando uno.</p>
-          <button
-            onClick={openAddTrackModal}
-            className="px-4 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-violet-300 border border-violet-500/30 hover:border-violet-500/50 text-sm font-medium transition-colors"
-          >
-            Agrega tu primer track →
-          </button>
+          <PixelButton onClick={openAddTrackModal} variant="primary" wrap>
+            Agrega tu primer track <PixelGlyph char="→" icon="arrowRight" className="ml-1 inline-block" />
+          </PixelButton>
         </div>
       ) : loadError ? (
         <WeekLoadError message={loadError} retrying={loading} onRetry={retryWeek} />
@@ -218,7 +206,7 @@ export function WeeklyGrid() {
           onReorder={setOrderedTracks}
           inert={loading}
           aria-busy={loading}
-          className={`flex flex-col gap-2 transition-opacity ${loading ? "opacity-50 delay-200" : ""}`}
+          className={`flex flex-col gap-2 ${loading ? "opacity-50 transition-opacity delay-200" : ""}`}
         >
           {orderedTracks.map((track, idx) => {
             const trackCells: (Cell | null)[] = Array.from({ length: 7 }, (_, i) => {

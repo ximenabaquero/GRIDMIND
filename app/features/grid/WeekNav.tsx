@@ -61,11 +61,11 @@ export function WeekNav({ weekId, onPrev, onNext, onToday, actions }: WeekNavPro
         </div>
       </div>
 
-      {/* Day labels + dates */}
+      {/* Day labels + dates, over the cells of GridRow: the same columns. */}
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="hidden sm:block w-[10px] shrink-0" /> {/* spacer matching drag handle */}
-        <div className="w-11 sm:w-[130px] shrink-0" /> {/* spacer matching track label */}
-        <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5">
+        <div className="w-12 shrink-0 sm:w-auto sm:min-w-0 sm:flex-1" /> {/* spacer matching track label */}
+        <div className="grid flex-1 grid-cols-7 sm:w-[328px] sm:flex-none sm:gap-2">
           {dates.map((date, i) => {
             const isToday =
               isCurrentWeek &&

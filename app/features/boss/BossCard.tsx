@@ -7,7 +7,7 @@ import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { PixelMeter } from "@/app/components/pixel/PixelMeter";
 import { getBossForWeek, getBossLookForWeek } from "./bosses";
 import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
-import { BossSprite } from "./BossSprite";
+import { BossPortrait } from "./BossPortrait";
 import { isWeekBefore } from "@/app/lib/types";
 import { getTodayLocal } from "@/app/lib/today";
 import { computeBossWeek, isSettledBossWeek } from "@/app/lib/bossResults";
@@ -18,7 +18,7 @@ const HISTORY_LENGTH = 4;
 /** A line of the narrator: monospace, with the "*" of RPG dialogs (decorative). */
 function Narration({ children, color }: { children: React.ReactNode; color?: string }) {
   return (
-    <p className="col-span-2 text-xs leading-snug text-text-muted break-words" style={color ? { color } : undefined}>
+    <p className="col-span-2 text-xs leading-4 text-text-muted break-words" style={color ? { color } : undefined}>
       <span aria-hidden="true" className="text-accent">* </span>
       {children}
     </p>
@@ -87,12 +87,11 @@ export function BossCard() {
       {/* The boss. Remounted when it falls, so the flash plays once. */}
       <span
         key={String(currentDefeated)}
-        className={`flex shrink-0 transition-[opacity,filter] ${
-          fightUnknown ? "opacity-50 grayscale delay-200" : ""
-        } ${currentDefeated ? "pixel-flash" : ""}`}
+        className={`flex shrink-0 ${fightUnknown ? "opacity-50 grayscale" : ""} ${
+          currentDefeated ? "pixel-flash" : ""
+        }`}
       >
-        <BossSprite look={look} state={spriteState} className="sm:hidden" />
-        <BossSprite look={look} state={spriteState} scale={4} className="hidden sm:block" />
+        <BossPortrait look={look} state={spriteState} />
       </span>
 
       {/* Info. On a phone the history goes last, on its own line; from `sm` it sits next to the name. */}

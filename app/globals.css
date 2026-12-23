@@ -40,11 +40,11 @@
   --px-frame-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 2h18v2h2v2h2v18h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z'/%3E%3Cpath fill='%23fff' d='M6 0h18v2H6zM6 28h18v2H6zM0 6h2v18H0zM28 6h2v18h-2zM4 2h2v2H4zM2 4h2v2H2zM24 2h2v2h-2zM26 4h2v2h-2zM2 24h2v2H2zM4 26h2v2H4zM26 24h2v2h-2zM24 26h2v2h-2z'/%3E%3Cpath fill='%23fff' d='M10 4h10v2H10zM10 24h10v2H10zM4 10h2v10H4zM24 10h2v10h-2zM8 6h2v2H8zM6 8h2v2H6zM20 6h2v2h-2zM22 8h2v2h-2zM6 20h2v2H6zM8 22h2v2H8zM22 20h2v2h-2zM20 22h2v2h-2z'/%3E%3C/svg%3E");
   --px-frame-duo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 2h18v2h2v2h2v18h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z'/%3E%3Cpath fill='%23fff' d='M6 0h18v2H6zM6 28h18v2H6zM0 6h2v18H0zM28 6h2v18h-2zM4 2h2v2H4zM2 4h2v2H2zM24 2h2v2h-2zM26 4h2v2h-2zM2 24h2v2H2zM4 26h2v2H4zM26 24h2v2h-2zM24 26h2v2h-2z'/%3E%3Cpath fill='%23A78BFA' d='M10 4h10v2H10zM10 24h10v2H10zM4 10h2v10H4zM24 10h2v10h-2zM8 6h2v2H8zM6 8h2v2H6zM20 6h2v2h-2zM22 8h2v2h-2zM6 20h2v2H6zM8 22h2v2H8zM22 20h2v2h-2zM20 22h2v2h-2z'/%3E%3C/svg%3E");
   --px-frame-lavender: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 2h18v2h2v2h2v18h-2v2h-2v2H6v-2H4v-2H2V6h2V4h2z'/%3E%3Cpath fill='%23A78BFA' d='M6 0h18v2H6zM6 28h18v2H6zM0 6h2v18H0zM28 6h2v18h-2zM4 2h2v2H4zM2 4h2v2H2zM24 2h2v2h-2zM26 4h2v2h-2zM2 24h2v2H2zM4 26h2v2H4zM26 24h2v2h-2zM24 26h2v2h-2z'/%3E%3Cpath fill='%234C1D95' d='M10 4h10v2H10zM10 24h10v2H10zM4 10h2v10H4zM24 10h2v10h-2zM8 6h2v2H8zM6 8h2v2H6zM20 6h2v2h-2zM22 8h2v2h-2zM6 20h2v2H6zM8 22h2v2H8zM22 20h2v2h-2zM20 22h2v2h-2z'/%3E%3C/svg%3E");
-  /* ▼ of a select (14×8), the two states of a checkbox "[ ]" / "[X]" (22×14) and the check of a done gem (18×14). */
+  /* ▼ of a select (14×8), the two states of a checkbox "[ ]" / "[X]" (22×14) and the check of a done gem (20×20, with its shadow). */
   --px-arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' shape-rendering='crispEdges'%3E%3Cpath fill='%23A78BFA' d='M0 0h14v2H0zM2 2h10v2H2zM4 4h6v2H4zM6 6h2v2H6z'/%3E%3C/svg%3E");
   --px-check-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23C4B5FD' d='M0 0h4v2H0zM18 0h4v2H18zM0 2h2v2H0zM20 2h2v2H20zM0 4h2v2H0zM20 4h2v2H20zM0 6h2v2H0zM20 6h2v2H20zM0 8h2v2H0zM20 8h2v2H20zM0 10h2v2H0zM20 10h2v2H20zM0 12h4v2H0zM18 12h4v2H18z'/%3E%3C/svg%3E");
   --px-check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 0h4v2H0zM18 0h4v2H18zM0 2h2v2H0zM20 2h2v2H20zM0 4h2v2H0zM20 4h2v2H20zM0 6h2v2H0zM20 6h2v2H20zM0 8h2v2H0zM20 8h2v2H20zM0 10h2v2H0zM20 10h2v2H20zM0 12h4v2H0zM18 12h4v2H18z'/%3E%3Cpath fill='%23A78BFA' d='M6 2h2v2H6zM14 2h2v2H14zM8 4h2v2H8zM12 4h2v2H12zM10 6h2v2H10zM8 8h2v2H8zM12 8h2v2H12zM6 10h2v2H6zM14 10h2v2H14z'/%3E%3C/svg%3E");
-  --px-gem-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M14 0h2v2H14zM12 2h4v2H12zM0 4h2v2H0zM10 4h4v2H10zM0 6h4v2H0zM8 6h4v2H8zM2 8h8v2H2zM4 10h4v2H4z'/%3E%3Cpath fill='%234C1D95' d='M16 2h2v2H16zM14 4h2v2H14zM12 6h2v2H12zM10 8h2v2H10zM8 10h2v2H8zM6 12h2v2H6z'/%3E%3C/svg%3E");
+  --px-gem-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' fill-opacity='.4' d='M16 4h4v2H16zM14 6h6v2H14zM12 8h6v2H12zM0 10h4v2H0zM10 10h6v2H10zM0 12h6v2H0zM8 12h6v2H8zM2 14h10v2H2zM4 16h6v2H4zM6 18h2v2H6z'/%3E%3Cpath fill='%23fff' d='M16 2h4v2H16zM14 4h6v2H14zM12 6h6v2H12zM0 8h4v2H0zM10 8h6v2H10zM0 10h6v2H0zM8 10h6v2H8zM2 12h10v2H2zM4 14h6v2H4zM6 16h2v2H6z'/%3E%3C/svg%3E");
 }
 
 @theme inline {
@@ -352,6 +352,16 @@ input, textarea, select {
   }
 }
 
+/* The ✕ of a modal with the keyboard's focus: it turns white, with a short line under it,
+   like a menu cursor. No box around it: the ✕ looks the same in every modal. */
+@utility pixel-close {
+  &:focus-visible {
+    outline-style: none !important;
+    color: #FFFFFF;
+    background: linear-gradient(#FFFFFF 0 0) center calc(100% - 6px) / 16px 2px no-repeat;
+  }
+}
+
 /* Text field, select or textarea: dark well with a violet 2px border, white when focused. */
 @utility pixel-input {
   background-color: var(--bg-elevated);
@@ -438,37 +448,67 @@ input, textarea, select {
   background-size: 4px 4px;
 }
 
-/* Gems: the three states of a day's cell. Sizes that are a multiple of 4px (28 or 32)
-   keep every pixel whole. --gem: the color of the stone (default lavender). */
-/* Empty: black square, dotted dark-violet border. */
+/* Gems: the states of a day's cell, 36 or 40px (a multiple of 4px keeps every pixel whole).
+   --gem: the color of the stone (default lavender). --gem-frame: the frame. The bevel is
+   two hard lines, lit from the top left: no glow. */
+/* Empty and optional: black square, dotted dark-violet border. */
 @utility pixel-gem-empty {
   background:
-    repeating-linear-gradient(90deg, var(--border) 0 2px, transparent 2px 4px) 0 0 / 100% 2px no-repeat,
-    repeating-linear-gradient(180deg, transparent 0 2px, var(--border) 2px 4px) 100% 0 / 2px 100% no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 2px, var(--border) 2px 4px) 0 100% / 100% 2px no-repeat,
-    repeating-linear-gradient(180deg, var(--border) 0 2px, transparent 2px 4px) 0 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--gem-frame, var(--border)) 0 2px, transparent 2px 4px) 0 0 / 100% 2px no-repeat,
+    repeating-linear-gradient(180deg, transparent 0 2px, var(--gem-frame, var(--border)) 2px 4px) 100% 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 2px, var(--gem-frame, var(--border)) 2px 4px) 0 100% / 100% 2px no-repeat,
+    repeating-linear-gradient(180deg, var(--gem-frame, var(--border)) 0 2px, transparent 2px 4px) 0 0 / 2px 100% no-repeat,
     #000000;
 }
-/* In progress: violet frame, bright diamond in the middle. */
+/* Empty: an empty socket. Solid dark-violet frame with one pixel cut from each corner,
+   shaded inside along the top and the left. */
+@utility pixel-gem-open {
+  background:
+    linear-gradient(var(--gem-frame, var(--border)) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--gem-frame, var(--border)) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--gem-frame, var(--border)) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--gem-frame, var(--border)) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--dim) 0 0) 2px 2px / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--dim) 0 0) 2px 2px / 2px calc(100% - 4px) no-repeat,
+    #000000;
+}
+/* In progress: the socket with a violet frame and a bright diamond in the middle. */
 @utility pixel-gem-progress {
   background:
-    linear-gradient(var(--gem, var(--accent)) 0 0) center / 12px 4px no-repeat,
-    linear-gradient(var(--gem, var(--accent)) 0 0) center / 8px 8px no-repeat,
-    linear-gradient(var(--gem, var(--accent)) 0 0) center / 4px 12px no-repeat,
-    linear-gradient(var(--accent-strong) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
-    linear-gradient(var(--accent-strong) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
-    linear-gradient(var(--accent-strong) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
-    linear-gradient(var(--accent-strong) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 16px 4px no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 12px 8px no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 8px 12px no-repeat,
+    linear-gradient(var(--gem, var(--accent)) 0 0) center / 4px 16px no-repeat,
+    linear-gradient(var(--gem-frame, var(--accent-strong)) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--gem-frame, var(--accent-strong)) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--gem-frame, var(--accent-strong)) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--gem-frame, var(--accent-strong)) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--dim) 0 0) 2px 2px / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--dim) 0 0) 2px 2px / 2px calc(100% - 4px) no-repeat,
     #000000;
 }
-/* Done: filled stone with a light and a dark edge, and a white pixel check. */
-@utility pixel-gem-done {
+/* A past day left undone: no frame, a dim checkerboard of the stone's color. */
+@utility pixel-gem-ghost {
+  --gem-dim: color-mix(in srgb, var(--gem, var(--accent)) 35%, #000000);
   background:
-    var(--px-gem-check) center / 18px 14px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.5) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
-    linear-gradient(rgb(255 255 255 / 0.5) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
-    linear-gradient(rgb(0 0 0 / 0.35) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
-    linear-gradient(rgb(0 0 0 / 0.35) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    conic-gradient(var(--gem-dim) 25%, transparent 0 50%, var(--gem-dim) 0 75%, transparent 0) 0 0 / 4px 4px,
+    #000000;
+}
+/* Done: a cut stone. Dark rim, a light line inside along the top and the left, a dark one
+   along the bottom and the right, and a white pixel check (--gem-mark: none leaves the
+   check out, for a stone that shows a number). */
+@utility pixel-gem-done {
+  --gem-rim: color-mix(in srgb, var(--gem, var(--accent)) 55%, #000000);
+  background:
+    var(--gem-mark, var(--px-gem-check)) center / 20px 20px no-repeat,
+    linear-gradient(var(--gem-rim) 0 0) 2px 0 / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--gem-rim) 0 0) 2px 100% / calc(100% - 4px) 2px no-repeat,
+    linear-gradient(var(--gem-rim) 0 0) 0 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(var(--gem-rim) 0 0) 100% 2px / 2px calc(100% - 4px) no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.55) 0 0) 2px 2px / calc(100% - 6px) 2px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.55) 0 0) 2px 2px / 2px calc(100% - 6px) no-repeat,
+    linear-gradient(rgb(0 0 0 / 0.3) 0 0) 4px calc(100% - 2px) / calc(100% - 6px) 2px no-repeat,
+    linear-gradient(rgb(0 0 0 / 0.3) 0 0) calc(100% - 2px) 4px / 2px calc(100% - 6px) no-repeat,
     linear-gradient(var(--gem, var(--accent)) 0 0) 2px 0 / calc(100% - 4px) 100% no-repeat,
     linear-gradient(var(--gem, var(--accent)) 0 0) 0 2px / 100% calc(100% - 4px) no-repeat;
 }
@@ -487,6 +527,16 @@ input, textarea, select {
   }
 }
 
+/* A line of the narrator: it starts with the "*" of RPG dialogs, as decoration (the empty
+   alternative text keeps it out of what is read aloud). */
+@utility rpg-line {
+  &::before {
+    content: "*" / "";
+    margin-right: 0.375rem;
+    color: var(--accent);
+  }
+}
+
 /* A task crossed out: a 2px line that blinks in. */
 @utility pixel-strike {
   text-decoration: line-through 2px;
@@ -500,6 +550,18 @@ input, textarea, select {
   33% { text-decoration-color: currentColor; }
   66% { text-decoration-color: transparent; }
   100% { text-decoration-color: currentColor; }
+}
+
+/* A gem just won: one white frame, then the stone. */
+@utility pixel-collect {
+  animation: pixel-collect 0.2s steps(1, end) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes pixel-collect {
+  0% { filter: brightness(0) invert(1); }
+  50% { filter: none; }
 }
 
 /* A hit: three hard blinks, once. */
@@ -534,39 +596,3 @@ input, textarea, select {
   -webkit-text-fill-color: transparent;
 }
 
-/* The boss's sprite (BossSprite): it floats up one art pixel while its hem swaps frame, and
-   blinks now and then. Plain classes: they live inside its <svg>. */
-.boss-float {
-  animation: boss-float 1.2s steps(1, end) infinite;
-}
-.boss-frame-a {
-  animation: pixel-blink 1.2s steps(1, end) infinite;
-}
-.boss-frame-b {
-  opacity: 0;
-  animation: boss-frame-b 1.2s steps(1, end) infinite;
-}
-.boss-eyes {
-  animation: boss-blink 4s steps(1, end) infinite;
-}
-@keyframes boss-float {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(-1px); }
-  100% { transform: translateY(0); }
-}
-@keyframes boss-frame-b {
-  0% { opacity: 0; }
-  50% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes boss-blink {
-  0% { opacity: 1; }
-  92% { opacity: 0; }
-  96% { opacity: 1; }
-  100% { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .boss-float, .boss-frame-a, .boss-frame-b, .boss-eyes {
-    animation: none;
-  }
-}

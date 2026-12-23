@@ -85,7 +85,7 @@ export function ScanTaskRow({ row, number, tracks, repeated, onChange }: ScanTas
         >
           {tracks.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.icon} {t.name}
+              {t.name}
             </option>
           ))}
         </select>

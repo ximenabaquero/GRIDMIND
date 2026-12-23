@@ -19,7 +19,7 @@ function TracksLoadError({ message, retrying, onRetry }: { message: string; retr
       <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-danger text-black">
         <PixelIcon name="bang" />
       </span>
-      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{message}</p>
+      <p className="flex-1 min-w-[12rem] text-sm leading-5 text-text-secondary">{message}</p>
       <PixelButton onClick={onRetry} disabled={retrying} className="ml-auto disabled:cursor-wait">
         {retrying ? "Reintentando…" : "Reintentar"}
       </PixelButton>
@@ -202,10 +202,10 @@ export function HudStats() {
         <li
           key={stat.label}
           title={`${stat.label}: ${stat.value ?? "…"} · ${stat.sub}`}
-          className="flex flex-col md:flex-row md:items-center md:gap-x-2"
+          className="flex flex-col md:flex-row md:items-center md:gap-x-1.5"
         >
           {/* Between two stats on the one-line HUD: a square dot. */}
-          {i > 0 && <span aria-hidden="true" className="hidden size-1 bg-text-muted md:mr-1 md:ml-3 md:block" />}
+          {i > 0 && <span aria-hidden="true" className="hidden size-1 bg-text-muted md:mr-1 md:ml-2 md:block" />}
           <span aria-hidden="true" className="text-accent">
             {stat.abbr}
             {!stat.bare && <span className="hidden md:inline">:</span>}

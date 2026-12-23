@@ -28,7 +28,7 @@ export function RetryButton() {
     >
       <button
         type="submit"
-        className="min-h-11 px-6 py-2.5 rounded-lg bg-white text-black text-sm font-medium hover:bg-white/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0D0F]"
+        className="pixel-btn pixel-btn-primary pixel-brackets min-h-11 px-4"
       >
         Reintentar
       </button>

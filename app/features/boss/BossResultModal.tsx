@@ -8,7 +8,7 @@ import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { PixelMeter } from "@/app/components/pixel/PixelMeter";
 import { getBossForWeek, getBossLookForWeek } from "./bosses";
 import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
-import { BossSprite } from "./BossSprite";
+import { BossPortrait } from "./BossPortrait";
 
 const PARTICLES = Array.from({ length: 8 }, (_, i) => i);
 
@@ -65,7 +65,7 @@ export function BossResultModal({ data }: Props) {
             </>
           )}
           <div className="pixel-flash">
-            <BossSprite look={getBossLookForWeek(weekId)} state={tier.sprite} scale={6} />
+            <BossPortrait look={getBossLookForWeek(weekId)} state={tier.sprite} size={128} />
           </div>
         </div>
 
@@ -129,6 +129,7 @@ export function BossResultModal({ data }: Props) {
         {/* Close button */}
         <PixelButton onClick={closeModal} variant={isVictory ? "primary" : "secondary"} wrap className="w-full">
           {tier.modalButton}
+          {isVictory && <PixelIcon name="star" className="ml-2 inline-block align-[-2px]" />}
         </PixelButton>
       </div>
     </MotionConfig>

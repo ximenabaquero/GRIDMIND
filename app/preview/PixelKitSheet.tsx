@@ -9,7 +9,9 @@ import { PixelIcon, type PixelIconName } from "@/app/components/pixel/PixelIcon"
 import { PixelLoader } from "@/app/components/pixel/PixelLoader";
 import { PixelMeter } from "@/app/components/pixel/PixelMeter";
 import { RpgDialog } from "@/app/components/pixel/RpgDialog";
-import { BossSprite, type BossSpriteState } from "@/app/features/boss/BossSprite";
+import { PixelTile, type PixelTileName } from "@/app/components/pixel/PixelTile";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
+import { BossPortrait, type BossPortraitState } from "@/app/features/boss/BossPortrait";
 import type { BossLook } from "@/app/features/boss/bosses";
 
 const VARIANTS: PixelButtonVariant[] = ["primary", "secondary", "quiet", "danger", "ghost"];
@@ -34,10 +36,19 @@ const LOOKS: BossLook[] = [
   { eyes: "hollow", tint: "deep" },
   { eyes: "wide", tint: "violet", fierce: true },
 ];
-const STATES: BossSpriteState[] = ["idle", "wounded", "defeated", "escaped", "hidden"];
+const TILES: PixelTileName[] = ["dumbbell", "book", "star", "camera", "calendar", "ghost"];
+const STATES: BossPortraitState[] = ["idle", "wounded", "defeated", "escaped", "hidden"];
 
 const EMOJIS = ["🎸", "💪", "💼", "📚", "🏃", "🧘", "🏋️", "🌱"];
-const GEM_SIZES = ["size-7", "size-8"];
+// Track icons to compare on their frame: the ones the form offers, then ones that are dark
+// as the system draws them.
+const TRACK_ICONS = [
+  "🎸", "💪", "📚", "🏃", "🎨", "🎯", "📖", "🧘", "💻", "🎵", "🏋️", "🌱",
+  "🗣️", "🎹", "💼", "🎮", "📱", "🎧", "🎬", "🎻", "🎤", "🖤", "🎩", "♟️",
+  "🕶️", "🐈‍⬛", "🎱", "🌑", "🏴", "🕷️", "🎓", "🛏️", "🐧", "🐼", "⚽", "📝",
+  "✏️", "🧠", "🦇", "📺", "🧹", "🔧", "⚙️", "💤", "🌙", "☕", "🚗", "🧑🏿",
+];
+const GEM_SIZES = ["size-9", "size-10"];
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -118,20 +129,23 @@ export function PixelKitSheet() {
         </RpgDialog>
       </Block>
 
-      <Block id="gems" title="Gems: empty / in progress / done">
+      <Block id="gems" title="Gems: optional / empty / in progress / done / left undone">
         {GEM_SIZES.map((size) => (
-          <div key={size} className="flex items-center gap-3">
+          <div key={size} className="flex flex-wrap items-center gap-3 *:shrink-0">
             <span className={`pixel-gem-empty ${size}`} />
+            <span className={`pixel-gem-open ${size}`} />
             <span className={`pixel-gem-progress ${size}`} />
             <span className={`pixel-gem-done ${size}`} />
+            <span className={`pixel-gem-ghost ${size}`} />
             <span className={`pixel-gem-progress ${size}`} style={{ "--gem": "#10B981" } as CSSProperties} />
             <span className={`pixel-gem-done ${size}`} style={{ "--gem": "#3B82F6" } as CSSProperties} />
-            <span className="text-xs text-text-muted">{size === "size-7" ? "28px" : "32px"}</span>
+            <span className={`pixel-gem-ghost ${size}`} style={{ "--gem": "#10B981" } as CSSProperties} />
+            <span className="text-xs text-text-muted">{size === "size-9" ? "36px" : "40px"}</span>
           </div>
         ))}
       </Block>
 
-      <Block id="emoji" title="Track icons: emoji / 16px grid ×1 / ×2 / 12px grid ×2">
+      <Block id="emoji" title="Track icons: emoji / 16px grid ×1 / ×2 / 12px grid ×2 / TrackIcon 32 and 16">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {EMOJIS.map((emoji) => (
             <span key={emoji} className="flex items-center gap-2">
@@ -139,6 +153,28 @@ export function PixelKitSheet() {
               <PixelEmoji emoji={emoji} />
               <PixelEmoji emoji={emoji} scale={2} />
               <PixelEmoji emoji={emoji} grid={12} scale={2} />
+              <TrackIcon emoji={emoji} />
+              <TrackIcon emoji={emoji} size={16} />
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          {TILES.map((name) => (
+            <span key={name} className="flex items-end gap-2">
+              <PixelTile name={name} />
+              <PixelTile name={name} size={64} />
+            </span>
+          ))}
+        </div>
+      </Block>
+
+      <Block id="track-icons" title="Track icons on their frame: emoji / 32 / 16">
+        <div className="flex flex-wrap gap-x-4 gap-y-3">
+          {TRACK_ICONS.map((emoji) => (
+            <span key={emoji} className="flex w-[84px] items-center gap-2">
+              <span className="w-5 text-base leading-none">{emoji}</span>
+              <TrackIcon emoji={emoji} />
+              <TrackIcon emoji={emoji} size={16} />
             </span>
           ))}
         </div>
@@ -161,17 +197,17 @@ export function PixelKitSheet() {
         </div>
       </Block>
 
-      <Block id="boss" title="Boss sprite: one shadow, nine looks, five states">
+      <Block id="boss" title="Boss portrait: one tile, its tints, five states">
         <div className="flex flex-wrap gap-3">
           {LOOKS.map((look) => (
-            <BossSprite key={`${look.eyes}-${look.tint}`} look={look} />
+            <BossPortrait key={`${look.eyes}-${look.tint}`} look={look} />
           ))}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           {STATES.map((state) => (
-            <BossSprite key={state} look={LOOKS[2]} state={state} />
+            <BossPortrait key={state} look={LOOKS[2]} state={state} />
           ))}
-          <BossSprite look={LOOKS[4]} scale={6} />
+          <BossPortrait look={LOOKS[4]} size={128} />
         </div>
       </Block>
 

@@ -7,6 +7,7 @@ import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
 import { formatTime, type SessionTimer } from "./activityLogic";
 import { openActiveSessionModal } from "./openActiveSession";
+import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 
 const WEEKDAYS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
@@ -52,7 +53,13 @@ export function ActiveSessionNotice({
       <div className="flex flex-col gap-1">
         <p id={`${id}-title`} className="text-sm font-bold text-text-primary break-words">
           {session.isPaused ? "Ya tienes una sesión en pausa" : "Ya tienes una sesión en curso"}:{" "}
-          {track ? `${track.icon} ${track.name} · ${where}` : where}
+          {track ? (
+            <>
+              <TrackIcon emoji={track.icon} size={16} /> {track.name} · {where}
+            </>
+          ) : (
+            where
+          )}
         </p>
         <p id={`${id}-desc`} className="text-xs text-text-secondary">
           {track

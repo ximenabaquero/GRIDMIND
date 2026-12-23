@@ -8,6 +8,7 @@ import { daySummaryLabel, getTrackDots } from "./daySummary";
 import type { DayTask } from "./useCalendarCells";
 import { PixelButton } from "@/app/components/pixel/PixelButton";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { PixelTile } from "@/app/components/pixel/PixelTile";
 
 /** Track dots a day shows on mobile: two rows of four, which fit at 360 px. With
  *  more tracks, the last two dots leave their place to a "+N". */
@@ -64,7 +65,7 @@ function MonthLoadError({ retrying, onRetry }: { retrying: boolean; onRetry: () 
       <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-danger text-black">
         <PixelIcon name="bang" />
       </span>
-      <p className="flex-1 min-w-[12rem] text-sm text-text-secondary leading-snug">{MONTH_LOAD_ERROR}</p>
+      <p className="flex-1 min-w-[12rem] text-sm leading-5 text-text-secondary">{MONTH_LOAD_ERROR}</p>
       <PixelButton onClick={onRetry} disabled={retrying} className="ml-auto disabled:cursor-wait">
         {retrying ? "Reintentando…" : "Reintentar"}
       </PixelButton>
@@ -95,11 +96,15 @@ export function CalendarMonth() {
 
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-pixel text-base leading-5 text-text-primary">
-          {formatMonth(year, month)}
-          {loading && (
-            <span className="ml-2 text-text-muted">…</span>
-          )}
+        <h2 className="font-pixel flex min-w-0 items-center gap-2 text-base leading-5 text-text-primary">
+          {/* On a phone the month and the two arrows fill the line. */}
+          <PixelTile name="calendar" className="max-sm:hidden" />
+          <span>
+            {formatMonth(year, month)}
+            {loading && (
+              <span className="ml-2 text-text-muted">…</span>
+            )}
+          </span>
         </h2>
         <div className="flex items-center gap-2 pr-1">
           <button

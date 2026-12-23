@@ -8,6 +8,8 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   title?: string;
+  /** A picture before the title (a track's icon, a tile). Decorative. */
+  titleIcon?: React.ReactNode;
 }
 
 /** Whether `field` is a text field with something typed that closing the modal would lose:
@@ -33,7 +35,7 @@ function getFocusables(panel: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Modal({ open, onClose, children, title }: ModalProps) {
+export function Modal({ open, onClose, children, title, titleIcon }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const titleId = useId();
@@ -141,13 +143,17 @@ export function Modal({ open, onClose, children, title }: ModalProps) {
             <div className="pixel-border-duo flex flex-col min-h-0">
               {title && (
                 <div className="shrink-0 flex items-center justify-between gap-2 px-3 pt-2 pb-3">
-                  <h3 id={titleId} className="font-pixel min-w-0 text-base leading-5 text-text-primary break-words">
-                    {title}
+                  <h3 id={titleId} className="font-pixel flex min-w-0 items-center gap-2 text-base leading-5 text-text-primary">
+                    {titleIcon}
+                    <span className="min-w-0 break-words">{title}</span>
                   </h3>
+                  {/* The same in every modal: the ✕ alone, 40px to tap. The modal opens with the
+                      focus here, so its focus mark is a quiet one (see pixel-close), not the
+                      white box of the other controls. */}
                   <button
                     onClick={onClose}
                     aria-label="Cerrar"
-                    className="flex size-8 shrink-0 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary pointer-coarse:size-10"
+                    className="pixel-close flex size-10 shrink-0 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary"
                   >
                     <PixelIcon name="close" />
                   </button>
