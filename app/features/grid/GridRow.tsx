@@ -99,7 +99,7 @@ export function GridRow({
           }`}
         >
           <span className="flex items-center gap-0.5">
-            <TrackIcon emoji={track.icon} />
+            <TrackIcon track={track} />
             <span className="sr-only">{track.name}</span>
           </span>
           <span className="flex items-center gap-0.5 text-[11px] leading-3 text-text-muted tabular-nums">
@@ -114,7 +114,7 @@ export function GridRow({
         </button>
         {isReordering && (
           <div className="absolute inset-0 flex items-center justify-between">
-            <TrackIcon emoji={track.icon} size={16} />
+            <TrackIcon track={track} size={16} />
             <div className="flex flex-col">
               <button
                 onClick={onMoveUp}
@@ -146,7 +146,7 @@ export function GridRow({
         title={track.name}
         className="hidden min-h-10 min-w-0 flex-1 items-center gap-2 px-1 text-left hover:bg-dim sm:flex"
       >
-        <TrackIcon emoji={track.icon} />
+        <TrackIcon track={track} />
         <span className="min-w-0 truncate text-sm leading-5 text-text-primary">{track.name}</span>
         <span className="font-pixel shrink-0 text-base leading-5 text-text-secondary tabular-nums">{doneText}</span>
         {streak >= 1 && (
