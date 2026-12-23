@@ -32,9 +32,16 @@ const { track, cell } = vi.hoisted(() => {
 });
 
 // Rendered to HTML without a browser: the stores only have to hold this data.
-vi.mock("@/app/store/trackStore", () => ({ useTrackStore: () => ({ tracks: [track] }) }));
+vi.mock("@/app/store/trackStore", () => ({
+  useTrackStore: (select?: (state: { tracks: Track[] }) => unknown) => {
+    const state = { tracks: [track] };
+    return select ? select(state) : state;
+  },
+}));
 vi.mock("@/app/store/gridStore", () => ({ useGridStore: () => ({ cells: { [cell.id]: cell } }) }));
 vi.mock("@/app/store/uiStore", () => ({ useUIStore: () => ({}) }));
+// The files of a task ask the server with the session: nothing here reaches it.
+vi.mock("@/app/lib/supabase", () => ({ supabase: {} }));
 
 const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
 
@@ -90,6 +97,13 @@ describe("accessible names", () => {
     expect(names).toContain("Marcar como hecha: Parcial física");
     expect(names).toContain("Desmarcar: Resumen clase");
     expect(names).toContain("Borrar «Parcial física»");
+  });
+
+  it("TrackTasksModal: a task can be put en bucle, and the ones en bucle are listed", () => {
+    const names = buttonNames(views.TrackTasksModal());
+    expect(names).toContain("Repetir «Parcial física»");
+    expect(names).toContain("Repetir «Resumen clase»");
+    expect(names).toContain("+ tarea en bucle");
   });
 
   it("TrackForm: the colors have a name and only the chosen one is pressed", () => {

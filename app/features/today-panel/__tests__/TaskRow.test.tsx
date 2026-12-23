@@ -44,6 +44,7 @@ describe("TaskRow", () => {
     expect(buttonNames(html)).toEqual([
       "Marcar como hecha: Parcial física",
       "Mover «Parcial física» a mañana",
+      "Adjuntar archivos a «Parcial física»",
       "Editar «Parcial física»",
       "Borrar «Parcial física»",
     ]);
@@ -58,7 +59,12 @@ describe("TaskRow", () => {
 
   it("a checked task of today can be unchecked, and has nothing to do tomorrow", () => {
     const html = render(task(0, { done: true }));
-    expect(buttonNames(html)).toEqual(["Desmarcar: Parcial física", "Editar «Parcial física»", "Borrar «Parcial física»"]);
+    expect(buttonNames(html)).toEqual([
+      "Desmarcar: Parcial física",
+      "Adjuntar archivos a «Parcial física»",
+      "Editar «Parcial física»",
+      "Borrar «Parcial física»",
+    ]);
     expect(html).toContain("line-through");
   });
 
@@ -68,6 +74,7 @@ describe("TaskRow", () => {
       "Marcar como hecha: Parcial física",
       "Mover «Parcial física» a hoy",
       "Mover «Parcial física» a mañana",
+      "Adjuntar archivos a «Parcial física»",
       "Editar «Parcial física»",
       "Borrar «Parcial física»",
     ]);

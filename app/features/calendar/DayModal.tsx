@@ -7,6 +7,7 @@ import { toast } from "@/app/store/toastStore";
 import { nanoid } from "@/app/lib/nanoid";
 import { getWeekIdUTC, getDayIndexUTC } from "@/app/lib/types";
 import type { CellStatus, Task } from "@/app/lib/types";
+import { keepsFiles } from "@/app/features/task-files/fileActions";
 import { formatFullDate, parseDateKey } from "./dateLabels";
 import type { DayTask, DayStatus } from "./useCalendarCells";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
@@ -69,7 +70,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     setTasksByTrack((prev) => ({ ...prev, [trackId]: updated }));
     setTogglingIds((prev) => new Set(prev).add(taskId));
     try {
-      await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
+      await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId], previous);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
       toast.error(SAVE_TASKS_ERROR);
@@ -88,7 +89,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
     setNewTaskText("");
     setSaving(true);
     try {
-      await saveTasksForWeek(selectedTrackId, weekId, dayIndex, updated, statusByTrack[selectedTrackId]);
+      await saveTasksForWeek(selectedTrackId, weekId, dayIndex, updated, statusByTrack[selectedTrackId], previous);
       inputRef.current?.focus();
     } catch {
       // Revert optimistic update and restore input text
@@ -102,10 +103,12 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
 
   const deleteTask = async (trackId: string, taskId: string) => {
     const previous = tasksByTrack[trackId] ?? [];
+    if (keepsFiles(previous.find((t) => t.id === taskId))) return;
     const updated = previous.filter((t) => t.id !== taskId);
     setTasksByTrack((prev) => ({ ...prev, [trackId]: updated }));
     try {
-      await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId]);
+      // With the list as it was: a task "en bucle" erased here isn't given to this day again.
+      await saveTasksForWeek(trackId, weekId, dayIndex, updated, statusByTrack[trackId], previous);
     } catch {
       setTasksByTrack((prev) => ({ ...prev, [trackId]: previous }));
       toast.error(SAVE_TASKS_ERROR);
@@ -136,7 +139,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                   style={{ borderColor: isDone ? track.color : "var(--border)" }}
                   title={isDone ? `${track.name}: hecho` : `${track.name}: sin hacer`}
                 >
-                  <TrackIcon emoji={track.icon} size={16} />
+                  <TrackIcon track={track} size={16} />
                   <span className={isDone ? "text-text-primary" : "text-text-muted"}>
                     {track.name}
                   </span>
@@ -153,7 +156,7 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
             {tracksWithTasks.map((track) => (
               <div key={track.id}>
                 <div className="flex items-center gap-1.5 mb-1.5">
-                  <TrackIcon emoji={track.icon} />
+                  <TrackIcon track={track} />
                   <span className="text-xs font-bold" style={{ color: track.color }}>
                     {track.name}
                   </span>

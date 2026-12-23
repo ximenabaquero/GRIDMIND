@@ -12,6 +12,8 @@ import {
   ghostifyAllPastWeeks,
 } from "@/app/db/queries/cells";
 import { nextCellStatus, unmarkDay } from "@/app/lib/cellStatus";
+import { removedRepeats, skipDay, weekDateKeys } from "@/app/lib/repeats";
+import { getTodayLocal } from "@/app/lib/today";
 import { createCellWrites, type CellWrite } from "@/app/store/cellWrites";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useBossStore } from "@/app/store/bossStore";
@@ -27,6 +29,8 @@ export const MOVE_TASK_ERROR = "No se pudo mover la tarea. Revisa tu conexión e
 export const MOVE_TASK_COPIED_ERROR =
   "La tarea quedó en los dos días: no se pudo terminar de moverla. Bórrala de uno de ellos.";
 const GHOSTIFY_ERROR = "No se pudieron cerrar los días vacíos de semanas pasadas.";
+const REPEAT_SKIP_ERROR =
+  "No se pudo guardar el cambio de la tarea en bucle: puede volver a aparecer en ese día.";
 
 interface GridState {
   weekId: string;
@@ -34,6 +38,10 @@ interface GridState {
   /** The cells with changes on their way to the database, by id. */
   savingCells: Readonly<Record<string, true>>;
   loading: boolean;
+  /** The week whose cells are all in `cells`: the displayed one, once it has loaded. null
+   *  while it loads and after a failure. Until then a day without a cell isn't known to
+   *  be empty. */
+  loadedWeekId: string | null;
   /** Human message when the displayed week failed to load. `cells` is then empty
    *  because it is unknown, not because the week is: don't offer its cells for
    *  editing (a checklist saved from them would replace the stored one). Kept
@@ -57,7 +65,14 @@ interface GridState {
   // The changes of a day show at once in `cells` and are stored in order (cellWrites.ts).
   // They reject if they couldn't be stored, once they are undone.
   saveTasks: (trackId: string, dayIndex: number, items: Item[]) => Promise<Cell>;
-  saveTasksForWeek: (trackId: string, weekId: string, dayIndex: number, items: Item[], prevStatus?: CellStatus) => Promise<Cell>;
+  saveTasksForWeek: (
+    trackId: string,
+    weekId: string,
+    dayIndex: number,
+    items: Item[],
+    prevStatus?: CellStatus,
+    prevItems?: Item[]
+  ) => Promise<Cell>;
   /** Changes the newest checklist of a cell of any week. `cell`: as last seen, used only if
    *  the store doesn't hold it. */
   editTasks: (cell: Cell, change: (items: Item[]) => Item[]) => Promise<Cell>;
@@ -124,6 +139,27 @@ export const cellsSettled = (): Promise<void> => cellWrites.settled();
 const newestCell = (id: string): Cell | undefined =>
   cellWrites.unsaved(id) ?? useGridStore.getState().cells[id];
 
+/** The newest version of a cell the store has, for whoever is about to change it. */
+export const getNewestCell = (id: string): Cell | undefined => newestCell(id);
+
+/** A task "en bucle" taken out of its day (erased, or moved to another one) isn't given
+ *  to that day again. Its rule is told before the day changes: nobody can plan the day in
+ *  between and put the task back (app/lib/repeats.ts). */
+function skipRemovedRepeats(day: CellRef, before: readonly Item[] | undefined, after: readonly Item[]): void {
+  if (!before?.length) return;
+  const dateKey = weekDateKeys(day.weekId)[day.dayIndex];
+  const ruleIds = removedRepeats(before, after, dateKey);
+  if (ruleIds.length === 0) return;
+  const keepFrom = weekDateKeys(getTodayLocal().weekId)[0];
+  useTrackStore
+    .getState()
+    .editRepeats(day.trackId, (rules) => skipDay(rules, ruleIds, { dateKey, dayIndex: day.dayIndex }, keepFrom))
+    .catch((err: unknown) => {
+      console.error(`[gridStore] Failed to save that ${day.id} lost a repeated task:`, err);
+      toast.error(REPEAT_SKIP_ERROR);
+    });
+}
+
 /** A day as far as the store can tell: the cell it holds or, for a day of the displayed
  *  week without a row, an empty one. undefined when it can't: the day is of a week it
  *  hasn't loaded, and may have content nobody has read. */
@@ -184,6 +220,7 @@ export const useGridStore = create<GridState>((set, get) => ({
   cells: {},
   savingCells: {},
   loading: false,
+  loadedWeekId: null,
   loadError: null,
   _startupGhostDone: false,
 
@@ -209,7 +246,13 @@ export const useGridStore = create<GridState>((set, get) => ({
     useBossStore.getState().sync();
     // Update weekId and clear cells immediately — UI responds at once
     const load = ++lastLoad;
-    set((s) => ({ loading: true, weekId, cells: {}, loadError: s.weekId === weekId ? s.loadError : null }));
+    set((s) => ({
+      loading: true,
+      loadedWeekId: null,
+      weekId,
+      cells: {},
+      loadError: s.weekId === weekId ? s.loadError : null,
+    }));
     try {
       const rows = await getCellsForWeek(weekId);
       // Guard against a newer load having taken over
@@ -223,6 +266,7 @@ export const useGridStore = create<GridState>((set, get) => ({
       set((s) => ({
         cells: { ...byId(rows), ...s.cells, ...byId(unsaved) },
         loading: false,
+        loadedWeekId: weekId,
         loadError: null,
       }));
       if (errorToastId) toast.dismiss(errorToastId);
@@ -277,17 +321,23 @@ export const useGridStore = create<GridState>((set, get) => ({
 
   // `weekId` can be any week (the calendar), and the store only holds the
   // displayed week's cells: one that isn't there may have content nobody read, so
-  // it isn't shown until its row comes back. `prevStatus` is the status the caller
-  // last saw (DayModal), for that case.
-  saveTasksForWeek: (trackId, weekId, dayIndex, items, prevStatus) => {
+  // it isn't shown until its row comes back. `prevStatus` and `prevItems` are the status
+  // and the list the caller last saw (DayModal), for that case.
+  saveTasksForWeek: (trackId, weekId, dayIndex, items, prevStatus, prevItems) => {
     const ref = { id: `${trackId}_${weekId}_${dayIndex}`, trackId, weekId, dayIndex };
     const known = knownDay(ref);
+    // What was taken out is told by the list the caller started from, when it gives one.
+    // The store's may have tasks "en bucle" that are only shown (repeatSync.ts): a caller
+    // that never saw them (the scanner reads the stored day) didn't take them out.
+    skipRemovedRepeats(ref, prevItems ?? known?.items, items);
     return cellWrites.save(known ?? { ...ref, status: prevStatus ?? "empty" }, tasksWrite(trackId, items), !!known);
   },
 
   editTasks: (cell, change) => {
     const newest = newestCell(cell.id) ?? cell;
-    return cellWrites.save(newest, tasksWrite(cell.trackId, change(newest.items ?? [])));
+    const items = change(newest.items ?? []);
+    skipRemovedRepeats(newest, newest.items, items);
+    return cellWrites.save(newest, tasksWrite(cell.trackId, items));
   },
 
   // A move is two writes, one per cell, and nothing makes them a single transaction. So

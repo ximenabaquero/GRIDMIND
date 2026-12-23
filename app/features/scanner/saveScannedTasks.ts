@@ -27,7 +27,10 @@ export async function saveScannedTasks(rows: readonly ScanRow[]): Promise<SaveOu
     additions.map(async ({ cellId, trackId, weekId, dayIndex, items }) => {
       const cell = stored.get(cellId);
       try {
-        const saved = await saveTasksForWeek(trackId, weekId, dayIndex, appendItems(cell?.items, items), cell?.status);
+        // With the list it started from: nothing is taken out of the day here, whatever the
+        // grid shows for it (a task "en bucle" of a day to come is on screen and not stored).
+        const before = cell?.items ?? [];
+        const saved = await saveTasksForWeek(trackId, weekId, dayIndex, appendItems(cell?.items, items), cell?.status, before);
         for (const item of items) savedIds.add(item.id);
         if (cell?.status === "done" && saved.status !== "done") reopenedCells++;
       } catch (err) {

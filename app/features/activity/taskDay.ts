@@ -1,7 +1,9 @@
 import type { Cell, Item, Track, TrackConfig } from "@/app/lib/types";
 import { isFutureDay } from "@/app/lib/today";
 import { nanoid } from "@/app/lib/nanoid";
+import { repeatOf } from "@/app/lib/repeats";
 import { DAY_NAMES } from "@/app/features/calendar/dateLabels";
+import { keepsFiles } from "@/app/features/task-files/fileActions";
 import { CellNotSavedError } from "@/app/store/cellWrites";
 import { useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
@@ -39,7 +41,12 @@ export function taskDayActions(track: Track, config: TrackConfig, cell: Cell) {
     toggleTask: (id: string) =>
       editTask(id, (item) => ({ ...item, done: !item.done, completedAt: item.done ? undefined : Date.now() })),
     renameTask: (id: string, text: string) => editTask(id, (item) => ({ ...item, text })),
-    removeTask: (id: string) => stored(editTasks(cell, (items) => items.filter((item) => item.id !== id))),
+    /** A task that has files isn't deleted: it says to take them out first. */
+    removeTask: async (id: string) => {
+      const newest = useGridStore.getState().cells[cell.id] ?? cell;
+      if (keepsFiles(newest.items?.find((item) => item.id === id))) return false;
+      return stored(editTasks(cell, (items) => items.filter((item) => item.id !== id)));
+    },
 
     /** "Marcar día como hecho": only a day without tasks, and not a future one. */
     markDone: async () => {
@@ -65,7 +72,8 @@ export type TaskDayActions = ReturnType<typeof taskDayActions>;
 
 /** The tasks that were on screen and are not in the list it went back to. */
 function lostTasks({ shown, stored }: CellNotSavedError) {
+  // Not the ones "en bucle": their rule gives them back, and one typed again would be a second one.
   return (shown.items ?? [])
-    .filter((item) => !stored.items?.some((s) => s.id === item.id))
+    .filter((item) => !repeatOf(item.id) && !stored.items?.some((s) => s.id === item.id))
     .map(({ id, text }) => ({ id, text }));
 }

@@ -1,6 +1,7 @@
 "use client";
 import { create } from "zustand";
-import type { Track } from "@/app/lib/types";
+import type { RepeatRule, Track } from "@/app/lib/types";
+import { withRepeats } from "@/app/lib/repeats";
 import {
   getActiveTracks,
   createTrack,
@@ -37,6 +38,12 @@ interface TrackState {
    *  the last saved order and it rejects. A failure that a newer reorder supersedes
    *  doesn't reject: the newer one saves the whole order again. */
   reorder: (ids: string[]) => Promise<void>;
+  /** Changes the tasks "en bucle" of a track (TrackConfig.repeats). The new rules show at
+   *  once and are saved after the changes before them; a `change` that returns the rules it
+   *  got does nothing. If the save fails, the rules go back to the last saved ones and it
+   *  rejects. A failure that a newer change supersedes doesn't reject: the newer one saves
+   *  them all. */
+  editRepeats: (id: string, change: (repeats: readonly RepeatRule[]) => readonly RepeatRule[]) => Promise<void>;
 }
 
 // The load in flight, shared by concurrent load() calls (React Strict Mode runs the
@@ -51,6 +58,17 @@ let reorderQueue: Promise<void> = Promise.resolve();
 let lastReorder = 0;
 // The order to go back to while reorders are being saved: the last one that was saved.
 let savedOrder: string[] | null = null;
+
+// The rules of a track are saved whole, inside its config. So one save at a time per track,
+// and of the changes that wait only the newest is sent: it has the others.
+interface RepeatSaves {
+  queue: Promise<void>;
+  last: number;
+  /** The rules as last saved, while changes are on their way. */
+  saved?: { repeats: RepeatRule[] | undefined };
+}
+const repeatSaves = new Map<string, RepeatSaves>();
+const NO_REPEATS: readonly RepeatRule[] = [];
 
 /** The tracks in the order of `ids`. A track that isn't in it (added meanwhile) goes last. */
 function sortByIds(tracks: Track[], ids: string[]): Track[] {
@@ -131,6 +149,44 @@ export const useTrackStore = create<TrackState>((set, get) => ({
       }
     });
     reorderQueue = save.catch(() => {});
+    return save;
+  },
+
+  editRepeats: (id, change) => {
+    const track = get().tracks.find((t) => t.id === id);
+    if (!track) return Promise.resolve();
+    const current = track.config.repeats ?? NO_REPEATS;
+    const repeats = change(current);
+    if (repeats === current) return Promise.resolve();
+
+    const saves = repeatSaves.get(id) ?? { queue: Promise.resolve(), last: 0 };
+    repeatSaves.set(id, saves);
+    const request = ++saves.last;
+    saves.saved ??= { repeats: track.config.repeats };
+    const show = (rules: readonly RepeatRule[] | undefined) =>
+      set((s) => ({
+        tracks: s.tracks.map((t) => (t.id === id ? { ...t, config: withRepeats(t.config, rules) } : t)),
+      }));
+    show(repeats);
+
+    const save = saves.queue.then(async () => {
+      if (request !== saves.last) return; // a newer change is waiting: it has this one too
+      const config = get().tracks.find((t) => t.id === id)?.config;
+      if (!config) return; // archived meanwhile
+      try {
+        await updateTrack(id, { config });
+        saves.saved = request === saves.last ? undefined : { repeats: config.repeats };
+      } catch (err) {
+        if (request !== saves.last) {
+          console.error("[trackStore] Failed to save rules already replaced:", err);
+          return;
+        }
+        show(saves.saved?.repeats);
+        saves.saved = undefined;
+        throw err;
+      }
+    });
+    saves.queue = save.catch(() => {});
     return save;
   },
 }));
