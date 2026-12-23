@@ -1,9 +1,16 @@
 // The scanner's texts that depend on a number.
 
-/** Status after reading a photo. `repeated`: how many of them their day already
- *  had, which start left out. */
-export function foundTasksMessage(count: number, repeated = 0): string {
-  if (count === 0) return "No se encontraron tareas en esta foto. Prueba con otra más nítida o más cercana.";
+/** Where the tasks were read from: a photo, or a document's text. */
+export type ScanSource = "photo" | "text";
+
+/** Status after reading a photo or a document. `repeated`: how many of them
+ *  their day already had, which start left out. */
+export function foundTasksMessage(count: number, repeated = 0, source: ScanSource = "photo"): string {
+  if (count === 0) {
+    return source === "photo"
+      ? "No se encontraron tareas en esta foto. Prueba con otra más nítida o más cercana."
+      : "No se encontraron tareas en este texto. Revisa que tenga acciones concretas o quita el filtro de nombre.";
+  }
   const found = count === 1 ? "Se encontró 1 tarea" : `Se encontraron ${count} tareas`;
   if (repeated === 0) return `${found}.`;
   if (repeated === count) {

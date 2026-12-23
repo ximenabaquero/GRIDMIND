@@ -58,7 +58,7 @@ export function toScanTracks(tracks: readonly Track[]): ScanTrack[] {
   return tracks.map((t) => ({ id: t.id, name: t.name, kind: toCaptureMode(t.config.kind) }));
 }
 
-function parseTracks(raw: unknown): ScanTrack[] {
+export function parseTracks(raw: unknown): ScanTrack[] {
   if (!Array.isArray(raw)) return [];
   const byId = new Map<string, ScanTrack>();
   for (const track of raw) {
@@ -69,6 +69,12 @@ function parseTracks(raw: unknown): ScanTrack[] {
     byId.set(id, { id, name: track.name.trim().slice(0, MAX_TRACK_NAME_LENGTH), kind: toCaptureMode(track.kind) });
   }
   return [...byId.values()];
+}
+
+/** True when `todayLocal` is a real date and `weekdayLocal` is that date's weekday in
+ *  Spanish: the model resolves "jueves" from both. */
+export function isLocalToday(todayLocal: unknown, weekdayLocal: unknown): todayLocal is string {
+  return isDateKey(todayLocal) && weekdayLocal === DAY_NAMES[getDayIndexUTC(...parseDateKey(todayLocal))];
 }
 
 function isImageMimeType(value: unknown): value is ImageMimeType {
@@ -98,8 +104,7 @@ export function parseScanPayload(body: unknown): PayloadResult {
     return { ok: false, status: 400, error: "Necesitas al menos un track activo para escanear tareas." };
   }
 
-  // The weekday has to be that date's: the model resolves "jueves" from both.
-  if (!isDateKey(todayLocal) || weekdayLocal !== DAY_NAMES[getDayIndexUTC(...parseDateKey(todayLocal))]) {
+  if (!isLocalToday(todayLocal, weekdayLocal) || typeof weekdayLocal !== "string") {
     return { ok: false, status: 400, error: "La fecha de tu dispositivo no es válida." };
   }
 
