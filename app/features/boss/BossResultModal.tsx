@@ -9,6 +9,7 @@ import { PixelMeter } from "@/app/components/pixel/PixelMeter";
 import { getBossForWeek, getBossLookForWeek } from "./bosses";
 import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
 import { BossPortrait } from "./BossPortrait";
+import { WeekReviewSection } from "./weekReview/WeekReviewSection";
 
 const PARTICLES = Array.from({ length: 8 }, (_, i) => i);
 
@@ -111,6 +112,16 @@ export function BossResultModal({ data }: Props) {
             cap={248}
             className="mx-auto"
           />
+        </motion.div>
+
+        {/* The boss's report by Claude: asked for with a click, once per week */}
+        <motion.div
+          className="w-full"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.45, duration: 0.12, ease: RETRO }}
+        >
+          <WeekReviewSection data={data} />
         </motion.div>
 
         {/* Message */}

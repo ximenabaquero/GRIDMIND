@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { useBossStore } from "@/app/store/bossStore";
+import { useUIStore } from "@/app/store/uiStore";
+import { PixelButton } from "@/app/components/pixel/PixelButton";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { PixelMeter } from "@/app/components/pixel/PixelMeter";
 import { getBossForWeek, getBossLookForWeek } from "./bosses";
@@ -30,6 +32,7 @@ export function BossCard() {
   const { cells, weekId, loading, loadError } = useGridStore();
   // Past results come from the `boss_results` table (see bossStore), never from localStorage.
   const { results, status: historyStatus } = useBossStore();
+  const openBossResultModal = useUIStore((s) => s.openBossResultModal);
   const todayWeekId = getTodayLocal().weekId;
   const isCurrentWeek = weekId === todayWeekId;
   const isPastWeek = isWeekBefore(weekId, todayWeekId);
@@ -179,7 +182,13 @@ export function BossCard() {
           <Narration>{boss.flavor}</Narration>
         ) : isPastWeek ? (
           pastResult ? (
-            <Narration color={pastTier?.color}>{pastResult.pct}% de daño infligido</Narration>
+            // The battle of a finished week can be opened again: its report lives there.
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <Narration color={pastTier?.color}>{pastResult.pct}% de daño infligido</Narration>
+              <PixelButton size="sm" variant="quiet" onClick={() => openBossResultModal(pastResult)}>
+                Ver batalla
+              </PixelButton>
+            </div>
           ) : (
             <Narration>{historyStatus === "loading" ? "Calculando el resultado…" : boss.flavor}</Narration>
           )

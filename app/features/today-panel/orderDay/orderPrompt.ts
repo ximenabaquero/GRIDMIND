@@ -19,7 +19,7 @@ const SYSTEM_INSTRUCTION = [
  *  towards max_tokens, so an answer that comes after it may not fit in
  *  ORDER_MAX_TOKENS. Other models reject the setting (400), or don't think
  *  unless asked: they get the request without it. */
-const CAN_TURN_THINKING_OFF = /^claude-haiku-(?:4-5|5-5)\b/;
+export const CAN_TURN_THINKING_OFF = /^claude-haiku-(?:4-5|5-5)\b/;
 
 /** The number a task has in the prompt. Shorter than its id, so it spends fewer
  *  tokens, and the schema only allows the numbers that were sent. */
