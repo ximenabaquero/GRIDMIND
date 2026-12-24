@@ -92,6 +92,7 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
           // While its text is being typed: checking it moves the row, and what was typed would be lost.
           disabled={draft !== null}
           aria-label={item.done ? `Desmarcar: ${item.text}` : `Marcar como hecha: ${item.text}`}
+          title={item.done ? "Desmarcar" : "Marcar como hecha"}
           className={`${checkButtonClass} hover:bg-dim disabled:opacity-40`}
         >
           <PixelCheck checked={item.done} color={track.color} />
@@ -170,6 +171,7 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
               type="button"
               onClick={() => setDraft({ text: item.text })}
               aria-label={`Editar «${item.text}»`}
+              title="Editar"
               className={`${iconButtonClass} text-text-muted hover:bg-dim hover:text-text-primary`}
             >
               <PixelIcon name="pencil" />
@@ -178,9 +180,10 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
               type="button"
               onClick={() => void removeTask(task)}
               aria-label={`Borrar «${item.text}»`}
+              title="Borrar"
               className={`${iconButtonClass} text-text-muted hover:bg-dim hover:text-danger`}
             >
-              <PixelIcon name="close" />
+              <PixelIcon name="trash" />
             </button>
           </div>
 
@@ -209,6 +212,7 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
             type="button"
             onClick={() => void saveDraft()}
             aria-label="Guardar cambio"
+            title="Guardar"
             className={`${iconButtonClass} text-accent hover:bg-dim hover:text-text-primary`}
           >
             <PixelIcon name="check" />
@@ -217,6 +221,7 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
             type="button"
             onClick={() => setDraft(null)}
             aria-label="Cancelar edición"
+            title="Cancelar"
             className={`${iconButtonClass} text-text-muted hover:bg-dim hover:text-text-primary`}
           >
             <PixelIcon name="close" />

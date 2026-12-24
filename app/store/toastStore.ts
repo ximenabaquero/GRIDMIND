@@ -25,11 +25,22 @@ export interface Toast {
   duration: number;
   /** Last time this toast was raised (created, repeated or grouped into). */
   raisedAt: number;
+  /** Something the user can do about what the toast says ("Deshacer"). */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  /** What its button says. */
+  label: string;
+  /** Runs once, when the button is pressed: the toast goes away with it. */
+  run: () => void;
 }
 
 export interface ToastOptions {
   /** Auto-dismiss delay in ms. Defaults: errors 5 s, successes 4 s. */
   duration?: number;
+  /** A button inside the toast. Raising the same message again replaces it with the new one. */
+  action?: ToastAction;
 }
 
 interface ToastState {
@@ -78,13 +89,14 @@ export const useToastStore = create<ToastState>((set, get) => ({
         grouped: repeated ? target.grouped : [...target.grouped, message],
         duration: Math.max(target.duration, duration),
         raisedAt: now,
+        action: (repeated && options?.action) || target.action,
       };
       set({ toasts: toasts.map((t) => (t.id === target.id ? updated : t)) });
       startTimer(target.id, updated.duration);
       return target.id;
     }
 
-    const created: Toast = { id: nanoid(), kind, message, grouped: [], duration, raisedAt: now };
+    const created: Toast = { id: nanoid(), kind, message, grouped: [], duration, raisedAt: now, action: options?.action };
     const next = [...toasts, created];
     const overflow = Math.max(0, next.length - MAX_TOASTS);
     for (const dropped of next.slice(0, overflow)) clearTimer(dropped.id);

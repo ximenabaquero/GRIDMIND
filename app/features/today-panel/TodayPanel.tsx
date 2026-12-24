@@ -32,8 +32,11 @@ function todayLabel(todayKey: string): string {
 }
 
 interface TodayPanelProps {
-  /** Per track id, as the grid computes them (useStreaks); empty until known. */
+  /** Per track id, as the page reads them (useStreaks); empty until known. */
   streaks: Readonly<Record<string, number>>;
+  /** Whether to say that a task can be dragged to a day of its track: only while the grid,
+   *  whose rows take it, is the view next to the panel. */
+  dragTip?: boolean;
   /** What comes with the panel (the page's gym card): in its column from `lg` up, before
    *  the dialog box; below `lg`, after the grid's rows. */
   extra?: React.ReactNode;
@@ -49,9 +52,10 @@ interface TodayPanelProps {
  *  From `lg` up it is a column to the right of the page: the page's container makes
  *  room for it under the header (see app/page.tsx, which looks for `data-side-panel`) and
  *  this places itself there, so it must stay inside that container without a positioned
- *  element in between. Below `lg` it is a block above the grid, folded until it is opened:
- *  there the grid's own column lays it out (WeeklyGrid), which is how `extra` goes last. */
-export function TodayPanel({ streaks, extra }: TodayPanelProps) {
+ *  element in between. Below `lg` it is a block above the view, folded until it is opened:
+ *  there the page's own column lays it out, which is how `extra` goes last, and unfolded it
+ *  is the first of the page's tabs, shown without the view. */
+export function TodayPanel({ streaks, extra, dragTip = true }: TodayPanelProps) {
   const tracks = useTrackStore((s) => s.tracks);
   const tracksStatus = useTrackStore((s) => s.status);
   const { cells, loading, failed, todayKey, retry } = usePanelCells();
@@ -236,9 +240,11 @@ export function TodayPanel({ streaks, extra }: TodayPanelProps) {
                       </span>
                     </h2>
                     {/* Dragging needs a mouse and the grid at its side. */}
-                    <p className="hidden text-[11px] leading-4 text-text-muted lg:pointer-fine:block">
-                      Arrastra una tarea a un día de su track, o usa Hoy y Mañana.
-                    </p>
+                    {dragTip && (
+                      <p className="hidden text-[11px] leading-4 text-text-muted lg:pointer-fine:block">
+                        Arrastra una tarea a un día de su track, o usa Hoy y Mañana.
+                      </p>
+                    )}
                   </div>
                   <ul className="flex flex-col gap-1">{overdue.map((task) => rowOf(task))}</ul>
                 </div>
@@ -309,7 +315,7 @@ export function TodayPanel({ streaks, extra }: TodayPanelProps) {
 
   return (
     // Below `lg` these three boxes draw nothing (`contents`): the panel and `extra` are items
-    // of the grid's column (WeeklyGrid), the panel where it is and `extra` after the rows.
+    // of the page's column (app/page.tsx), the panel where it is and `extra` after the view.
     <aside
       data-side-panel
       aria-label={TITLE}

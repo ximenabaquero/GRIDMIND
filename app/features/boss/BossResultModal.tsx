@@ -6,7 +6,7 @@ import { getWeekDates } from "@/app/lib/types";
 import { PixelButton } from "@/app/components/pixel/PixelButton";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { PixelMeter } from "@/app/components/pixel/PixelMeter";
-import { getBossForWeek, getBossLookForWeek } from "./bosses";
+import { getBossForWeek, getMonsterForWeek } from "./bosses";
 import { BOSS_TIER_DISPLAY } from "./bossTierDisplay";
 import { BossPortrait } from "./BossPortrait";
 import { WeekReviewSection } from "./weekReview/WeekReviewSection";
@@ -66,7 +66,7 @@ export function BossResultModal({ data }: Props) {
             </>
           )}
           <div className="pixel-flash">
-            <BossPortrait look={getBossLookForWeek(weekId)} state={tier.sprite} size={128} />
+            <BossPortrait monster={getMonsterForWeek(weekId)} state={tier.sprite} size={128} />
           </div>
         </div>
 

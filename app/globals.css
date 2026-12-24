@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* The tabs at the foot of a phone or a tablet (app/page.tsx): what floats over the page
+   (the toasts) stays above them. From `lg` up there are none. */
+:root:has([data-tabs]) {
+  --tabs-h: 3.75rem;
+}
+@media (min-width: 64rem) {
+  :root:has([data-tabs]) {
+    --tabs-h: 0px;
+  }
+}
+
 :root {
   /* Dark-only app: native controls (number spinners, selects, checkboxes) render dark too */
   color-scheme: dark;
@@ -583,6 +594,93 @@ input, textarea, select {
   67% { opacity: 0; }
   83% { opacity: 1; }
   100% { opacity: 1; }
+}
+
+/* The weekly boss. A blow knocks it back and shakes it, a frame at a time; a whole day
+   knocks it further and blinks it white first. */
+@utility boss-hit {
+  animation: boss-hit 0.45s steps(1, end) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes boss-hit {
+  0% { transform: translate(3px, -1px); }
+  25% { transform: translate(-2px, 0); }
+  50% { transform: translate(2px, 0); }
+  75% { transform: translate(-1px, 0); }
+  100% { transform: none; }
+}
+@utility boss-hit-hard {
+  animation: boss-hit-hard 0.63s steps(1, end) 1;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes boss-hit-hard {
+  0% { transform: translate(5px, -2px); filter: brightness(0) invert(1); }
+  14% { transform: translate(-4px, 0); filter: none; }
+  28% { transform: translate(4px, 0); }
+  42% { transform: translate(-3px, 0); }
+  57% { transform: translate(2px, 0); }
+  71% { transform: translate(-1px, 0); }
+  85% { transform: none; }
+  100% { transform: none; }
+}
+/* The point of HP it loses, rising off it in six steps. Edged in black: it crosses the
+   creature and the frame of the card. */
+@utility boss-damage {
+  text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000;
+  animation: boss-damage 0.9s steps(6, end) 1 both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes boss-damage {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-24px); opacity: 0; }
+}
+/* With a quarter of its HP left it can't keep still: a shiver every few seconds. */
+@utility boss-tremble {
+  animation: boss-tremble 2.8s steps(1, end) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes boss-tremble {
+  0% { transform: none; }
+  76% { transform: translateX(-1px); }
+  82% { transform: translateX(1px); }
+  88% { transform: translateX(-1px); }
+  94% { transform: translateX(1px); }
+  100% { transform: none; }
+}
+/* Its eyes shut for a moment, now and then. The shut eyes are a piece drawn over the open
+   ones: hidden, and without motion it stays so. */
+@utility boss-blink {
+  visibility: hidden;
+  animation: boss-blink 4.6s steps(1, end) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes boss-blink {
+  0% { visibility: hidden; }
+  96% { visibility: visible; }
+  100% { visibility: hidden; }
+}
+/* Its drop of sweat, sliding one art pixel down and back. */
+@utility boss-sweat {
+  animation: boss-sweat 1.4s steps(1, end) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes boss-sweat {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(1px); }
+  100% { transform: translateY(0); }
 }
 
 /* The logo's letters: white at the top, lavender at the bottom, in bands one font pixel

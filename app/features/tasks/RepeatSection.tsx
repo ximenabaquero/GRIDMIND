@@ -4,12 +4,16 @@ import type { Track } from "@/app/lib/types";
 import { repeatsOf } from "@/app/lib/repeats";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { RepeatForm } from "./RepeatForm";
-import { changeRepeat, startRepeat, stopRepeat } from "./repeatActions";
+import { changeRepeat, startRepeat } from "./repeatActions";
 import { describeDays, WEEKDAYS } from "./repeatLabels";
+import { StopRepeat } from "./StopRepeat";
 
 /** The ✎ and ✕ of each rule: a comfortable size to tap on touch screens. */
 const iconButtonClass =
   "shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center hover:bg-dim";
+
+/** What they are, for whoever has none yet. */
+const WHAT_FOR = "Tareas que vuelven solas cada semana, los días que elijas.";
 
 /** The tasks "en bucle" of a track: the ones that come back by themselves every week.
  *  Here they are listed, started, changed and stopped; each day shows its own. */
@@ -19,16 +23,22 @@ export function RepeatSection({ track }: { track: Track }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [stopping, setStopping] = useState<string | null>(null);
 
+  // With none, and none being written, it is a single line: its name and how to start
+  // one. What they are for is said by the button, and by the form once it opens.
+  const compact = rules.length === 0 && editing === null;
+
   return (
-    <section aria-label="Tareas en bucle" data-repeats className="pixel-box pixel-box-violet flex flex-col gap-2 p-2.5">
+    <section
+      aria-label="Tareas en bucle"
+      data-repeats
+      className={`pixel-box pixel-box-violet flex ${
+        compact ? "flex-wrap items-center justify-between gap-x-3 px-2.5 py-1" : "flex-col gap-2 p-2.5"
+      }`}
+    >
       <h4 className="font-pixel flex items-center gap-2 text-base leading-5 text-accent">
         <PixelIcon name="repeat" />
         En bucle
       </h4>
-
-      {rules.length === 0 && editing === null && (
-        <p className="text-xs text-text-secondary">Tareas que vuelven solas cada semana, los días que elijas.</p>
-      )}
 
       {rules.length > 0 && (
         <ul className="flex flex-col gap-1">
@@ -46,40 +56,14 @@ export function RepeatSection({ track }: { track: Track }) {
                     return ok;
                   }}
                   onCancel={() => setEditing(null)}
+                  // The same question as the ✕ of the list.
+                  onStop={() => {
+                    setEditing(null);
+                    setStopping(rule.id);
+                  }}
                 />
               ) : stopping === rule.id ? (
-                <div
-                  role="group"
-                  aria-label={`Detener «${rule.text}»`}
-                  // Escape answers no, and leaves the window around it open.
-                  onKeyDown={(e) => {
-                    if (e.key !== "Escape") return;
-                    e.stopPropagation();
-                    setStopping(null);
-                  }}
-                  className="flex flex-col gap-2 border-2 border-border p-2"
-                >
-                  <p className="break-words text-sm text-text-primary">¿Detener «{rule.text}»?</p>
-                  <p className="text-xs text-text-secondary">
-                    Se quitan las que aún no has hecho, de hoy en adelante. Las hechas, las de días pasados y las que
-                    tengan archivos se quedan.
-                  </p>
-                  <div className="flex flex-wrap gap-3 pr-1 pb-1">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (await stopRepeat(track.id, rule.id)) setStopping(null);
-                      }}
-                      className="pixel-btn pixel-btn-sm pixel-btn-danger pixel-brackets"
-                    >
-                      Detener
-                    </button>
-                    {/* The focus starts on the answer that changes nothing. */}
-                    <button type="button" autoFocus onClick={() => setStopping(null)} className="pixel-btn pixel-btn-sm pixel-btn-quiet">
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
+                <StopRepeat trackId={track.id} rule={rule} onClose={() => setStopping(null)} />
               ) : (
                 <div className="flex items-center gap-1">
                   {/* On a narrow screen the days go under the text, instead of squeezing it. */}
@@ -96,6 +80,7 @@ export function RepeatSection({ track }: { track: Track }) {
                       setEditing(rule.id);
                     }}
                     aria-label={`Cambiar la tarea en bucle «${rule.text}»`}
+                    title="Cambiar"
                     className={`${iconButtonClass} text-text-muted hover:text-text-primary`}
                   >
                     <PixelIcon name="pencil" />
@@ -107,6 +92,7 @@ export function RepeatSection({ track }: { track: Track }) {
                       setStopping(rule.id);
                     }}
                     aria-label={`Detener la tarea en bucle «${rule.text}»`}
+                    title="Detener bucle"
                     className={`${iconButtonClass} text-text-muted hover:text-danger`}
                   >
                     <PixelIcon name="close" />
@@ -120,7 +106,7 @@ export function RepeatSection({ track }: { track: Track }) {
 
       {editing === "new" ? (
         <RepeatForm
-          title="Nueva tarea en bucle"
+          title="Nueva tarea en bucle: vuelve sola cada semana, los días que elijas"
           initial={{ text: "", days: WEEKDAYS }}
           onSave={async (draft) => {
             const ok = await startRepeat(track, draft);
@@ -136,6 +122,7 @@ export function RepeatSection({ track }: { track: Track }) {
             setStopping(null);
             setEditing("new");
           }}
+          title={WHAT_FOR}
           className="self-start py-1 pointer-coarse:min-h-10 text-xs text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
         >
           + tarea en bucle

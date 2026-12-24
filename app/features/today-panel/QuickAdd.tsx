@@ -90,6 +90,7 @@ export function QuickAdd({ tracks, cells, todayKey }: QuickAddProps) {
           onClick={add}
           disabled={!text.trim()}
           aria-label={`Agregar tarea a ${track.name}`}
+          title="Añadir tarea"
           className="pixel-btn pixel-btn-primary pixel-brackets h-9 min-h-0 shrink-0 gap-1 px-1.5 pointer-coarse:h-10"
         >
           <PixelIcon name="plus" />

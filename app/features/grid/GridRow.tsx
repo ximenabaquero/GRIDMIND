@@ -121,6 +121,7 @@ export function GridRow({
                 disabled={!onMoveUp}
                 className="flex h-6 w-7 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary disabled:text-border"
                 aria-label={`Subir ${track.name}`}
+                title="Subir"
               >
                 <PixelIcon name="arrowDown" className="-scale-y-100" />
               </button>
@@ -129,6 +130,7 @@ export function GridRow({
                 disabled={!onMoveDown}
                 className="flex h-6 w-7 items-center justify-center text-text-secondary hover:bg-dim hover:text-text-primary disabled:text-border"
                 aria-label={`Bajar ${track.name}`}
+                title="Bajar"
               >
                 <PixelIcon name="arrowDown" />
               </button>

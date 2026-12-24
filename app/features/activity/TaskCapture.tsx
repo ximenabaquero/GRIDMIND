@@ -127,6 +127,7 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => void saveEdit()}
                     aria-label="Guardar cambio"
+                    title="Guardar"
                     className={`${iconButtonClass} text-accent hover:bg-dim`}
                   >
                     <PixelIcon name="check" />
@@ -134,6 +135,7 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => setEdit(null)}
                     aria-label="Cancelar edición"
+                    title="Cancelar"
                     className={`${iconButtonClass} text-text-muted hover:text-text-primary hover:bg-dim`}
                   >
                     <PixelIcon name="close" />
@@ -145,6 +147,7 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => void actions.toggleTask(item.id)}
                     aria-label={item.done ? `Desmarcar: ${item.text}` : `Marcar como hecha: ${item.text}`}
+                    title={item.done ? "Desmarcar" : "Marcar como hecha"}
                     className={`${iconButtonClass} -ml-0.5 pointer-coarse:-ml-2 hover:bg-dim`}
                   >
                     <PixelCheck checked={item.done} color={color} />
@@ -160,6 +163,7 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => setEdit({ id: item.id, text: item.text })}
                     aria-label={`Editar «${item.text}»`}
+                    title="Editar"
                     className={`${iconButtonClass} text-text-muted hover:text-text-primary hover:bg-dim`}
                   >
                     <PixelIcon name="pencil" />
@@ -167,9 +171,10 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   <button
                     onClick={() => void actions.removeTask(item.id)}
                     aria-label={`Borrar «${item.text}»`}
+                    title="Borrar"
                     className={`${iconButtonClass} text-text-muted hover:text-danger hover:bg-dim`}
                   >
-                    <PixelIcon name="close" />
+                    <PixelIcon name="trash" />
                   </button>
                 </>
               )}

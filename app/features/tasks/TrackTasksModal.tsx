@@ -1,8 +1,9 @@
 "use client";
-import { useState, KeyboardEvent } from "react";
+import { useEffect, useRef, useState, KeyboardEvent } from "react";
 import type { Track, Task } from "@/app/lib/types";
 import { DAY_ABBR, DAY_NAMES } from "@/app/features/calendar/dateLabels";
-import { isTaskTrack, repeatOf, repeatsOf } from "@/app/lib/repeats";
+import { isTaskTrack, repeatOf, repeatsOf, weekDateKeys } from "@/app/lib/repeats";
+import { getTodayLocal } from "@/app/lib/today";
 import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
@@ -12,8 +13,10 @@ import { PixelCheck } from "@/app/components/pixel/PixelCheck";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { FilesButton, TaskFiles } from "@/app/features/task-files/TaskFiles";
 import { keepsFiles } from "@/app/features/task-files/fileActions";
+import { taskDeleted } from "@/app/features/task-trash/trashStore";
 import { RepeatForm } from "./RepeatForm";
 import { RepeatSection } from "./RepeatSection";
+import { StopRepeat } from "./StopRepeat";
 import { changeRepeat, startRepeat } from "./repeatActions";
 import { describeDays } from "./repeatLabels";
 
@@ -49,8 +52,38 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
   const [editText, setEditText] = useState("");
   // The task whose days are being picked, to put it "en bucle" or to change its rule.
   const [repeating, setRepeating] = useState<{ dayIndex: number; taskId: string } | null>(null);
+  // The task whose loop is about to be stopped: the question shows under it.
+  const [stoppingLoop, setStoppingLoop] = useState<{ dayIndex: number; taskId: string } | null>(null);
   // The task whose files are open.
   const [filesFor, setFilesFor] = useState<{ dayIndex: number; taskId: string } | null>(null);
+
+  // Today, when it is in this week: the window opens with it in sight, not on Monday.
+  const todayKey = getTodayLocal().dateKey;
+  const dateKeys = weekDateKeys(weekId);
+  const todayIndex = dateKeys.indexOf(todayKey);
+  // The days behind with everything done start as one line each: they were what stood
+  // between the top of the window and today. Decided once, as the window opens: a day
+  // completed here doesn't fold under the hand.
+  const [folded, setFolded] = useState<ReadonlySet<number>>(() => {
+    const days = new Set<number>();
+    dateKeys.forEach((dateKey, dayIndex) => {
+      const tasks = cells[`${opened.id}_${weekId}_${dayIndex}`]?.items ?? [];
+      if (dateKey < todayKey && tasks.length > 0 && tasks.every((task) => task.done)) days.add(dayIndex);
+    });
+    return days;
+  });
+  const unfold = (dayIndex: number) =>
+    setFolded((days) => {
+      const next = new Set(days);
+      next.delete(dayIndex);
+      return next;
+    });
+  const todayRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Only as far as it takes to see it: what is above (the loops, the days before) stays
+    // in sight when it fits.
+    todayRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   const getTasksForDay = (dayIndex: number): Task[] => {
     const id = `${track.id}_${weekId}_${dayIndex}`;
@@ -70,9 +103,12 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
   const removeTask = async (dayIndex: number, taskId: string) => {
     try {
       const tasks = getTasksForDay(dayIndex);
-      if (keepsFiles(tasks.find((t) => t.id === taskId))) return;
+      const index = tasks.findIndex((t) => t.id === taskId);
+      const task = tasks[index];
+      if (keepsFiles(task)) return;
       const updated = tasks.filter((t) => t.id !== taskId);
       await saveTasks(track.id, dayIndex, updated);
+      if (task) taskDeleted({ trackId: track.id, weekId, dayIndex }, task, index);
     } catch {
       toast.error(SAVE_TASKS_ERROR);
     }
@@ -190,10 +226,32 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
 
           if (tasks.length === 0 && !isAdding) return null;
 
+          const isToday = dayIndex === todayIndex;
+          if (folded.has(dayIndex) && !isAdding) {
+            return (
+              <button
+                key={dayIndex}
+                type="button"
+                onClick={() => unfold(dayIndex)}
+                aria-expanded={false}
+                title="Ver las tareas de ese día"
+                data-day-folded={dayIndex}
+                className="flex w-full items-center gap-2 py-0.5 pointer-coarse:min-h-10 text-left hover:bg-dim"
+              >
+                <PixelIcon name="arrowRight" className="shrink-0 text-done" />
+                <span className="font-pixel text-base leading-5 text-text-secondary">{DAY_NAMES[dayIndex]}</span>
+                <span className="text-xs text-done tabular-nums">
+                  {tasks.length} {tasks.length === 1 ? "hecha" : "hechas"}
+                </span>
+              </button>
+            );
+          }
+
           return (
-            <div key={dayIndex}>
+            <div key={dayIndex} ref={isToday ? todayRef : undefined} data-day={dayIndex} data-today={isToday || undefined}>
               <p className="font-pixel text-base leading-5 text-accent mb-1.5">
                 {DAY_NAMES[dayIndex]}
+                {isToday && <span className="ml-2 font-sans text-xs text-text-secondary">hoy</span>}
               </p>
 
               {tasks.length > 0 && (
@@ -221,6 +279,7 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                           <button
                             onClick={saveEdit}
                             aria-label="Guardar cambio"
+                            title="Guardar"
                             className={`${iconButtonClass} text-accent hover:bg-dim`}
                           >
                             <PixelIcon name="check" />
@@ -228,6 +287,7 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                           <button
                             onClick={cancelEdit}
                             aria-label="Cancelar edición"
+                            title="Cancelar"
                             className={`${iconButtonClass} text-text-muted hover:text-text-primary hover:bg-dim`}
                           >
                             <PixelIcon name="close" />
@@ -238,6 +298,7 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                           <button
                             onClick={() => toggleTask(dayIndex, task.id)}
                             aria-label={task.done ? `Desmarcar: ${task.text}` : `Marcar como hecha: ${task.text}`}
+                            title={task.done ? "Desmarcar" : "Marcar como hecha"}
                             className={`${iconButtonClass} hover:bg-dim`}
                           >
                             <PixelCheck checked={task.done} color={track.color} />
@@ -252,7 +313,10 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                           </span>
                           {canRepeat && (
                             <button
-                              onClick={() => setRepeating(isRepeating ? null : { dayIndex, taskId: task.id })}
+                              onClick={() => {
+                                setStoppingLoop(null);
+                                setRepeating(isRepeating ? null : { dayIndex, taskId: task.id });
+                              }}
                               aria-expanded={isRepeating}
                               aria-label={
                                 rule
@@ -283,8 +347,9 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                             onClick={() => removeTask(dayIndex, task.id)}
                             className={`${iconButtonClass} text-text-muted hover:text-danger hover:bg-dim`}
                             aria-label={`Borrar «${task.text}»`}
+                            title="Borrar"
                           >
-                            <PixelIcon name="close" />
+                            <PixelIcon name="trash" />
                           </button>
                         </>
                       )}
@@ -307,7 +372,21 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                               return true;
                             }}
                             onCancel={() => setRepeating(null)}
+                            // A task that is already en bucle: the form can also stop its loop.
+                            onStop={
+                              rule
+                                ? () => {
+                                    setRepeating(null);
+                                    setStoppingLoop({ dayIndex, taskId: task.id });
+                                  }
+                                : undefined
+                            }
                           />
+                        </div>
+                      )}
+                      {rule && stoppingLoop?.dayIndex === dayIndex && stoppingLoop.taskId === task.id && (
+                        <div className="mt-1 mb-2 ml-7 pointer-coarse:ml-0">
+                          <StopRepeat trackId={track.id} rule={rule} onClose={() => setStoppingLoop(null)} />
                         </div>
                       )}
                       {showsFiles && cell && (
@@ -368,6 +447,7 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                 className="pixel-btn pixel-btn-sm pixel-btn-quiet"
               >
                 + {DAY_ABBR[dayIndex]}
+                {dayIndex === todayIndex ? " · hoy" : ""}
               </button>
             ))}
         </div>
