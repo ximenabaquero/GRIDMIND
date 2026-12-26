@@ -336,6 +336,19 @@ ninguna copia. El SQL que crea esa tabla vive en el repositorio del gym tracker,
 - Si existe y aún no hay filas de esa cuenta, en su lugar queda una nota que indica cómo sincronizar.
 - Las dos apps cortan la semana en el lunes del calendario local, así que hablan de los mismos días.
 
+**Completar un entreno marca el día en tu track de gimnasio** (`app/features/gym/gymSync.ts`; las
+reglas están en `app/lib/gymTrack.ts`):
+
+- El track es el que se llame «Gym» o «Gimnasio», si solo hay uno. Se cambia o se apaga en el
+  formulario del track, con «Marcar el día al completar un entreno» (aparece cuando el gimnasio está
+  conectado y se guarda en `TrackConfig.followsGym`).
+- Solo se marca un día que nadie ha tocado, es decir, sin fila en `cells`. Un día con tareas sigue la
+  regla de siempre (se marca al terminarlas) y uno que desmarcaste no se vuelve a marcar. Por lo
+  mismo, borrar después un entreno en el gym tracker no desmarca el día.
+- Cuentan los entrenos completados, no los que quedaron a medias. Se marcan los de esta semana y los
+  de una semana terminada justo antes de cerrar su jefe: el entreno del domingo por la noche cuenta
+  aunque abras GridMind el lunes. Una semana ya cerrada no cambia.
+
 ## Estructura
 
 ```

@@ -37,6 +37,7 @@ export interface TrackConfig {
   taskMode?: TaskModeConfig;
   sessionMode?: SessionModeConfig;
   repeats?: RepeatRule[];            // task-based tracks only
+  followsGym?: boolean;              // a workout of the gym tracker marks its day; undefined = decided by its name (app/lib/gymTrack.ts)
   image?: string;                    // the user's own picture as the icon: a small PNG as a data URL (app/lib/trackImage.ts)
 }
 
