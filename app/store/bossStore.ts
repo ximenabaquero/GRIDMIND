@@ -40,6 +40,19 @@ interface BossState {
   sync: () => Promise<void>;
 }
 
+// What has to be stored before finished weeks are settled: a settled week isn't counted
+// again. gymSync puts the workouts of their last days here.
+let beforeSettling: ((weekIds: string[]) => Promise<void>) | null = null;
+
+/** Runs `prepare` with the finished weeks about to be settled, and waits for it. If it
+ *  fails they are settled all the same. Returns how to take it away. */
+export function onBeforeSettling(prepare: (weekIds: string[]) => Promise<void>): () => void {
+  beforeSettling = prepare;
+  return () => {
+    if (beforeSettling === prepare) beforeSettling = null;
+  };
+}
+
 // The sync in flight, shared by concurrent calls.
 let inFlight: Promise<void> | null = null;
 // At most one error toast per page load, however many syncs fail.
@@ -62,6 +75,9 @@ async function loadAndBackfill(todayWeekId: string): Promise<BossResult[]> {
   });
   if (missing.length === 0) return stored;
 
+  await beforeSettling?.(missing).catch((err: unknown) => {
+    console.error("[bossStore] Failed to prepare the weeks about to be settled:", err);
+  });
   const doneCells = await getDoneCellsForWeeks(missing);
   const resolved = resolveBossWeeks(missing, tracks, doneCells, todayWeekId);
   const written = await upsertBossResults(resolved, Date.now());

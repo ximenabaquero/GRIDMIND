@@ -3,9 +3,11 @@ import { useId, useRef, useState, type ChangeEvent, type CSSProperties } from "r
 import type { Track, TrackConfig } from "@/app/lib/types";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useUIStore } from "@/app/store/uiStore";
+import { useGymStore } from "@/app/store/gymStore";
 import { toast } from "@/app/store/toastStore";
 import { isSingleGrapheme, pickSingleGrapheme } from "@/app/lib/graphemes";
 import { keepRepeats } from "@/app/lib/repeats";
+import { gymTracksOf, withGymLink } from "@/app/lib/gymTrack";
 import { MAX_ZOOM, MIN_ZOOM, imageOf, withImage } from "@/app/lib/trackImage";
 import { PictureError, UNREADABLE, iconFrom, readPicture } from "./pickImage";
 import { TrackIcon } from "@/app/components/pixel/TrackIcon";
@@ -75,7 +77,7 @@ interface TrackFormProps {
 }
 
 export function TrackForm({ existing }: TrackFormProps) {
-  const { addTrack, editTrack, removeTrack } = useTrackStore();
+  const { tracks, addTrack, editTrack, removeTrack } = useTrackStore();
   const { closeModal } = useUIStore();
   const id = useId();
 
@@ -97,6 +99,16 @@ export function TrackForm({ existing }: TrackFormProps) {
   const [imageError, setImageError] = useState<string | null>(null);
   const shownImage = imageChosen ? image : undefined;
   const [weeklyTarget, setWeeklyTarget] = useState(existing?.weeklyTarget ?? 5);
+  // Whether a workout of the gym tracker marks this track: what the user chose or, until
+  // they do, what the name says (app/lib/gymTrack.ts), which may change as it is typed.
+  const [followsGym, setFollowsGym] = useState(existing?.config.followsGym);
+  const gymConnected = useGymStore((s) => s.status === "ready");
+  const draft = {
+    id: existing?.id ?? "",
+    name,
+    config: withGymLink(existing?.config ?? TRACK_PRESETS[preset].config, followsGym),
+  };
+  const marksGym = gymTracksOf([...tracks.filter((t) => t.id !== existing?.id), draft]).includes(draft);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // A request in flight: the actions are disabled so a double click doesn't
   // send it twice. On error the form stays open, with what was typed.
@@ -216,12 +228,15 @@ export function TrackForm({ existing }: TrackFormProps) {
       weeklyTarget,
       // The tasks "en bucle" aren't edited here, and may have changed since the form opened.
       // The picture is the form's: the one chosen, or none when an emoji took its place.
-      config: withImage(
-        keepRepeats(
-          buildConfig(),
-          useTrackStore.getState().tracks.find((t) => t.id === existing?.id)?.config ?? existing?.config
+      config: withGymLink(
+        withImage(
+          keepRepeats(
+            buildConfig(),
+            useTrackStore.getState().tracks.find((t) => t.id === existing?.id)?.config ?? existing?.config
+          ),
+          shownImage
         ),
-        shownImage
+        followsGym
       ),
     };
     setBusy(true);
@@ -438,6 +453,25 @@ export function TrackForm({ existing }: TrackFormProps) {
           style={{ "--range-color": color } as CSSProperties}
         />
       </div>
+
+      {/* The gym's track. Only once the gym tracker is connected, or to undo that choice. */}
+      {(gymConnected || followsGym !== undefined) && (
+        <div className="pixel-box pixel-box-panel flex flex-col gap-1 p-3">
+          <label className={checkLabelClass}>
+            <input
+              type="checkbox"
+              checked={marksGym}
+              onChange={(e) => setFollowsGym(e.target.checked)}
+              aria-describedby={`${id}-gym`}
+              className="pixel-checkbox"
+            />
+            <span className="text-xs text-accent-soft">Marcar el día al completar un entreno</span>
+          </label>
+          <p id={`${id}-gym`} className="text-xs leading-4 text-text-secondary">
+            Lo hace tu app de gimnasio. Los días con tareas y los que desmarques se quedan como están.
+          </p>
+        </div>
+      )}
 
       {/* Advanced task-based config */}
       {preset === "task-gym" && (
