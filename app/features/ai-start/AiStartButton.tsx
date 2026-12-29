@@ -14,15 +14,15 @@ interface AiStartButtonProps {
   /** That day of its track, as this list knows it: what the user leaves in the window is
    *  kept there, inside the task. */
   cell: Cell;
-  /** For a list that keeps its own copy of the day: what the task keeps now. */
-  onSaved?: (itemId: string, notes: TaskAiNotes | null) => void;
+  /** For a list that keeps its own copy of the day: what the task keeps from now on. */
+  onKeep?: (itemId: string, notes: TaskAiNotes | null) => void;
   /** The size and shape of the buttons it stands among. */
   className: string;
 }
 
 /** "Empezar con IA", among the actions of a task. Only in a track that asked for the help,
  *  and only while the task is to be done: there is nothing to start in one that is. */
-export function AiStartButton({ track, item, dateKey, dayItems, cell, onSaved, className }: AiStartButtonProps) {
+export function AiStartButton({ track, item, dateKey, dayItems, cell, onKeep, className }: AiStartButtonProps) {
   if (!hasAiAssist(track) || item.done) return null;
   return (
     <button
@@ -30,7 +30,7 @@ export function AiStartButton({ track, item, dateKey, dayItems, cell, onSaved, c
       onClick={() =>
         useAiStart
           .getState()
-          .start({ track, item, dateKey, others: dayItems.filter((other) => other.id !== item.id), cell, onSaved })
+          .start({ track, item, dateKey, others: dayItems.filter((other) => other.id !== item.id), cell, onKeep })
       }
       aria-label={`Empezar «${item.text}» con IA`}
       title="Empezar con IA"

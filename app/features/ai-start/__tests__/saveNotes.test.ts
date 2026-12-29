@@ -6,7 +6,7 @@ const { editTasks, dayNow } = vi.hoisted(() => ({ editTasks: vi.fn(), dayNow: vi
 vi.mock("@/app/store/gridStore", () => ({ useGridStore: { getState: () => ({ editTasks }) } }));
 vi.mock("@/app/features/task-files/fileActions", () => ({ dayNow }));
 
-import { SAVE_DELAY, createNotesSaver, saveAiNotes, type SaveState } from "@/app/features/ai-start/saveNotes";
+import { SAVE_DELAY, createNotesSaver, notesSaveOf, saveAiNotes, type SaveState } from "@/app/features/ai-start/saveNotes";
 
 const cell: Cell = {
   id: "uni_2026-W51_2",
@@ -122,6 +122,71 @@ describe("saveAiNotes: what a task keeps of its «Empezar con IA»", () => {
     editTasks.mockRejectedValue(new Error("sin conexión"));
     await expect(saveAiNotes(cell, "1", { minutes: 15 })).rejects.toThrow("sin conexión");
   });
+
+  it("says when the write is on its way, before it is stored", async () => {
+    let store: (day: Cell) => void = () => {};
+    editTasks.mockImplementation(() => new Promise<Cell>((resolve) => (store = resolve)));
+    const onWay = vi.fn();
+    const saving = saveAiNotes(cell, "1", { minutes: 15 }, onWay);
+    await vi.waitFor(() => expect(editTasks).toHaveBeenCalledTimes(1));
+    // Still to be stored, and already told.
+    expect(onWay).toHaveBeenCalledTimes(1);
+    store({ ...cell });
+    await expect(saving).resolves.toBe(true);
+    expect(onWay).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing of a write that never left", async () => {
+    const onWay = vi.fn();
+    dayNow.mockResolvedValue({ ...cell, items: [cell.items![1]] });
+    await expect(saveAiNotes(cell, "1", { minutes: 15 }, onWay)).resolves.toBe(false);
+    dayNow.mockRejectedValue(new Error("sin conexión"));
+    await expect(saveAiNotes(cell, "1", { minutes: 15 }, onWay)).rejects.toThrow("sin conexión");
+    expect(onWay).not.toHaveBeenCalled();
+  });
+});
+
+// The calendar's day window keeps its own copy of the day and sends it whole with every
+// change: it has to hold the notes from the moment they are on their way, or a change made
+// there before they are stored would send the list without them.
+describe("notesSaveOf: the list a window was opened from", () => {
+  const BEFORE: TaskAiNotes = { minutes: 5 };
+  const NOW: TaskAiNotes = { minutes: 30, outcome: "Un borrador" };
+
+  it("gets the notes as soon as they are on their way, not when they are stored", async () => {
+    let store: (day: Cell) => void = () => {};
+    editTasks.mockImplementation(() => new Promise<Cell>((resolve) => (store = resolve)));
+    const onKeep = vi.fn();
+    const saving = notesSaveOf({ cell, item: cell.items![0], onKeep })(NOW, BEFORE);
+    await vi.waitFor(() => expect(onKeep).toHaveBeenCalledTimes(1));
+    expect(onKeep).toHaveBeenCalledWith("1", NOW);
+    store({ ...cell });
+    await expect(saving).resolves.toBe(true);
+    expect(onKeep).toHaveBeenCalledTimes(1);
+  });
+
+  it("gets back what the task kept before when they can't be stored", async () => {
+    editTasks.mockRejectedValue(new Error("sin conexión"));
+    const onKeep = vi.fn();
+    await expect(notesSaveOf({ cell, item: cell.items![0], onKeep })(NOW, BEFORE)).rejects.toThrow("sin conexión");
+    expect(onKeep.mock.calls).toEqual([
+      ["1", NOW],
+      ["1", BEFORE],
+    ]);
+  });
+
+  it("is told nothing when the task has left its day: nothing was written", async () => {
+    dayNow.mockResolvedValue({ ...cell, items: [cell.items![1]] });
+    const onKeep = vi.fn();
+    await expect(notesSaveOf({ cell, item: cell.items![0], onKeep })(NOW, BEFORE)).resolves.toBe(false);
+    expect(onKeep).not.toHaveBeenCalled();
+  });
+
+  it("a list that reads the day from the app needs none of it", async () => {
+    await expect(notesSaveOf({ cell, item: cell.items![0] })(NOW, BEFORE)).resolves.toBe(true);
+    editTasks.mockRejectedValue(new Error("sin conexión"));
+    await expect(notesSaveOf({ cell, item: cell.items![0] })(NOW, BEFORE)).rejects.toThrow("sin conexión");
+  });
 });
 
 describe("createNotesSaver: saving by itself while the window is open", () => {
@@ -129,7 +194,8 @@ describe("createNotesSaver: saving by itself while the window is open", () => {
   const KEPT = json(null);
   let saved: (TaskAiNotes | null)[];
   let states: SaveState[];
-  let save: ReturnType<typeof vi.fn<(notes: TaskAiNotes | null) => Promise<boolean>>>;
+  type Save = (notes: TaskAiNotes | null, before: TaskAiNotes | null) => Promise<boolean>;
+  let save: ReturnType<typeof vi.fn<Save>>;
   const saver = (kept = KEPT) => createNotesSaver(save, kept, (state) => states.push(state));
 
   beforeEach(() => {
@@ -137,7 +203,7 @@ describe("createNotesSaver: saving by itself while the window is open", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     saved = [];
     states = [];
-    save = vi.fn(async (notes: TaskAiNotes | null) => {
+    save = vi.fn<Save>(async (notes) => {
       saved.push(notes);
       return true;
     });
@@ -238,6 +304,23 @@ describe("createNotesSaver: saving by itself while the window is open", () => {
     await notes.flush();
     expect(saved).toEqual([{ minutes: 15 }]);
     expect(states).toEqual(["saving", "error", "saving", "saved"]);
+  });
+
+  it("each save is told what the task kept before it: the last that was stored", async () => {
+    save.mockRejectedValueOnce(new Error("sin conexión"));
+    const notes = saver(json({ minutes: 5 }));
+    // The one that fails changes nothing of what the task keeps.
+    notes.schedule(json({ minutes: 15 }));
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY);
+    notes.schedule(json({ minutes: 30 }));
+    await notes.flush();
+    notes.schedule(json(null));
+    await notes.flush();
+    expect(save.mock.calls).toEqual([
+      [{ minutes: 15 }, { minutes: 5 }],
+      [{ minutes: 30 }, { minutes: 5 }],
+      [null, { minutes: 30 }],
+    ]);
   });
 
   it("a task that is no longer in its day isn't said to be saved, nor tried again", async () => {

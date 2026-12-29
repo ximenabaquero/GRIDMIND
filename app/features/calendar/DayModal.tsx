@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useMemo, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { Modal } from "@/app/components/Modal";
 import { useTrackStore } from "@/app/store/trackStore";
 import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
@@ -221,9 +222,13 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                           items: tasksByTrack[track.id] ?? [],
                         }}
                         // This window sends its own copy of the day with every change: it has
-                        // to carry what the task keeps now, or the next save would drop it.
-                        onSaved={(itemId, notes) =>
-                          setTasksByTrack((prev) => ({ ...prev, [track.id]: withAiNotes(prev[track.id] ?? [], itemId, notes) }))
+                        // to carry what the task keeps from the moment its save is on its way,
+                        // or a change made here before it is stored would send the list
+                        // without it. At once (flushSync): the next click reads this list.
+                        onKeep={(itemId, notes) =>
+                          flushSync(() =>
+                            setTasksByTrack((prev) => ({ ...prev, [track.id]: withAiNotes(prev[track.id] ?? [], itemId, notes) }))
+                          )
                         }
                         className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center"
                       />

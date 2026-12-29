@@ -14,8 +14,9 @@ export interface AiStartTask {
    *  leaves in the window is kept, inside the task. */
   cell: Cell;
   /** For a list that keeps its own copy of the day (the calendar's): what the task keeps
-   *  now, so its next save carries it. */
-  onSaved?: (itemId: string, notes: TaskAiNotes | null) => void;
+   *  from now on, so its next save carries it. Told as soon as the notes are on their way,
+   *  and again with what the task kept before if they couldn't be stored (saveNotes.ts). */
+  onKeep?: (itemId: string, notes: TaskAiNotes | null) => void;
 }
 
 interface AiStartState {

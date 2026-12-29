@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_FILES_PER_TASK, MAX_FILE_BYTES, filesOf } from "@/app/lib/taskFiles";
 import type { Cell, Item, TaskFile } from "@/app/lib/types";
-import { attachFile, keepsFiles, openFile, removeFile } from "@/app/features/task-files/fileActions";
+import { attachFile, dayNow, keepsFiles, openFile, removeFile } from "@/app/features/task-files/fileActions";
 import {
   TaskFilesError,
   requestDelete,
@@ -11,10 +11,20 @@ import {
 } from "@/app/features/task-files/requestTaskFiles";
 import { endUpload, startUpload, uploadKey, uploadsOf } from "@/app/features/task-files/uploads";
 
-const store = vi.hoisted(() => ({ editTasks: vi.fn(), cells: {} as Record<string, unknown> }));
+const store = vi.hoisted(() => ({
+  editTasks: vi.fn(),
+  cells: {} as Record<string, unknown>,
+  /** The days with a change still on its way, over the rows just read. */
+  unsaved: [] as unknown[],
+  unsavedAskedWith: [] as unknown[][],
+}));
 vi.mock("@/app/store/gridStore", () => ({
   useGridStore: { getState: () => store },
   getNewestCell: (id: string) => store.cells[id],
+  getUnsavedCells: (...asked: unknown[]) => {
+    store.unsavedAskedWith.push(asked);
+    return store.unsaved;
+  },
 }));
 const readStoredCells = vi.hoisted(() => vi.fn());
 vi.mock("@/app/features/scanner/storedCells", () => ({ readStoredCells }));
@@ -72,6 +82,48 @@ describe("the files of a task", () => {
     const mocks = [store.editTasks, toasts.error, toasts.success, readStoredCells, requestUpload, sendToStorage, requestOpen, requestDelete];
     for (const mock of mocks) vi.mocked(mock).mockReset();
     order.length = 0;
+    store.unsaved = [];
+    store.unsavedAskedWith = [];
+  });
+
+  describe("dayNow: the day a change is written over", () => {
+    it("is the one the app has, without reading anything", async () => {
+      expect(await dayNow(cell)).toBe(cell);
+      expect(readStoredCells).not.toHaveBeenCalled();
+    });
+
+    it("is the stored one when the app doesn't hold it, or none when there is no such day", async () => {
+      store.cells = {};
+      const fresh: Cell = { ...cell, items: [other] };
+      readStoredCells.mockResolvedValue(new Map([[cell.id, fresh]]));
+      expect(await dayNow(cell)).toBe(fresh);
+      readStoredCells.mockResolvedValue(new Map());
+      expect(await dayNow(cell)).toBeNull();
+    });
+
+    // The calendar's day window saves days the grid doesn't hold: the store shows none of
+    // such a change until it is stored. One made while the day was being read isn't in the
+    // rows either, and writing the day from them would undo it.
+    it("has the change of that day that was still on its way when it was read", async () => {
+      store.cells = {};
+      const read: Cell = { ...cell, items: [task] };
+      const added: Item = { id: "t3", text: "Añadida mientras se leía", done: false };
+      const onItsWay: Cell = { ...read, items: [task, added] };
+      const otherDay: Cell = { ...cell, id: "uni_2026-W52_4", dayIndex: 4, items: [other] };
+      readStoredCells.mockResolvedValue(new Map([[cell.id, read], [otherDay.id, otherDay]]));
+      store.unsaved = [{ ...otherDay, items: [] }, onItsWay];
+      expect(await dayNow(cell)).toBe(onItsWay);
+      // Asked with every row of the week that was read, and for that week alone.
+      expect(store.unsavedAskedWith).toEqual([[[read, otherDay], new Set([cell.weekId])]]);
+    });
+
+    it("a day that only exists as a change on its way is that change", async () => {
+      store.cells = {};
+      const firstTask: Cell = { ...cell, items: [task] };
+      readStoredCells.mockResolvedValue(new Map());
+      store.unsaved = [firstTask];
+      expect(await dayNow(cell)).toBe(firstTask);
+    });
   });
 
   describe("attachFile", () => {

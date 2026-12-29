@@ -1,4 +1,4 @@
-import type { Cell, TaskAiNotes } from "@/app/lib/types";
+import type { Cell, Item, TaskAiNotes } from "@/app/lib/types";
 import { withAiNotes } from "@/app/lib/aiAssist";
 import { repeatOf } from "@/app/lib/repeats";
 import { getTodayLocal } from "@/app/lib/today";
@@ -12,8 +12,14 @@ export const SAVE_NOTES_ERROR = "No se pudo guardar lo que dejaste en «Empezar 
 
 /** Keeps `notes` in the task `itemId` of the day `cell` (null: it keeps nothing). The day is
  *  taken as it is now, never as it was when the window opened: a save stores its whole
- *  list. Resolves to whether they were kept: not when the task has left that day meanwhile. */
-export async function saveAiNotes(cell: Cell, itemId: string, notes: TaskAiNotes | null): Promise<boolean> {
+ *  list. Resolves to whether they were kept: not when the task has left that day meanwhile.
+ *  `onWay` is called once the write is on its way, before it is stored (see notesSaveOf). */
+export async function saveAiNotes(
+  cell: Cell,
+  itemId: string,
+  notes: TaskAiNotes | null,
+  onWay?: () => void
+): Promise<boolean> {
   const has = (day: Cell | null) => !!day?.items?.some((item) => item.id === itemId);
   let day = await dayNow(cell);
   // A task en bucle of a day to come is only shown until the first change of its day, which
@@ -21,8 +27,33 @@ export async function saveAiNotes(cell: Cell, itemId: string, notes: TaskAiNotes
   // window was opened from is the one to store.
   if (!has(day) && has(cell) && isOnlyShown(itemId)) day = cell;
   if (!day || !has(day)) return false;
-  const saved = await useGridStore.getState().editTasks(day, (items) => withAiNotes(items, itemId, notes));
-  return has(saved);
+  const saving = useGridStore.getState().editTasks(day, (items) => withAiNotes(items, itemId, notes));
+  onWay?.();
+  return has(await saving);
+}
+
+/** The task a window of "Empezar con IA" saves into, and the list it was opened from. */
+interface NotesTarget {
+  cell: Cell;
+  item: Pick<Item, "id">;
+  onKeep?: (itemId: string, notes: TaskAiNotes | null) => void;
+}
+
+/** What the window of `task` saves with (createNotesSaver). A list that keeps its own copy of
+ *  the day (the calendar's day window) sends that copy whole with its next change, so it
+ *  gets the notes (`onKeep`) as soon as they are on their way, not when they are stored: a
+ *  change made there in between would send the list without them, and erase them. If they
+ *  can't be stored, it gets back what the task kept `before`. Rejects when they couldn't. */
+export function notesSaveOf(task: NotesTarget) {
+  return async (notes: TaskAiNotes | null, before: TaskAiNotes | null): Promise<boolean> => {
+    const { cell, item, onKeep } = task;
+    try {
+      return await saveAiNotes(cell, item.id, notes, () => onKeep?.(item.id, notes));
+    } catch (err) {
+      onKeep?.(item.id, before);
+      throw err;
+    }
+  };
 }
 
 /** Whether a task can be on screen without being stored yet: one en bucle, of a day to come. */
@@ -37,11 +68,12 @@ export const SAVE_DELAY = 800;
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
 /** Saves the notes of a window by itself: a while after the last change, and at once when
- *  the window closes (`flush`). `save` gets them as they are to be kept; `kept` is what the
- *  task keeps when the window opens, as JSON, so opening and closing it writes nothing.
+ *  the window closes (`flush`). `save` gets them as they are to be kept, and what the task
+ *  kept before them; `kept` is what the task keeps when the window opens, as JSON, so
+ *  opening and closing it writes nothing.
  *  One save at a time: a change made while one is on its way is saved right after it. */
 export function createNotesSaver(
-  save: (notes: TaskAiNotes | null) => Promise<boolean>,
+  save: (notes: TaskAiNotes | null, before: TaskAiNotes | null) => Promise<boolean>,
   kept: string,
   onState: (state: SaveState) => void = () => {},
   delay: number = SAVE_DELAY
@@ -56,7 +88,7 @@ export function createNotesSaver(
       const text = wanted;
       onState("saving");
       try {
-        const done = await save(JSON.parse(text) as TaskAiNotes | null);
+        const done = await save(JSON.parse(text) as TaskAiNotes | null, JSON.parse(stored) as TaskAiNotes | null);
         stored = text;
         onState(done ? "saved" : "idle");
       } catch (err) {

@@ -1,6 +1,6 @@
 import { MAX_FILES_PER_TASK, TOO_MANY_ERROR, checkFile, filesOf, withFile, withoutFile } from "@/app/lib/taskFiles";
 import type { Cell, Item, TaskFile } from "@/app/lib/types";
-import { getNewestCell, useGridStore } from "@/app/store/gridStore";
+import { getNewestCell, getUnsavedCells, useGridStore } from "@/app/store/gridStore";
 import { toast } from "@/app/store/toastStore";
 import { TaskFilesError, UPLOAD_ERROR, requestDelete, requestOpen, requestUpload, sendToStorage } from "./requestTaskFiles";
 import { endUpload, startUpload, uploadKey, uploadsOf } from "./uploads";
@@ -53,7 +53,12 @@ export async function dayNow(cell: Cell): Promise<Cell | null> {
   if (known) return known;
   // Only brought in when it is needed: the box of a task doesn't read the database by itself.
   const { readStoredCells } = await import("@/app/features/scanner/storedCells");
-  return (await readStoredCells([cell.weekId])).get(cell.id) ?? null;
+  const rows = await readStoredCells([cell.weekId]);
+  // A change of that day made while it was being read isn't in the rows, and the store shows
+  // none of a day it hasn't loaded until it is stored (the calendar's day window saves such
+  // days). Whoever writes the day from these rows would undo it: it is laid over them.
+  const changed = getUnsavedCells([...rows.values()], new Set([cell.weekId])).find((day) => day.id === cell.id);
+  return changed ?? rows.get(cell.id) ?? null;
 }
 
 async function upload(cell: Cell, item: Item, picked: File): Promise<boolean> {
