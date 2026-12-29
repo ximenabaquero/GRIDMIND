@@ -10,6 +10,9 @@ import { MAX_ZOOM, MIN_ZOOM, imageOf, withImage } from "@/app/lib/trackImage";
 import { PictureError, UNREADABLE, iconFrom, readPicture } from "./pickImage";
 import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { withAiAssist } from "@/app/lib/aiAssist";
+import { AiAssistFields, aiDraftOf } from "@/app/features/ai-start/AiAssistFields";
+import { ModalFooter } from "@/app/components/Modal";
 
 const PRESET_COLORS = [
   { hex: "#8B5CF6", name: "morado" },
@@ -129,7 +132,11 @@ export function TrackForm({ existing }: TrackFormProps) {
     existing?.config.reflectionFields.hasNotes ?? false
   );
 
-  const buildConfig = (): TrackConfig => {
+  // Help with AI for its tasks ("Empezar con IA"), and what the track is for: it goes in
+  // the prompts.
+  const [ai, setAi] = useState(() => aiDraftOf(existing));
+
+  const buildTypeConfig = (): TrackConfig => {
     // Editing without switching type: start from the saved config and only
     // layer the form's fields on top, so whatever the form doesn't expose
     // (hasNotes, hasRating, hasMetric, reflectionLevel, timer, minimum…)
@@ -169,6 +176,10 @@ export function TrackForm({ existing }: TrackFormProps) {
 
     return { ...baseConfig };
   };
+
+  // The help with AI is for the tasks of a track: one of sessions has none to start.
+  const buildConfig = (): TrackConfig =>
+    preset === "session-guitar" ? buildTypeConfig() : withAiAssist(buildTypeConfig(), ai.on, ai);
 
   // The icon must be a single grapheme. The input below always keeps one, but
   // an icon saved before (cut by the old maxLength) may not be.
@@ -507,48 +518,52 @@ export function TrackForm({ existing }: TrackFormProps) {
         </div>
       )}
 
-      {/* Actions. They stay at the bottom of the modal, which scrolls when the window is short,
-          so the main one is always at hand (the negative offsets cover the padding of the modal's
-          scroll area, as in the scanner). They wrap: with a long track name, the archive question
-          takes its own row. */}
-      <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap items-center gap-3 border-t-2 border-border bg-black px-3 pt-3 pb-4">
-        <button
-          onClick={handleSave}
-          disabled={!name.trim() || !iconValid || busy || reading}
-          className="pixel-btn pixel-btn-primary pixel-brackets flex-[2_1_auto]"
-        >
-          {existing ? "Guardar cambios" : "Agregar track"}
-        </button>
-        {existing && (
-          confirmDelete ? (
-            <div className="flex flex-wrap items-center gap-3 flex-[1_1_100%]">
-              <span className="text-xs text-text-secondary flex-1 min-w-[8rem] break-words">¿Archivar «{existing.name}»?</span>
+      {/* Help with AI. Only for a track with tasks: they are what it helps to start. */}
+      {preset !== "session-guitar" && <AiAssistFields value={ai} onChange={setAi} />}
+
+      {/* Actions. They stay at the foot of the modal, under what scrolls when the window is
+          short, so the main one is always at hand and no field ends up behind them. They wrap:
+          with a long track name, the archive question takes its own row. */}
+      <ModalFooter>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={handleSave}
+            disabled={!name.trim() || !iconValid || busy || reading}
+            className="pixel-btn pixel-btn-primary pixel-brackets flex-[2_1_auto]"
+          >
+            {existing ? "Guardar cambios" : "Agregar track"}
+          </button>
+          {existing && (
+            confirmDelete ? (
+              <div className="flex flex-wrap items-center gap-3 flex-[1_1_100%]">
+                <span className="text-xs text-text-secondary flex-1 min-w-[8rem] break-words">¿Archivar «{existing.name}»?</span>
+                <button
+                  onClick={handleDelete}
+                  disabled={busy}
+                  className="pixel-btn pixel-btn-danger pixel-brackets"
+                >
+                  Sí
+                </button>
+                <button
+                  onClick={() => setConfirmDelete(false)}
+                  disabled={busy}
+                  className="pixel-btn pixel-btn-quiet pixel-brackets"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
               <button
-                onClick={handleDelete}
+                onClick={() => setConfirmDelete(true)}
                 disabled={busy}
-                className="pixel-btn pixel-btn-danger pixel-brackets"
+                className="pixel-btn pixel-btn-danger pixel-brackets flex-[1_1_auto]"
               >
-                Sí
+                Archivar
               </button>
-              <button
-                onClick={() => setConfirmDelete(false)}
-                disabled={busy}
-                className="pixel-btn pixel-btn-quiet pixel-brackets"
-              >
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              disabled={busy}
-              className="pixel-btn pixel-btn-danger pixel-brackets flex-[1_1_auto]"
-            >
-              Archivar
-            </button>
-          )
-        )}
-      </div>
+            )
+          )}
+        </div>
+      </ModalFooter>
     </div>
   );
 }

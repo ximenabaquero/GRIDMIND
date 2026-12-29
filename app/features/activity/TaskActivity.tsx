@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Cell, Track, TrackConfig } from "@/app/lib/types";
 import { isFutureDay } from "@/app/lib/today";
+import { weekDateKeys } from "@/app/lib/repeats";
 import { useUIStore } from "@/app/store/uiStore";
 import { useGridStore } from "@/app/store/gridStore";
 import { describeTaskDay, hasReflectStep } from "./activityLogic";
@@ -56,6 +57,7 @@ export function TaskActivity({ track, config, cell }: { track: Track; config: Tr
       />
       <TaskCapture
         items={items}
+        day={{ track, dateKey: weekDateKeys(day.weekId)[day.dayIndex], cell: day }}
         color={track.color}
         unsaved={unsaved}
         onTakeUnsaved={(id) => dropTask(cell.id, id)}

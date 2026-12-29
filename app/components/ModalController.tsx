@@ -8,6 +8,7 @@ import { TrackForm } from "@/app/features/tracks/TrackForm";
 import { TrackTasksModal } from "@/app/features/tasks/TrackTasksModal";
 import { BossResultModal } from "@/app/features/boss/BossResultModal";
 import { ScanTasksModal } from "@/app/features/scanner/ScanTasksModal";
+import { AiStartModal } from "@/app/features/ai-start/AiStartModal";
 
 export function ModalController() {
   const { modal, closeModal, requestCloseModal } = useUIStore();
@@ -75,6 +76,9 @@ export function ModalController() {
       >
         {modal?.kind === "scanTasks" && <ScanTasksModal />}
       </Modal>
+
+      {/* "Empezar con IA": opened from any list of tasks, over whichever modal has it. */}
+      <AiStartModal />
     </>
   );
 }

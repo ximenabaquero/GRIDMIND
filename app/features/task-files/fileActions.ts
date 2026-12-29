@@ -48,7 +48,7 @@ export async function attachFile(cell: Cell, item: Item, picked: File): Promise<
 
 /** The day of `cell` as it is now: the one the app has, or the stored one once the grid has
  *  moved to another week. Null when there is no such day. */
-async function dayNow(cell: Cell): Promise<Cell | null> {
+export async function dayNow(cell: Cell): Promise<Cell | null> {
   const known = getNewestCell(cell.id);
   if (known) return known;
   // Only brought in when it is needed: the box of a task doesn't read the database by itself.
