@@ -80,8 +80,8 @@ export function createCellWrites(show: (id: string, cell: Cell | null, saving: b
           continue;
         }
         refresh(id, entry);
-        // The newest first: a caller that undoes its own copy step by step (DayModal) ends
-        // with the oldest one, which is the stored one.
+        // The newest first: a caller that undoes a copy of its own step by step ends with
+        // the oldest one, which is the stored one.
         for (const caller of write.callers.reverse()) caller.reject(error);
       }
     }

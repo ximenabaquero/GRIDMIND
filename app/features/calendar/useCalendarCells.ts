@@ -84,7 +84,10 @@ function buildDayMaps(cells: Iterable<Cell>, tracks: Track[]): { dayTaskMap: Day
   return { dayTaskMap: taskMap, dayStatusMap: statusMap };
 }
 
-/** The tasks and done tracks of each day of a month.
+const NO_CELLS: Readonly<Record<string, Cell>> = {};
+
+/** The tasks and done tracks of each day of a month, and the cells they come from (`cells`,
+ *  by id, as the month shows them: what DayModal reads a day from).
  *
  *  One query per month shown (the cells of its weeks). Saves don't query it
  *  again: DayModal and the grid both save through gridStore, and the cells that
@@ -152,15 +155,15 @@ export function useCalendarCells(year: number, month: number) {
   );
 
   const todayKey = getTodayLocal().dateKey;
-  const { dayTaskMap, dayStatusMap } = useMemo(() => {
-    if (!monthCells) return buildDayMaps([], tracks);
+  const { cells, dayTaskMap, dayStatusMap } = useMemo(() => {
+    if (!monthCells) return { cells: NO_CELLS, ...buildDayMaps([], tracks) };
     // The days to come show their tasks "en bucle", which aren't stored yet: a day is
-    // with its first change, and DayModal saves the list it was given (app/lib/repeats.ts).
+    // with its first change, which DayModal makes to the list shown here (dayEdits.ts).
     const cells = projectCells(monthCells.cells, tracks, monthCells.weekIds, todayKey);
-    return buildDayMaps(Object.values(cells), tracks);
+    return { cells, ...buildDayMaps(Object.values(cells), tracks) };
   }, [monthCells, tracks, todayKey]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { dayTaskMap, dayStatusMap, ...status, retry };
+  return { cells, dayTaskMap, dayStatusMap, ...status, retry };
 }

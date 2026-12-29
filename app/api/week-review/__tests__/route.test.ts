@@ -81,7 +81,11 @@ describe("POST /api/week-review", () => {
     vi.stubEnv("ANTHROPIC_MODEL", undefined);
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "error").mockImplementation(logged);
-    getUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "yo@example.com");
+    getUser.mockResolvedValue({
+      data: { user: { id: "user-1", email: "yo@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" } },
+      error: null,
+    });
   });
 
   afterEach(() => {
@@ -119,6 +123,14 @@ describe("POST /api/week-review", () => {
       await expectError(await send(), 503, /No se pudo comprobar tu sesión/);
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  it("is only for the accounts ANTHROPIC_ALLOWED_EMAILS names: nobody else gets to Claude", async () => {
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "otra@example.com");
+    await expectError(await send(), 403, /no tiene permiso/);
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "");
+    await expectError(await send(), 503, /ANTHROPIC_ALLOWED_EMAILS/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   describe("request", () => {
@@ -175,16 +187,16 @@ describe("POST /api/week-review", () => {
       const sent = sentToClaude();
       expect(sent.url).toBe("https://api.anthropic.com/v1/messages");
       expect(sent.headers["x-api-key"]).toBe(KEY);
-      expect(sent.body.model).toBe("claude-haiku-4-5-20251001");
+      expect(sent.body.model).toBe("claude-haiku-5-5");
       expect(sent.body.max_tokens).toBe(REVIEW_MAX_TOKENS);
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it("uses the model of ANTHROPIC_MODEL when it is set", async () => {
-      vi.stubEnv("ANTHROPIC_MODEL", "claude-haiku-5-5");
+      vi.stubEnv("ANTHROPIC_MODEL", "claude-sonnet-5-6");
       fetchMock.mockResolvedValue(claudeAnswer(JSON.stringify(review)));
       await send();
-      expect(sentToClaude().body.model).toBe("claude-haiku-5-5");
+      expect(sentToClaude().body.model).toBe("claude-sonnet-5-6");
     });
 
     it("sends only the week's numbers and the track names, never extra fields of the request", async () => {

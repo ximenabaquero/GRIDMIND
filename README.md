@@ -65,7 +65,8 @@ Rellena `.env.local` con los datos de tu proyecto (panel de Supabase → *Projec
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto, `https://<ref>.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública del proyecto: la *publishable* (`sb_publishable_…`) o la *anon* legacy |
 | `ANTHROPIC_API_KEY` | Opcional. Clave de la API de Claude ([Claude Console](https://platform.claude.com/)) para escanear tareas desde fotos, para «Ordenar día con Claude» y para el informe semanal del jefe |
-| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que usan esas funciones; por defecto, `claude-haiku-4-5-20251001` |
+| `ANTHROPIC_MODEL` | Opcional. Modelo de Claude que usan esas funciones; por defecto, `claude-haiku-5-5` |
+| `ANTHROPIC_ALLOWED_EMAILS` | Necesaria para esas funciones. Correos, separados por comas, de las cuentas que pueden usarlas (o `*` para todas). Vacía, nadie puede: cada llamada a Claude la paga quien publica la app |
 | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, y `S3_ENDPOINT` (Cloudflare R2) o `S3_REGION` (AWS S3) | Opcionales. El bucket privado donde se guardan los archivos adjuntos a las tareas, y una clave que solo puede usar ese bucket |
 | `S3_ALLOWED_EMAILS` | Necesaria para los archivos. Correos, separados por comas, de las cuentas que pueden guardarlos. Vacía, nadie puede |
 

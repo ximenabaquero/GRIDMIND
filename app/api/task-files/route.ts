@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { isRecord } from "@/app/features/scanner/scanPayload";
+import { NO_SESSION_ERROR, accountsIn, isListed, readCaller } from "@/app/lib/server/caller";
+import type { Caller } from "@/app/lib/server/caller";
 import { readS3Config, signedLink } from "@/app/lib/server/s3";
 import type { S3Config } from "@/app/lib/server/s3";
 import { checkFile, cleanName, extensionOf, isUserId, keyFor, ownsKey, showsInline, typeOfName } from "@/app/lib/taskFiles";
@@ -27,8 +28,6 @@ const OPEN_SECONDS = 300;
 const DELETE_SECONDS = 60;
 const DELETE_TIMEOUT_MS = 8_000;
 
-const NO_SESSION_ERROR = "Tu sesión no es válida. Vuelve a iniciar sesión.";
-const SESSION_CHECK_ERROR = "No se pudo comprobar tu sesión. Inténtalo de nuevo.";
 const BAD_REQUEST_ERROR = "La solicitud no es válida.";
 const NO_STORAGE_ERROR = "Los archivos aún no están configurados: falta conectar el bucket en el servidor.";
 const BAD_STORAGE_ERROR = "Los archivos no están bien configurados en el servidor: revisa el bucket, su dirección o región y sus claves.";
@@ -49,55 +48,16 @@ function answer(body: object): Response {
   return Response.json(body, { headers: NO_STORE });
 }
 
-interface Caller {
-  id: string;
-  /** In lower case; null when the account has none that was confirmed. */
-  email: string | null;
-}
-
 /** The signed-in user who sent the request, or the error answer. */
-async function readCaller(request: Request): Promise<Caller | Response> {
-  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  if (!token) return fail(401, NO_SESSION_ERROR);
-  try {
-    const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
-    const { data, error } = await supabase.auth.getUser(token);
-    if (data.user) {
-      // The id becomes a folder of the bucket: nothing but a plain id may get there.
-      if (!isUserId(data.user.id)) {
-        console.error("[task-files] The user's id doesn't look like one");
-        return fail(401, NO_SESSION_ERROR);
-      }
-      const confirmed = data.user.email_confirmed_at ? data.user.email : undefined;
-      return { id: data.user.id, email: confirmed?.trim().toLowerCase() || null };
-    }
-    // Supabase couldn't be reached, or failed: the session may well be valid, so signing in again wouldn't help.
-    const status = error?.status ?? 0;
-    if (isAuthRetryableFetchError(error) || status === 429 || status >= 500) {
-      console.error("[task-files] Supabase didn't answer the session check:", error?.message);
-      return fail(503, SESSION_CHECK_ERROR);
-    }
+async function callerOf(request: Request): Promise<Caller | Response> {
+  const who = await readCaller(request, "[task-files]");
+  if (!who.ok) return fail(who.status, who.error);
+  // The id becomes a folder of the bucket: nothing but a plain id may get there.
+  if (!isUserId(who.caller.id)) {
+    console.error("[task-files] The user's id doesn't look like one");
     return fail(401, NO_SESSION_ERROR);
-  } catch (err) {
-    console.error("[task-files] The session check failed:", err);
-    return fail(503, SESSION_CHECK_ERROR);
   }
-}
-
-/** The accounts that may keep files here: the emails in S3_ALLOWED_EMAILS, separated by
- *  commas, or "*" for every account. Nobody while it is empty: anyone with a Google account
- *  can sign in to the app, and the bucket is paid by whoever runs it. */
-function allowedAccounts(): string[] {
-  return (process.env.S3_ALLOWED_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function mayStore(allowed: string[], caller: Caller): boolean {
-  return allowed.includes("*") || (caller.email !== null && allowed.includes(caller.email));
+  return who.caller;
 }
 
 async function readBody(request: Request): Promise<Record<string, unknown> | Response> {
@@ -198,7 +158,7 @@ async function remove(config: S3Config, caller: Caller, body: Record<string, unk
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const caller = await readCaller(request);
+  const caller = await callerOf(request);
   if (caller instanceof Response) return caller;
 
   const storage = readS3Config();
@@ -208,9 +168,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     return fail(503, storage.reason === "missing" ? NO_STORAGE_ERROR : BAD_STORAGE_ERROR);
   }
-  const allowed = allowedAccounts();
+  // The accounts that may keep files here. Nobody while the list is empty: anyone with a Google
+  // account can sign in to the app, and the bucket is paid by whoever runs it.
+  const allowed = accountsIn(process.env.S3_ALLOWED_EMAILS);
   if (allowed.length === 0) return fail(503, NO_ACCOUNTS_ERROR);
-  if (!mayStore(allowed, caller)) return fail(403, NOT_ALLOWED_ERROR);
+  if (!isListed(allowed, caller)) return fail(403, NOT_ALLOWED_ERROR);
 
   const body = await readBody(request);
   if (body instanceof Response) return body;

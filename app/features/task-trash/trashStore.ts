@@ -52,27 +52,6 @@ const EMPTY: TaskTrashState = { entries: [], userId: null, restoring: {}, checke
 
 export const useTaskTrash = create<TaskTrashState>(() => EMPTY);
 
-/** A task on its way back to its day. `undone`: it couldn't be stored there after all. */
-export interface RestoredTask extends TrashedFrom {
-  item: Item;
-  index: number;
-  undone?: true;
-}
-
-const restoredListeners = new Set<(task: RestoredTask) => void>();
-
-/** Tells `listener` every task that is put back, for whoever keeps its own copy of a
- *  day's list (the calendar's DayModal): as soon as it is on its way, before the day is
- *  stored, because that copy is sent whole and a change made there meanwhile would take
- *  the task out again; and once more, `undone`, if it couldn't be stored. Returns how to
- *  stop. */
-export function onTaskRestored(listener: (task: RestoredTask) => void): () => void {
-  restoredListeners.add(listener);
-  return () => {
-    restoredListeners.delete(listener);
-  };
-}
-
 const keyOf = (userId: string) => `${TRASH_KEY}:${userId}`;
 
 /** This device's storage, or null where there is none or it is blocked. */
@@ -266,26 +245,13 @@ export async function restoreTrashed(id: string): Promise<boolean> {
 
   useTaskTrash.setState((s) => ({ restoring: { ...s.restoring, [id]: true } }));
   const item = taskToRestore(entry, track);
-  const restored: RestoredTask = {
-    trackId: entry.trackId,
-    weekId: entry.weekId,
-    dayIndex: entry.dayIndex,
-    item,
-    index: entry.index,
-  };
-  const tell = (task: RestoredTask) => {
-    for (const listener of restoredListeners) listener(task);
-  };
   try {
-    // Before the day is stored: see onTaskRestored.
-    tell(restored);
     await useGridStore.getState().restoreTask(entry.trackId, entry.weekId, entry.dayIndex, item, entry.index);
     change((entries) => withoutTrashed(entries, id));
     toast.success(`«${shortText(item.text)}» volvió a ${track.name}, el ${dayOf(entry)}.`);
     return true;
   } catch (err: unknown) {
     console.error(`[taskTrash] Failed to put a task back in ${entry.trackId}_${entry.weekId}_${entry.dayIndex}:`, err);
-    tell({ ...restored, undone: true });
     toast.error(RESTORE_ERROR);
     return false;
   } finally {
@@ -308,6 +274,5 @@ export function forgetTaskTrash(): void {
 export function resetTaskTrash(): void {
   storageWorks = true;
   hydrating = null;
-  restoredListeners.clear();
   useTaskTrash.setState(EMPTY);
 }

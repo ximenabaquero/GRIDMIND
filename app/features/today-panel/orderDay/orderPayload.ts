@@ -6,7 +6,7 @@ import { cleanTaskText } from "@/app/features/scanner/scannedTasks";
 // the server and the browser.
 
 /** The most tasks one request orders: the answer has a hard token limit
- *  (ORDER_MAX_TOKENS in orderPrompt.ts) and each task takes some 30 of them. */
+ *  (ORDER_MAX_TOKENS in orderPrompt.ts) and each task takes some 40 of them. */
 export const MAX_ORDER_TASKS = 15;
 /** With fewer there is nothing to order. */
 export const MIN_ORDER_TASKS = 2;

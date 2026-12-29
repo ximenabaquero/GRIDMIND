@@ -68,7 +68,11 @@ describe("POST /api/scan-tasks", () => {
     vi.stubEnv("ANTHROPIC_MODEL", undefined);
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "error").mockImplementation(logged);
-    getUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "yo@example.com");
+    getUser.mockResolvedValue({
+      data: { user: { id: "user-1", email: "yo@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" } },
+      error: null,
+    });
   });
 
   afterEach(() => {
@@ -81,6 +85,14 @@ describe("POST /api/scan-tasks", () => {
     fetchMock.mockReset();
     getUser.mockReset();
     logged.mockReset();
+  });
+
+  it("is only for the accounts ANTHROPIC_ALLOWED_EMAILS names: nobody else gets to Claude", async () => {
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "otra@example.com");
+    await expectError(await send(), 403, /no tiene permiso/);
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "");
+    await expectError(await send(), 503, /ANTHROPIC_ALLOWED_EMAILS/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("401 without a token, without even asking Supabase", async () => {
@@ -169,7 +181,7 @@ describe("POST /api/scan-tasks", () => {
 
     expect(logged).toHaveBeenCalledTimes(cases.length);
     const [what, detail] = logged.mock.calls[0];
-    expect(what).toContain("claude-haiku-4-5-20251001");
+    expect(what).toContain("claude-haiku-5-5");
     expect(what).toContain("HTTP 401");
     expect(detail).toContain("authentication_error");
     // The key that the error quoted is masked (afterEach checks the whole log too).
@@ -231,7 +243,7 @@ describe("POST /api/scan-tasks", () => {
     expect(sent).not.toContain(TOKEN);
     expect(sent).not.toContain(KEY);
     const { model, messages } = JSON.parse(sent);
-    expect(model).toBe("claude-haiku-4-5-20251001");
+    expect(model).toBe("claude-haiku-5-5");
     expect(messages[0].content[0]).toEqual({
       type: "image",
       source: { type: "base64", media_type: "image/jpeg", data: IMAGE },
@@ -239,13 +251,13 @@ describe("POST /api/scan-tasks", () => {
   });
 
   it("uses the model of ANTHROPIC_MODEL, and reads an answer that starts with thinking", async () => {
-    vi.stubEnv("ANTHROPIC_MODEL", "claude-haiku-5-5");
+    vi.stubEnv("ANTHROPIC_MODEL", "claude-sonnet-5-6");
     const content = [
       { type: "thinking", thinking: "", signature: "sig" },
       { type: "text", text: '```json\n{"tasks":[]}\n```' },
     ];
     fetchMock.mockResolvedValueOnce(Response.json({ content, stop_reason: "end_turn" }));
     expect(await (await send()).json()).toEqual({ tasks: [] });
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).model).toBe("claude-haiku-5-5");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).model).toBe("claude-sonnet-5-6");
   });
 });

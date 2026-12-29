@@ -10,8 +10,9 @@ import type { ScannedTask } from "./scannedTasks";
 // answer. Built to spend little: the answer is capped, the tracks travel as short
 // aliases instead of their ids, and with a fixed track they don't travel at all.
 
-/** The cap of an answer. Enough for MAX_IMPORT_TASKS short tasks. */
-export const IMPORT_MAX_TOKENS = 1200;
+/** The cap of an answer. Enough for MAX_IMPORT_TASKS short tasks as Haiku 5.5 counts them: a
+ *  third more tokens than Haiku 4.5 for the same text. */
+export const IMPORT_MAX_TOKENS = 1600;
 /** How many tasks one reading returns: what fits in IMPORT_MAX_TOKENS. */
 export const MAX_IMPORT_TASKS = 20;
 

@@ -80,7 +80,7 @@ describe("buildOrderRequest", () => {
 
 describe("readOrderAnswer", () => {
   it("turns the numbers of the prompt back into the tasks' ids", () => {
-    const body = answer('{"ordered":[{"id":"2","reason":"Atrasada."},{"id":"3","reason":"Corta."}],"tip":"Empieza ya."}');
+    const body = answer('{"ordered":[{"id":"2","note":"Atrasada."},{"id":"3","note":"Corta."}],"tip":"Empieza ya."}');
     expect(readOrderAnswer(body, tasks)).toEqual({
       kind: "order",
       cut: false,
@@ -90,12 +90,12 @@ describe("readOrderAnswer", () => {
 
   it("doesn't take a task's own id for its number", () => {
     const numbered: OrderTask[] = [{ ...tasks[0], id: "2" }, { ...tasks[1], id: "1" }];
-    const result = readOrderAnswer(answer('{"ordered":[{"id":"1","reason":"x"}]}'), numbered);
+    const result = readOrderAnswer(answer('{"ordered":[{"id":"1","note":"x"}]}'), numbered);
     expect(result).toMatchObject({ kind: "order", result: { ordered: [{ id: "2", reason: "x" }] } });
   });
 
   it("uses a whole answer even if the limit was reached right at its end", () => {
-    const body = answer('{"ordered":[{"id":"1","reason":"x"}],"tip":"Ya."}', "max_tokens");
+    const body = answer('{"ordered":[{"id":"1","note":"x"}],"tip":"Ya."}', "max_tokens");
     expect(readOrderAnswer(body, tasks)).toEqual({
       kind: "order",
       cut: true,
@@ -104,7 +104,7 @@ describe("readOrderAnswer", () => {
   });
 
   it("recovers the whole entries of a cut answer, wherever it was cut", () => {
-    const whole = '{"ordered":[{"id":"1","reason":"Uno }]} raro."},{"id":"2","reason":"Dos."}],"tip":"Un consejo."}';
+    const whole = '{"ordered":[{"id":"1","note":"Uno }]} raro."},{"id":"2","note":"Dos."}],"tip":"Un consejo."}';
     for (let length = 1; length < whole.length; length++) {
       const result = readOrderAnswer(answer(whole.slice(0, length), "max_tokens"), tasks);
       const entries = length >= whole.indexOf("],") ? 2 : length > whole.indexOf('},{"id":"2"') ? 1 : 0;
@@ -127,7 +127,7 @@ describe("readOrderAnswer", () => {
     });
     expect(readOrderAnswer(answer("", "max_tokens"), tasks)).toEqual({ kind: "truncated" });
     expect(readOrderAnswer(answer("no es JSON"), tasks)).toEqual({ kind: "malformed" });
-    expect(readOrderAnswer(answer('{"ordered":[{"id":"1","reason":"x"}]}', "pause_turn"), tasks)).toEqual({ kind: "malformed" });
+    expect(readOrderAnswer(answer('{"ordered":[{"id":"1","note":"x"}]}', "pause_turn"), tasks)).toEqual({ kind: "malformed" });
     expect(readOrderAnswer("text", tasks)).toEqual({ kind: "malformed" });
   });
 });

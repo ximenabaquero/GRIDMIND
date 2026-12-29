@@ -71,7 +71,6 @@ const {
   forgetTaskTrash,
   hydrateTaskTrash,
   NO_TRACK_ERROR,
-  onTaskRestored,
   refreshTaskTrash,
   resetTaskTrash,
   RESTORE_ERROR,
@@ -277,34 +276,6 @@ describe("a deleted task is kept for a while", () => {
     expect(itemIds(UNI_SAT)).toEqual(["a", "b"]);
     expect(entries().map((e) => e.item.id)).toEqual(["c"]);
     expect(savedOnDevice()).toEqual([...entries()]);
-  });
-
-  it("tells whoever keeps its own copy of the day, until it stops listening", async () => {
-    const seen: unknown[] = [];
-    const stop = onTaskRestored((task) => seen.push(task));
-    await deleteTask("b");
-    const back = restoreTrashed(entries()[0].id);
-    // At once, before the day is stored: a list sent whole meanwhile has to carry it.
-    expect(seen).toEqual([{ ...SAT, item: b, index: 1 }]);
-    expect(itemIds(UNI_SAT)).toEqual(["a", "c"]);
-    expect(await back).toBe(true);
-    expect(seen).toHaveLength(1);
-    stop();
-    await deleteTask("b");
-    await restoreTrashed(entries()[0].id);
-    expect(seen).toHaveLength(1);
-  });
-
-  it("tells them too when it couldn't go back after all", async () => {
-    const seen: unknown[] = [];
-    onTaskRestored((task) => seen.push(task));
-    await deleteTask("b");
-    db.failWrites = 1;
-    expect(await restoreTrashed(entries()[0].id)).toBe(false);
-    expect(seen).toEqual([
-      { ...SAT, item: b, index: 1 },
-      { ...SAT, item: b, index: 1, undone: true },
-    ]);
   });
 });
 

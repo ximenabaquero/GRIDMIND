@@ -10,8 +10,14 @@ export const MAX_REASON_LENGTH = 110;
 export const MAX_TIP_LENGTH = 160;
 
 /** The order in `raw`, checked: only known tasks, each once, with one-line
- *  texts. `idOf` gives the task of an entry's id. Null when no entry is left. */
-export function sanitizeOrder(raw: unknown, idOf: (id: string) => string | undefined): OrderDayResult | null {
+ *  texts. `idOf` gives the task of an entry's id, and `lineIn` names the field an
+ *  entry has its line in: `note` in the model's answer (see orderPrompt.ts). Null
+ *  when no entry is left. */
+export function sanitizeOrder(
+  raw: unknown,
+  idOf: (id: string) => string | undefined,
+  lineIn: "reason" | "note" = "reason"
+): OrderDayResult | null {
   if (!isRecord(raw) || !Array.isArray(raw.ordered)) return null;
   const ordered: OrderedTask[] = [];
   const seen = new Set<string>();
@@ -20,7 +26,8 @@ export function sanitizeOrder(raw: unknown, idOf: (id: string) => string | undef
     const id = idOf(entry.id);
     if (id === undefined || seen.has(id)) continue;
     seen.add(id);
-    ordered.push({ id, reason: typeof entry.reason === "string" ? cleanLine(entry.reason, MAX_REASON_LENGTH) : "" });
+    const line = entry[lineIn];
+    ordered.push({ id, reason: typeof line === "string" ? cleanLine(line, MAX_REASON_LENGTH) : "" });
   }
   if (ordered.length === 0) return null;
   const tip = typeof raw.tip === "string" ? cleanLine(raw.tip, MAX_TIP_LENGTH) : "";
@@ -76,7 +83,7 @@ export function readOrderAnswer(body: unknown, tasks: readonly OrderTask[]): Ord
 
   const ids = new Map(tasks.map((task, i) => [promptId(i), task.id]));
   const parsed = parseJson(text) ?? (cut ? parseCutJson(text) : undefined);
-  const result = sanitizeOrder(parsed, (id) => ids.get(id.trim()));
+  const result = sanitizeOrder(parsed, (id) => ids.get(id.trim()), "note");
   if (result) return { kind: "order", result, cut };
   return cut ? { kind: "truncated" } : { kind: "malformed" };
 }

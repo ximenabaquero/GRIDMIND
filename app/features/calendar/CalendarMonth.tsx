@@ -87,7 +87,7 @@ export function CalendarMonth({ viewSwitch }: CalendarMonthProps) {
   const [month, setMonth] = useState(now.getMonth()); // 0-indexed
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
 
-  const { dayTaskMap, dayStatusMap, loading, failed, ready, retry } = useCalendarCells(year, month);
+  const { cells, dayTaskMap, dayStatusMap, loading, failed, ready, retry } = useCalendarCells(year, month);
   const days = buildCalendarGrid(year, month);
 
   const prevMonth = () => {
@@ -267,8 +267,7 @@ export function CalendarMonth({ viewSwitch }: CalendarMonthProps) {
         <DayModal
           key={selectedDateKey}
           dateKey={selectedDateKey}
-          dayTasks={dayTaskMap[selectedDateKey] ?? []}
-          dayStatuses={dayStatusMap[selectedDateKey] ?? []}
+          cells={cells}
           onClose={() => setSelectedDateKey(null)}
         />
       )}
