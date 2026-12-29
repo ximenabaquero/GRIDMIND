@@ -33,13 +33,35 @@ export function ModalFooter({ children }: { children: React.ReactNode }) {
   return slot ? createPortal(children, slot) : null;
 }
 
-/** The modals that are open, the oldest first. With one over another, the keys (Escape, Tab)
- *  are for the newest alone: the one under it waits as it was. */
-const openModals: string[] = [];
+/** A modal that is open. `above`: it is drawn over the ones that don't say so. */
+export interface OpenModal {
+  id: string;
+  above: boolean;
+}
 
-/** Whether the modal `id` is the one on top. */
-export function isTopModal(id: string, open: readonly string[] = openModals): boolean {
-  return open[open.length - 1] === id;
+/** The modals that are open, the oldest first. With one over another, the keys (Escape, Tab)
+ *  and the focus are for the one on top alone: the one under it waits as it was. */
+const openModals: OpenModal[] = [];
+
+/** Whether the modal `id` is the one on top: the newest of those drawn above the rest or,
+ *  with none of those, the newest. One that opens later under an `above` one (a result that
+ *  arrives by itself) is not: it is behind, where nobody sees it. */
+export function isTopModal(id: string, open: readonly OpenModal[] = openModals): boolean {
+  let top: OpenModal | undefined;
+  for (const modal of open) if (modal.above || !top?.above) top = modal;
+  return top?.id === id;
+}
+
+/** The key presses a modal has already answered. */
+const answeredKeys = new WeakSet<object>();
+
+/** Takes a key press for one modal; false when another one took it before. One Escape
+ *  closes one modal: closing the one on top leaves the next one on top at once, before its
+ *  own listener has heard that same press. */
+export function claimKey(event: object, answered: WeakSet<object> = answeredKeys): boolean {
+  if (answered.has(event)) return false;
+  answered.add(event);
+  return true;
 }
 
 /** Whether `field` is a text field with something typed that closing the modal would lose:
@@ -75,18 +97,20 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false,
   // that is under another back on top.
   useEffect(() => {
     if (!open) return;
-    openModals.push(titleId);
+    const entry: OpenModal = { id: titleId, above };
+    openModals.push(entry);
     return () => {
-      const at = openModals.lastIndexOf(titleId);
+      const at = openModals.lastIndexOf(entry);
       if (at !== -1) openModals.splice(at, 1);
     };
-  }, [open, titleId]);
+  }, [open, titleId, above]);
 
   // Focus the first focusable element when the modal opens. Only then: a new onClose (an
   // inline function of the parent) must not take the focus from what the user is typing.
+  // And only on top: one that opens behind another must not take it from the one in sight.
   useEffect(() => {
-    if (open && panelRef.current) getFocusables(panelRef.current)[0]?.focus();
-  }, [open]);
+    if (open && panelRef.current && isTopModal(titleId)) getFocusables(panelRef.current)[0]?.focus();
+  }, [open, titleId]);
 
   // The value each text field had when it was first focused (see hasUnsavedText).
   const initialValues = useRef(new WeakMap<EventTarget, string>());
@@ -108,6 +132,9 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false,
       if (!isTopModal(titleId)) return;
       if (e.key === "Escape") {
         if (e.isComposing) return; // it cancels the input method's text, nothing else
+        // Every modal listens by itself, and the one under this one is on top as soon as
+        // this one closes: the press it answers is taken, so it closes this one alone.
+        if (!claimKey(e)) return;
         // With unsaved text, the first Escape only leaves the field (the text stays) and
         // the second one closes.
         const field = e.target;
