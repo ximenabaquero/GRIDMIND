@@ -13,7 +13,7 @@ import { readCaller } from "@/app/lib/server/caller";
 // the server log, without the token, the key or what the user sent.
 
 /** The model when ANTHROPIC_MODEL names none. */
-export const DEFAULT_CLAUDE_MODEL = "claude-haiku-4-5-20251001";
+export const DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5";
 const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
 const CLAUDE_API_VERSION = "2023-06-01";
 
@@ -130,7 +130,7 @@ export async function askClaude(
     console.error(`${tag} ANTHROPIC_API_KEY has characters that can't be part of a key`);
     return fail(502, feature.badConfig);
   }
-  const model = process.env.ANTHROPIC_MODEL ?? DEFAULT_CLAUDE_MODEL;
+  const model = process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_CLAUDE_MODEL;
 
   try {
     const response = await fetch(CLAUDE_URL, {

@@ -175,16 +175,16 @@ describe("POST /api/week-review", () => {
       const sent = sentToClaude();
       expect(sent.url).toBe("https://api.anthropic.com/v1/messages");
       expect(sent.headers["x-api-key"]).toBe(KEY);
-      expect(sent.body.model).toBe("claude-haiku-4-5-20251001");
+      expect(sent.body.model).toBe("claude-haiku-5-5");
       expect(sent.body.max_tokens).toBe(REVIEW_MAX_TOKENS);
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it("uses the model of ANTHROPIC_MODEL when it is set", async () => {
-      vi.stubEnv("ANTHROPIC_MODEL", "claude-haiku-5-5");
+      vi.stubEnv("ANTHROPIC_MODEL", "claude-sonnet-5-6");
       fetchMock.mockResolvedValue(claudeAnswer(JSON.stringify(review)));
       await send();
-      expect(sentToClaude().body.model).toBe("claude-haiku-5-5");
+      expect(sentToClaude().body.model).toBe("claude-sonnet-5-6");
     });
 
     it("sends only the week's numbers and the track names, never extra fields of the request", async () => {

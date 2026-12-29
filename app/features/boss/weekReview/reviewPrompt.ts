@@ -4,7 +4,7 @@ import type { ReviewGym, ReviewTrack, WeekReviewPayload } from "./reviewPayload"
 
 /** The hard limit of an answer: four short lines. This feature must stay cheap,
  *  whatever the model. */
-export const REVIEW_MAX_TOKENS = 400;
+export const REVIEW_MAX_TOKENS = 550;
 
 const SYSTEM_INSTRUCTION = [
   "Eres el jefe de la semana en GridMind, una app de hábitos con estética de videojuego RPG de 16 bits.",

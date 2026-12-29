@@ -141,15 +141,15 @@ describe("POST /api/import-tasks", () => {
   });
 
   describe("what goes to Claude", () => {
-    it("is one request with the key in its header, the default model and 1200 tokens at most", async () => {
+    it("is one request with the key in its header, the default model and 1600 tokens at most", async () => {
       expect((await send()).status).toBe(200);
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const { url, headers, request } = sent();
       expect(url).toBe("https://api.anthropic.com/v1/messages");
       expect(headers.get("x-api-key")).toBe(KEY);
       expect(headers.get("anthropic-version")).toBe("2023-06-01");
-      expect(request.model).toBe("claude-haiku-4-5-20251001");
-      expect(request.max_tokens).toBe(1200);
+      expect(request.model).toBe("claude-haiku-5-5");
+      expect(request.max_tokens).toBe(1600);
       expect(request.thinking).toEqual({ type: "disabled" });
       expect(request.messages[0].content).toContain(DOCUMENT);
       expect(request.messages[0].content).toContain("Hoy es sábado 2026-12-19.");
@@ -163,7 +163,7 @@ describe("POST /api/import-tasks", () => {
       await send();
       expect(sent().request.model).toBe("claude-sonnet-5-6");
       expect(sent().request).not.toHaveProperty("thinking");
-      expect(sent().request.max_tokens).toBe(1200);
+      expect(sent().request.max_tokens).toBe(1600);
     });
 
     it("never carries more than 25.000 characters of the document", async () => {

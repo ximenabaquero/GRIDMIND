@@ -29,11 +29,11 @@ const userText = (request: ReturnType<typeof buildImportRequest>) => request.mes
 const taskSchema = (request: ReturnType<typeof buildImportRequest>) => request.output_config.format.schema.properties.tasks.items;
 
 describe("buildImportRequest", () => {
-  it("caps the answer at 1200 tokens, for 20 tasks at most", () => {
+  it("caps the answer at 1600 tokens, for 20 tasks at most", () => {
     const request = requestOf();
     expect(request.model).toBe(HAIKU);
-    expect(request.max_tokens).toBe(1200);
-    expect(IMPORT_MAX_TOKENS).toBe(1200);
+    expect(request.max_tokens).toBe(1600);
+    expect(IMPORT_MAX_TOKENS).toBe(1600);
     expect(request.system).toContain(`Como máximo ${MAX_IMPORT_TASKS}`);
     expect(request.messages).toHaveLength(1);
   });

@@ -154,7 +154,7 @@ describe("POST /api/order-day", () => {
 
     it("accepts as many tasks as the limit", async () => {
       const many = Array.from({ length: MAX_ORDER_TASKS }, (_, i) => ({ ...tasks[0], id: `t${i}` }));
-      fetchMock.mockResolvedValue(claudeOrder(many.map((_, i) => ({ id: String(i + 1), reason: "Va." }))));
+      fetchMock.mockResolvedValue(claudeOrder(many.map((_, i) => ({ id: String(i + 1), note: "Va." }))));
       const response = await send({ tasks: many });
       expect(response.status).toBe(200);
       expect((await response.json()).ordered).toHaveLength(MAX_ORDER_TASKS);
@@ -177,20 +177,27 @@ describe("POST /api/order-day", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("uses ANTHROPIC_MODEL when it is set, and Claude Haiku 4.5 when it isn't", async () => {
-      fetchMock.mockImplementation(async () => claudeOrder([{ id: "1", reason: "Va primero." }]));
-      await send();
-      expect(sentToClaude().model).toBe("claude-haiku-4-5-20251001");
-      fetchMock.mockClear();
-      vi.stubEnv("ANTHROPIC_MODEL", "claude-haiku-5-5");
+    it("uses ANTHROPIC_MODEL when it names a model, and Claude Haiku 5.5 when it doesn't", async () => {
+      fetchMock.mockImplementation(async () => claudeOrder([{ id: "1", note: "Va primero." }]));
       await send();
       expect(sentToClaude().model).toBe("claude-haiku-5-5");
+      // As it may be pasted into the host's settings: with a line break, or left empty.
+      for (const [value, model] of [
+        [" claude-sonnet-5-6\n", "claude-sonnet-5-6"],
+        ["  ", "claude-haiku-5-5"],
+        ["", "claude-haiku-5-5"],
+      ]) {
+        fetchMock.mockClear();
+        vi.stubEnv("ANTHROPIC_MODEL", value);
+        await send();
+        expect(sentToClaude().model).toBe(model);
+      }
     });
   });
 
   describe("the request to Claude", () => {
     beforeEach(() => {
-      fetchMock.mockImplementation(async () => claudeOrder([{ id: "1", reason: "Va primero." }]));
+      fetchMock.mockImplementation(async () => claudeOrder([{ id: "1", note: "Va primero." }]));
     });
 
     it("goes to the Messages API with the key in its header, and never in the URL", async () => {
@@ -206,10 +213,10 @@ describe("POST /api/order-day", () => {
       expect(headers.get("authorization")).toBeNull();
     });
 
-    it("is small: at most 600 tokens of answer, and only the tasks' text, track and lateness", async () => {
+    it("is small: at most 800 tokens of answer, and only the tasks' text, track and lateness", async () => {
       await send({ tasks: tasks.map((task) => ({ ...task, note: "private", userId: "user-1", date: "2026-12-19" })) });
       const sent = sentToClaude();
-      expect(sent.max_tokens).toBe(600);
+      expect(sent.max_tokens).toBe(800);
       expect(sent.messages).toHaveLength(1);
       expect(sent.messages[0].role).toBe("user");
       expect(sent.messages[0].content).toBe(
@@ -235,7 +242,7 @@ describe("POST /api/order-day", () => {
       expect(format.schema.additionalProperties).toBe(false);
       const item = format.schema.properties.ordered.items;
       expect(item.properties.id.enum).toEqual(["1", "2", "3"]);
-      expect(item.required).toEqual(["id", "reason"]);
+      expect(item.required).toEqual(["id", "note"]);
       expect(item.additionalProperties).toBe(false);
     });
 
@@ -243,7 +250,7 @@ describe("POST /api/order-day", () => {
       await send();
       expect(sentToClaude().thinking).toEqual({ type: "disabled" });
       for (const [model, thinking] of [
-        ["claude-haiku-5-5", { type: "disabled" }],
+        ["claude-haiku-4-5-20251001", { type: "disabled" }],
         ["claude-sonnet-5-6", undefined],
         ["claude-opus-5-6", undefined],
         ["claude-fable-5-2", undefined],
@@ -270,9 +277,9 @@ describe("POST /api/order-day", () => {
       fetchMock.mockResolvedValue(
         claudeOrder(
           [
-            { id: "3", reason: "Está atrasada y es corta." },
-            { id: "1", reason: "Tiene entrega hoy." },
-            { id: "2", reason: "Cierra el día con energía." },
+            { id: "3", note: "Está atrasada y es corta." },
+            { id: "1", note: "Tiene entrega hoy." },
+            { id: "2", note: "Cierra el día con energía." },
           ],
           "Empieza por lo que llevas arrastrando."
         )
@@ -294,12 +301,12 @@ describe("POST /api/order-day", () => {
         claudeAnswer(
           JSON.stringify({
             ordered: [
-              { id: "2", reason: "Primero.", priority: "high" },
-              { id: "9", reason: "No existe." },
-              { id: "2", reason: "Repetida." },
-              { id: tasks[0].id, reason: "Con el id del navegador, que Claude no conoce." },
+              { id: "2", note: "Primero.", priority: "high" },
+              { id: "9", note: "No existe." },
+              { id: "2", note: "Repetida." },
+              { id: tasks[0].id, note: "Con el id del navegador, que Claude no conoce." },
               "3",
-              { id: " 1 ", reason: 42 },
+              { id: " 1 ", note: 42 },
             ],
             tip: "   ",
             extra: true,
@@ -318,7 +325,7 @@ describe("POST /api/order-day", () => {
 
     it("keeps reasons and tip to one short line", async () => {
       fetchMock.mockResolvedValue(
-        claudeOrder([{ id: "1", reason: `Primera línea.\nSegunda ${"muy ".repeat(100)}larga` }], "t".repeat(500))
+        claudeOrder([{ id: "1", note: `Primera línea.\nSegunda ${"muy ".repeat(100)}larga` }], "t".repeat(500))
       );
       const { ordered, tip } = await (await send()).json();
       expect(ordered[0].reason).toMatch(/^Primera línea\. Segunda muy/);
@@ -331,7 +338,7 @@ describe("POST /api/order-day", () => {
         Response.json({
           content: [
             { type: "thinking", thinking: "", signature: "sig" },
-            { type: "text", text: '```json\n{"ordered":[{"id":"2","reason":"Rápida."}]}\n```' },
+            { type: "text", text: '```json\n{"ordered":[{"id":"2","note":"Rápida."}]}\n```' },
           ],
           stop_reason: "end_turn",
         })
@@ -340,7 +347,7 @@ describe("POST /api/order-day", () => {
     });
 
     it("keeps the tasks that arrived whole when the token limit cut the answer", async () => {
-      const cut = '{"ordered":[{"id":"3","reason":"Atrasada."},{"id":"1","reason":"Tiene entrega {hoy}."},{"id":"2","reason":"Cie';
+      const cut = '{"ordered":[{"id":"3","note":"Atrasada."},{"id":"1","note":"Tiene entrega {hoy}."},{"id":"2","note":"Cie';
       fetchMock.mockResolvedValue(claudeAnswer(cut, { stop_reason: "max_tokens" }));
       const response = await send();
       expect(response.status).toBe(200);
@@ -350,11 +357,11 @@ describe("POST /api/order-day", () => {
           { id: tasks[0].id, reason: "Tiene entrega {hoy}." },
         ],
       });
-      expect(logged).toHaveBeenCalledWith(expect.stringMatching(/cut at 600 tokens: 2 of 3 tasks/));
+      expect(logged).toHaveBeenCalledWith(expect.stringMatching(/cut at 800 tokens: 2 of 3 tasks/));
     });
 
     it("502 when the limit cut the answer before one whole task", async () => {
-      fetchMock.mockResolvedValueOnce(claudeAnswer('{"ordered":[{"id":"3","rea', { stop_reason: "max_tokens" }));
+      fetchMock.mockResolvedValueOnce(claudeAnswer('{"ordered":[{"id":"3","no', { stop_reason: "max_tokens" }));
       await expectError(await send(), 502, /quedó cortada/);
       // All the tokens went to thinking.
       fetchMock.mockResolvedValueOnce(
@@ -379,9 +386,9 @@ describe("POST /api/order-day", () => {
         claudeAnswer("Claro, este es el orden: primero la 3."),
         claudeAnswer('{"ordered":"3,1,2"}'),
         claudeAnswer('{"ordered":[]}'),
-        claudeAnswer('{"ordered":[{"id":"7","reason":"No existe."}]}'),
-        claudeAnswer('{"ordered":[{"id":"1","reason":"x"}]}', { stop_reason: "schema_enforcement_failed" }),
-        claudeAnswer('{"ordered":[{"id":"1","reason":"x"}]}', { stop_reason: "tool_use" }),
+        claudeAnswer('{"ordered":[{"id":"7","note":"No existe."}]}'),
+        claudeAnswer('{"ordered":[{"id":"1","note":"x"}]}', { stop_reason: "schema_enforcement_failed" }),
+        claudeAnswer('{"ordered":[{"id":"1","note":"x"}]}', { stop_reason: "tool_use" }),
       ];
       for (const answer of unusable) {
         fetchMock.mockResolvedValueOnce(answer);

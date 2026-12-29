@@ -83,7 +83,7 @@ describe("buildReviewRequest", () => {
     const request = buildReviewRequest(payload, "claude-haiku-4-5-20251001");
     expect(request.model).toBe("claude-haiku-4-5-20251001");
     expect(request.max_tokens).toBe(REVIEW_MAX_TOKENS);
-    expect(REVIEW_MAX_TOKENS).toBeLessThanOrEqual(400);
+    expect(REVIEW_MAX_TOKENS).toBeLessThanOrEqual(550);
     expect(request.messages).toEqual([{ role: "user", content: buildReviewText(payload) }]);
     const { schema } = request.output_config.format;
     expect(schema.required).toEqual(["good", "slipped", "next", "bossLine"]);
