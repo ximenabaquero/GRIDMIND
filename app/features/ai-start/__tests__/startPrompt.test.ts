@@ -143,6 +143,19 @@ describe("buildStartPrompt: what it says of the task", () => {
     expect(fact(prompt, "Contexto y recursos")).toBe(`- Contexto y recursos: ${"y".repeat(1500)}`);
   });
 
+  it("a cut never leaves half an emoji, so the prompt can always go in an address", () => {
+    const GRIN = "\u{1F600}";
+    const prompt = buildStartPrompt(
+      { ...task, others: [{ text: `${"y".repeat(199)}${GRIN} y más`, done: false }] },
+      { outcome: `${"x".repeat(299)}${GRIN} y más`, context: "" },
+      "first-step"
+    );
+    expect(fact(prompt, "Resultado esperado")).toBe(`- Resultado esperado: ${"x".repeat(299)}`);
+    expect(fact(prompt, "Otras tareas")).toBe(`- Otras tareas de ese día en este proyecto: «${"y".repeat(199)}»`);
+    expect(() => encodeURIComponent(prompt)).not.toThrow();
+    expect(assistantUrl("claude", prompt)).toContain("?q=");
+  });
+
   it("never leaves a title with nothing after it", () => {
     for (const id of IDS) {
       const prompt = buildStartPrompt({ ...task, trackGoal: "  ", trackContext: "\n", trackInstructions: " " }, { outcome: " ", context: "\n \n" }, id);
@@ -301,6 +314,14 @@ describe("assistantUrl", () => {
     const fits = "a".repeat(MAX_ASSISTANT_URL - `${ASSISTANTS.claude.url}?q=`.length);
     expect(assistantUrl("claude", fits)).toHaveLength(MAX_ASSISTANT_URL);
     expect(assistantUrl("claude", `${fits}a`)).toBe(ASSISTANTS.claude.url);
+  });
+
+  // A prompt edited by hand may hold half a character (a cut somewhere): it can't be
+  // written in an address, and the button that opens the assistant would do nothing.
+  it("half a character in the prompt doesn't stop it: the rest goes", () => {
+    const half = "\u{1F600}".slice(0, 1);
+    expect(assistantUrl("claude", `Hola${half}`)).toBe(`${ASSISTANTS.claude.url}?q=Hola`);
+    expect(assistantUrl("chatgpt", ` ${half} `)).toBe(ASSISTANTS.chatgpt.url);
   });
 
   it("only ever goes to the two assistants, over https", () => {

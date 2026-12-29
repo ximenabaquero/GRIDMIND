@@ -44,6 +44,27 @@ export function splitGraphemes(text: string): string[] {
   return Array.from(text); // last resort: code points
 }
 
+/** `text` without the halves of characters a cut by length may have left in it. Half a
+ *  surrogate pair is no character: it can't go in an address (encodeURIComponent throws)
+ *  and shows as a broken box. */
+export function wholeCharacters(text: string): string {
+  // With the `u` flag a pair is one code point, so only the loose halves are surrogates.
+  return text.replace(/\p{Cs}/gu, "");
+}
+
+/** `text` in `max` UTF-16 units at most (what `String.length` and an input's `maxLength`
+ *  count), cut between two graphemes: no emoji is left in half, as `slice` would leave it. */
+export function cutText(text: string, max: number): string {
+  const whole = wholeCharacters(text);
+  if (whole.length <= max) return whole;
+  let end = 0;
+  for (const grapheme of splitGraphemes(whole)) {
+    if (end + grapheme.length > max) break;
+    end += grapheme.length;
+  }
+  return whole.slice(0, end);
+}
+
 /** True when `text` is exactly one visible grapheme (an emoji, a letter…). */
 export function isSingleGrapheme(text: string): boolean {
   const graphemes = splitGraphemes(text);

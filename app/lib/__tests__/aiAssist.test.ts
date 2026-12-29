@@ -161,6 +161,12 @@ describe("withAiAssist", () => {
     expect(long.aiAssist?.instructions).toHaveLength(MAX_INSTRUCTIONS);
   });
 
+  it("a text is cut between two characters, never through an emoji", () => {
+    const GRIN = "\u{1F600}";
+    const config = withAiAssist(tasks, true, { goal: `${"g".repeat(MAX_GOAL - 1)}${GRIN}` });
+    expect(config.aiAssist?.goal).toBe("g".repeat(MAX_GOAL - 1));
+  });
+
   it("what it stores is what aiSettingsOf reads back", () => {
     const settings = { goal: "Aprobar", context: "Tercer semestre.", instructions: "Explica.", approach: "unblock" as const };
     expect(aiSettingsOf({ config: withAiAssist(tasks, true, settings) })).toEqual(settings);
@@ -208,6 +214,20 @@ describe("what a task keeps of its «Empezar con IA»", () => {
     expect(kept?.outcome).toHaveLength(MAX_OUTCOME);
     expect(kept?.context).toHaveLength(MAX_NOTES_CONTEXT);
     expect(kept?.prompt).toHaveLength(MAX_PROMPT);
+  });
+
+  it("a text is cut between two characters, never through an emoji", () => {
+    const GRIN = "\u{1F600}";
+    const kept = tidyAiNotes({
+      outcome: `${"a".repeat(MAX_OUTCOME - 1)}${GRIN}`,
+      context: `${"b".repeat(MAX_NOTES_CONTEXT - 1)}${GRIN}`,
+      prompt: `${"c".repeat(MAX_PROMPT - 1)}${GRIN}`,
+    });
+    expect(kept?.outcome).toBe("a".repeat(MAX_OUTCOME - 1));
+    expect(kept?.context).toBe("b".repeat(MAX_NOTES_CONTEXT - 1));
+    expect(kept?.prompt).toBe("c".repeat(MAX_PROMPT - 1));
+    // Half of one that was already there (a cut made elsewhere) isn't kept either.
+    expect(tidyAiNotes({ outcome: `Un borrador${GRIN.slice(0, 1)}` })).toEqual({ outcome: "Un borrador" });
   });
 
   it("a task from before there was any of this keeps nothing", () => {

@@ -1,4 +1,5 @@
 import type { AiAssistConfig, Item, TaskAiNotes, Track, TrackConfig } from "@/app/lib/types";
+import { cutText } from "@/app/lib/graphemes";
 import { isTaskTrack } from "@/app/lib/repeats";
 
 // "Asistencia con IA": what a track says about it (its form) and what a task keeps of its
@@ -35,22 +36,24 @@ export const MAX_PROMPT = 8000;
 export const TIME_PRESETS = [5, 15, 30, 60] as const;
 export const MAX_MINUTES = 600;
 
+// Every text is cut between two characters (cutText): half an emoji at the limit would be
+// kept in the task, and would stop the prompt from going in an address.
+
 /** One line, without the spaces around it. */
 function oneLine(value: unknown, max: number): string {
-  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max).trim() : "";
+  return typeof value === "string" ? cutText(value.replace(/\s+/g, " ").trim(), max).trim() : "";
 }
 
 /** Several lines, without empty ones in a row. */
 function someLines(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
-  return value
+  const tidy = value
     .replace(/\r\n?/g, "\n")
     .replace(/[^\S\n]+/g, " ")
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{2,}/g, "\n")
-    .trim()
-    .slice(0, max)
     .trim();
+  return cutText(tidy, max).trim();
 }
 
 /** A whole number of minutes that can be kept, or undefined. */
@@ -124,7 +127,8 @@ export function tidyAiNotes(notes: unknown): TaskAiNotes | null {
   const time = minutesOf(minutes);
   if (time !== undefined) kept.minutes = time;
   // The user's own prompt is kept as typed: only its ends and its length are touched.
-  if (typeof prompt === "string" && prompt.trim()) kept.prompt = prompt.trim().slice(0, MAX_PROMPT);
+  const promptText = typeof prompt === "string" ? cutText(prompt.trim(), MAX_PROMPT).trim() : "";
+  if (promptText) kept.prompt = promptText;
   return Object.keys(kept).length > 0 ? kept : null;
 }
 

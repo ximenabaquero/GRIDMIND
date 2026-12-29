@@ -1,5 +1,6 @@
 import { formatDayAndMonth, parseDateKey } from "@/app/features/calendar/dateLabels";
 import { AI_APPROACHES, minutesOf, type AiApproach } from "@/app/lib/aiAssist";
+import { cutText, wholeCharacters } from "@/app/lib/graphemes";
 
 // The prompt of "Empezar con IA": written here, from what the app knows of a task, to be
 // taken to an assistant. No model is asked for it, so it costs nothing and is there at once.
@@ -48,21 +49,21 @@ const SHORT_TIME = 10;
  *  do and when. To understand a task or to review a piece of work, it is only noise. */
 const WITH_OTHER_TASKS: ReadonlySet<AiApproach> = new Set(["first-step", "plan", "unblock"]);
 
-/** One line, without the spaces around it. */
+/** One line, without the spaces around it. Cut between two characters, as every text here:
+ *  half an emoji at the limit would stop the prompt from going in an address. */
 function line(text: string, max = 500): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max).trim();
+  return cutText(text.replace(/\s+/g, " ").trim(), max).trim();
 }
 
 /** Several lines, without empty ones in a row. */
 function lines(text: string, max: number): string {
-  return text
+  const tidy = text
     .replace(/\r\n?/g, "\n")
     .replace(/[^\S\n]+/g, " ")
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{2,}/g, "\n")
-    .trim()
-    .slice(0, max)
     .trim();
+  return cutText(tidy, max).trim();
 }
 
 /** "- Contexto: una línea", or the lines under their title when there are several. */
@@ -265,10 +266,15 @@ export const MAX_ASSISTANT_URL = 8000;
 
 /** Where an assistant opens with the prompt already typed in its field (`?q=`). Both take it
  *  today, but neither promises to, and a prompt too long for an address goes without it: the
- *  prompt is copied before opening either way, so it can always be pasted. */
+ *  prompt is copied before opening either way, so it can always be pasted.
+ *
+ *  In the address the prompt reaches that site as the tab opens, and stays in the browser's
+ *  history: the window says so next to the buttons that open it (AiStartModal). */
 export function assistantUrl(id: AssistantId, prompt: string): string {
   const { url } = ASSISTANTS[id];
-  const text = prompt.trim();
+  // Whole characters only: half of one (a text edited by hand, cut somewhere) can't be
+  // written in an address, and the button would do nothing.
+  const text = wholeCharacters(prompt).trim();
   const withPrompt = `${url}?q=${encodeURIComponent(text)}`;
   return text && withPrompt.length <= MAX_ASSISTANT_URL ? withPrompt : url;
 }

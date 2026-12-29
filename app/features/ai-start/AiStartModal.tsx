@@ -444,8 +444,12 @@ export function AiStartPanel({ task }: { task: AiStartTask }) {
         </div>
       </div>
 
-      <p className="text-[11px] leading-4 text-text-muted">
-        GridMind no envía nada ni gasta tokens: el prompt lo llevas tú, y tú decides qué haces con la respuesta.
+      {/* What leaves the app, and when: nothing by itself. "Abrir" takes the prompt in the
+          address of the tab (startPrompt.ts), which that site and the browser's history get. */}
+      <p data-ai-privacy className="text-[11px] leading-4 text-text-muted">
+        GridMind no envía nada por su cuenta ni gasta tokens. Con «Copiar», el prompt se queda en tu portapapeles. Con
+        «Abrir», además viaja en la dirección de la pestaña: llega a ese sitio al abrirla y queda en el historial del
+        navegador.
       </p>
 
       {/* Under the content, not over it (ModalFooter). On a phone the two assistants share a row. */}
@@ -471,7 +475,7 @@ export function AiStartPanel({ task }: { task: AiStartTask }) {
               onClick={() => openIn(assistant)}
               disabled={empty}
               data-ai-open={assistant}
-              title={`Copia el prompt y abre ${ASSISTANTS[assistant].name} en otra pestaña`}
+              title={`Copia el prompt y abre ${ASSISTANTS[assistant].name} en otra pestaña, con el prompt en su dirección`}
               className="pixel-btn pixel-btn-quiet sm:pixel-brackets max-sm:flex-1 max-sm:px-1 max-sm:font-sans max-sm:text-[11px] max-sm:font-bold"
             >
               Abrir {ASSISTANTS[assistant].name}
