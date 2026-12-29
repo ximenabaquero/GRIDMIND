@@ -81,7 +81,11 @@ describe("POST /api/week-review", () => {
     vi.stubEnv("ANTHROPIC_MODEL", undefined);
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "error").mockImplementation(logged);
-    getUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "yo@example.com");
+    getUser.mockResolvedValue({
+      data: { user: { id: "user-1", email: "yo@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" } },
+      error: null,
+    });
   });
 
   afterEach(() => {
@@ -119,6 +123,14 @@ describe("POST /api/week-review", () => {
       await expectError(await send(), 503, /No se pudo comprobar tu sesión/);
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+
+  it("is only for the accounts ANTHROPIC_ALLOWED_EMAILS names: nobody else gets to Claude", async () => {
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "otra@example.com");
+    await expectError(await send(), 403, /no tiene permiso/);
+    vi.stubEnv("ANTHROPIC_ALLOWED_EMAILS", "");
+    await expectError(await send(), 503, /ANTHROPIC_ALLOWED_EMAILS/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   describe("request", () => {

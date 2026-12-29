@@ -1,13 +1,13 @@
 import { isRecord } from "@/app/features/scanner/scanPayload";
-import { readCaller } from "@/app/lib/server/caller";
+import { accountsIn, isListed, readCaller } from "@/app/lib/server/caller";
 
 // What the routes that ask Claude share (the scanner, the importer, "Ordéname el día" and the
 // boss's weekly report): who may call them, how the request reaches the Messages API and how
 // its failures are told to the user. Each route keeps what is its own: what it accepts, the
 // request it builds and how it reads the answer.
 //
-// They run on the server because the API key must never reach the browser, and only for
-// signed-in users because every call is billed to that key.
+// They run on the server because the API key must never reach the browser, and only for the
+// accounts ANTHROPIC_ALLOWED_EMAILS names because every call is billed to that key.
 //
 // Every failure answers { error } with a short message for the user; the details only go to
 // the server log, without the token, the key or what the user sent.
@@ -27,6 +27,8 @@ const QUOTA_ERROR = "Se alcanzó por ahora el límite de uso de Claude. Espera u
 const NETWORK_ERROR = "No se pudo contactar a Claude. Inténtalo de nuevo.";
 const OVERLOADED_ERROR = "Claude no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
 const REQUEST_REJECTED_ERROR = "Claude no aceptó la solicitud. Revisa el saldo y el modelo de Anthropic.";
+const NO_ACCOUNTS_ERROR = "Falta decir en el servidor qué cuentas pueden usar Claude (ANTHROPIC_ALLOWED_EMAILS).";
+const NOT_ALLOWED_ERROR = "Tu cuenta no tiene permiso para usar las funciones de Claude aquí.";
 
 /** What one route gives Claude and says to the user. */
 export interface ClaudeFeature {
@@ -49,10 +51,19 @@ export function fail(status: number, error: string): Response {
   return Response.json({ error }, { status });
 }
 
-/** The error answer for a request these routes don't serve, or null. */
+/** The error answer for a request these routes don't serve, or null: one without a session, or
+ *  from an account that ANTHROPIC_ALLOWED_EMAILS doesn't name (emails separated by commas, or
+ *  "*" for every account). Nobody while it is empty: anyone with a Google account can sign in
+ *  to the app, and every call is billed to whoever runs it. */
 export async function rejectCaller(request: Request, feature: ClaudeFeature): Promise<Response | null> {
   const who = await readCaller(request, feature.tag);
-  return who.ok ? null : fail(who.status, who.error);
+  if (!who.ok) return fail(who.status, who.error);
+  const allowed = accountsIn(process.env.ANTHROPIC_ALLOWED_EMAILS);
+  if (allowed.length === 0) {
+    console.error(`${feature.tag} ANTHROPIC_ALLOWED_EMAILS is not set`);
+    return fail(503, NO_ACCOUNTS_ERROR);
+  }
+  return isListed(allowed, who.caller) ? null : fail(403, NOT_ALLOWED_ERROR);
 }
 
 /** The JSON in the request's body, or the error answer. */
