@@ -5,6 +5,7 @@ import { getDayIndexUTC, getWeekId, getWeekIdUTC, offsetWeek } from "@/app/lib/t
 import type { CellRef } from "@/app/db/queries/cells";
 import {
   getCellsForWeek,
+  insertDoneCells,
   upsertCellFields,
   saveCellItems,
   saveCellReflection,
@@ -97,6 +98,9 @@ interface GridState {
   restoreTask: (trackId: string, weekId: string, dayIndex: number, item: Item, index: number) => Promise<Cell>;
   /** Completes a day without tasks. One with pending tasks stays in progress. */
   markDayDone: (cell: Cell) => Promise<Cell>;
+  /** Completes days nobody has touched (app/features/gym/gymSync.ts). One that already has a row, here or
+   *  only in the database, keeps it as it is. Resolves to the days it completed. */
+  completeUntouchedDays: (days: readonly (CellRef & { completedAt: number })[]) => Promise<Cell[]>;
   /** Stores the notes, rating and metric of a day (null erases them), and nothing else. */
   saveReflection: (cell: Cell, reflection: Reflection | null) => Promise<Cell>;
   completeSessionCell: (trackId: string, dayIndex: number, session: Session, reflection?: Reflection) => Promise<Cell>;
@@ -453,6 +457,34 @@ export const useGridStore = create<GridState>((set, get) => ({
       },
       send: (c) => upsertCellFields(c, { status: c.status, completedAt: c.completedAt ?? null }),
     });
+  },
+
+  completeUntouchedDays: async (days) => {
+    const untouched = days.filter((day) => !newestCell(day.id));
+    if (untouched.length === 0) return [];
+    // What the user does to a day meanwhile is newer than what arrives here.
+    const show = (list: readonly Cell[]) => {
+      const news = list.filter((cell) => !newestCell(cell.id));
+      if (news.length > 0) set((s) => ({ cells: { ...s.cells, ...Object.fromEntries(news.map((c) => [c.id, c])) } }));
+    };
+    const added = await insertDoneCells(untouched);
+    show(added);
+    const today = getTodayLocal().weekId;
+    const completed = added.filter((cell) => newestCell(cell.id)?.status === "done");
+    const hit = completed.find((cell) => cell.weekId === today);
+    if (hit) tellBoss({ ...hit, status: "empty" }, hit);
+
+    // The others have a row this page didn't know (another tab or device wrote it): it is
+    // shown as it is. Failing to read it changes nothing, the week will bring it.
+    const others = untouched.filter((day) => !added.some((cell) => cell.id === day.id));
+    const weekIds = [...new Set(others.map((day) => day.weekId))];
+    try {
+      const rows = (await Promise.all(weekIds.map((weekId) => getCellsForWeek(weekId)))).flat();
+      show(rows.filter((row) => others.some((day) => day.id === row.id)));
+    } catch (err) {
+      console.error("[gridStore] Failed to read the days that were already stored:", err);
+    }
+    return completed;
   },
 
   saveReflection: (cell, reflection) =>

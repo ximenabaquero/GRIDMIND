@@ -179,4 +179,22 @@ describe("bossStore.sync", () => {
     const modal = useUIStore.getState().modal;
     expect(modal?.kind === "bossResult" && modal.data.weekId).toBe("2026-W51");
   });
+
+  it("waits for what has to be stored before settling, and settles all the same if that fails", async () => {
+    const { queries, useBossStore } = await setup();
+    const { onBeforeSettling } = await import("@/app/store/bossStore");
+    const order: string[] = [];
+    vi.mocked(queries.getDoneCellsForWeeks).mockImplementation(async () => (order.push("count"), []));
+    onBeforeSettling(async (weekIds) => {
+      await Promise.resolve();
+      order.push(weekIds.join());
+      throw new Error("offline");
+    });
+
+    await useBossStore.getState().sync();
+
+    expect(order).toEqual(["2026-W48,2026-W49,2026-W50", "count"]);
+    expect(queries.upsertBossResults).toHaveBeenCalledTimes(1);
+    expect(useBossStore.getState().status).toBe("ready");
+  });
 });

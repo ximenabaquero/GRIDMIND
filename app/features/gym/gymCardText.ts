@@ -1,4 +1,5 @@
 import { gymDayIndex, shiftDateKey, type GymOverview, type GymRecord } from "@/app/lib/gymSummary";
+import { getDayIndexUTC } from "@/app/lib/types";
 
 // The words and the small drawings of the gym card. No network, no clock and no locale
 // data in here: the same input always gives the same text, on any device.
@@ -104,4 +105,14 @@ export function formatGymUpdated(updatedAt: string | null, now: Date = new Date(
   const { month0, day: dayOfMonth, year } = parts(day);
   const short = `${dayOfMonth} ${MONTH_SHORT[month0]}`;
   return year === now.getFullYear() ? short : `${short} ${year}`;
+}
+
+/** What the toast says when workouts mark the days of a track: "«Gym» marcado por tu
+ *  entreno de hoy.", "… del lunes 21.", "«Gym» marcado por 3 entrenos." */
+export function markedText(trackName: string, dateKeys: readonly string[], todayKey: string): string {
+  if (dateKeys.length !== 1) return `«${trackName}» marcado por ${dateKeys.length} entrenos.`;
+  const [dateKey] = dateKeys;
+  if (dateKey === todayKey) return `«${trackName}» marcado por tu entreno de hoy.`;
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return `«${trackName}» marcado por tu entreno del ${DAY_NAMES[getDayIndexUTC(year, month - 1, day)]} ${day}.`;
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useUIStore } from "@/app/store/uiStore";
 import { useTrackStore } from "@/app/store/trackStore";
 import { startRepeatSync } from "@/app/store/repeatSync";
+import { startGymSync } from "@/app/features/gym/gymSync";
 import { ExportButton } from "@/app/features/export/ExportButton";
 import { TrashButton } from "@/app/features/task-trash/TrashButton";
 import { WeeklyGrid } from "@/app/features/grid/WeeklyGrid";
@@ -44,6 +45,8 @@ export default function Home() {
 
   // The tasks "en bucle": each day gets its own, in the grid and in the calendar.
   useEffect(() => startRepeatSync(), []);
+  // A workout completed in the gym tracker marks the day of the gym's track.
+  useEffect(() => startGymSync(), []);
 
   // Below `lg` the panel has no column of its own. There the page has three tabs at the foot
   // of the screen, and the panel unfolded IS the first one: it is shown by itself, so it

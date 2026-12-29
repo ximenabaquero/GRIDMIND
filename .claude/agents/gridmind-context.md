@@ -63,6 +63,10 @@ cada día.
   agregar una tarea a un día hecho lo reabre, y dejarlo sin tareas lo vacía. Nada marca por su cuenta
   las tareas pendientes. «Desmarcar día» (`gridStore.unmarkCell`) solo borra la sesión y las notas de
   un día de sesión si el usuario lo confirma.
+- **Track del gimnasio**: un entreno completado en el gym tracker marca solo el día de ese track
+  (`app/features/gym/gymSync.ts`; qué track y qué días, en `app/lib/gymTrack.ts`). Es la única vez que
+  la app marca un día sin que el usuario lo pida, también con `mustHaveItems`, y solo si el día no
+  tiene fila en `cells`: por eso nunca deshace nada, tampoco un «Desmarcar día».
 - **Guardado de las tareas**: no hay botón de guardar. Cada acción se ve al instante y se guarda sola
   por una cola por celda (`app/store/cellWrites.ts`, dentro de `gridStore`): una escritura a la vez,
   después solo la lista más nueva, y si falla se vuelve a lo último guardado y la promesa se rechaza

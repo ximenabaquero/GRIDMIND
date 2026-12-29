@@ -132,6 +132,31 @@ export async function upsertCellFields(
   return rowToCell(data);
 }
 
+/** Marks days as done, but only the ones without a row: one insert … on conflict do
+ *  nothing. A day the user has touched has a row, even one they unmarked, and stays as it
+ *  is whatever it holds. Returns the days it marked. */
+export async function insertDoneCells(days: readonly (CellRef & { completedAt: number })[]): Promise<Cell[]> {
+  if (days.length === 0) return [];
+  const userId = await getUserId();
+  const { data, error } = await supabase
+    .from("cells")
+    .upsert(
+      days.map((day) => ({
+        id: day.id,
+        user_id: userId,
+        track_id: day.trackId,
+        week_id: day.weekId,
+        day_index: day.dayIndex,
+        status: "done",
+        completed_at: day.completedAt,
+      })),
+      { onConflict: "id", ignoreDuplicates: true }
+    )
+    .select();
+  if (error) throw error;
+  return (data ?? []).map(rowToCell);
+}
+
 /** Saves a cell's checklist through the Postgres function save_cell_items
  *  (supabase/migrations/20261221_04_cells_atomic_writes.sql): one insert …
  *  on conflict do update of items and status only, so session and reflection
