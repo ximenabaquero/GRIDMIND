@@ -1,6 +1,6 @@
 "use client";
 import { create } from "zustand";
-import type { Cell, Item, TaskAiNotes, Track } from "@/app/lib/types";
+import type { Cell, Item, Track } from "@/app/lib/types";
 
 /** The task "Empezar con IA" was asked for, as it was then. */
 export interface AiStartTask {
@@ -13,10 +13,6 @@ export interface AiStartTask {
   /** That day of its track, as the list it was opened from knows it: where what the user
    *  leaves in the window is kept, inside the task. */
   cell: Cell;
-  /** For a list that keeps its own copy of the day (the calendar's): what the task keeps
-   *  from now on, so its next save carries it. Told as soon as the notes are on their way,
-   *  and again with what the task kept before if they couldn't be stored (saveNotes.ts). */
-  onKeep?: (itemId: string, notes: TaskAiNotes | null) => void;
 }
 
 interface AiStartState {

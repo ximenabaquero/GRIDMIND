@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { notFound } from "next/navigation";
 import type { Track, Cell, BossResultData } from "@/app/lib/types";
-import { getWeekId } from "@/app/lib/types";
+import { getDayIndexUTC, getWeekId, getWeekIdUTC } from "@/app/lib/types";
 import { deriveItemStatus } from "@/app/lib/cellStatus";
 import { useTrackStore } from "@/app/store/trackStore";
 import { useGridStore } from "@/app/store/gridStore";
@@ -12,7 +12,6 @@ import { useUIStore } from "@/app/store/uiStore";
 import { GridRow } from "@/app/features/grid/GridRow";
 import { ModalController } from "@/app/components/ModalController";
 import { DayModal } from "@/app/features/calendar/DayModal";
-import type { DayTask, DayStatus } from "@/app/features/calendar/useCalendarCells";
 import { PixelKitSheet } from "./PixelKitSheet";
 
 const WEEK_ID = getWeekId(new Date());
@@ -108,11 +107,24 @@ CELLS_MAP[`t-task_${WEEK_ID}_2`] = cell(trackTask, 2, "in-progress", [
   { id: "f", text: "Pull-ups", done: true },
 ]);
 
-const dayTasks: DayTask[] = [
-  { task: { id: "a", text: "Bench press", done: true }, cell: gymCells[0]!, track: trackTask },
-  { task: { id: "b", text: "Squats", done: false }, cell: gymCells[0]!, track: trackTask },
-];
-const dayStatuses: DayStatus[] = [{ track: trackTask, status: "done" }];
+// The day the calendar's window shows here. It reads it from the cells of the store, as it
+// reads the calendar's: a change made in it shows.
+const DAY_KEY = "2026-07-03";
+const DAY_WEEK = getWeekIdUTC(2026, 6, 3);
+const DAY_INDEX = getDayIndexUTC(2026, 6, 3);
+const DAY_CELL_ID = `${trackTask.id}_${DAY_WEEK}_${DAY_INDEX}`;
+CELLS_MAP[DAY_CELL_ID] = {
+  id: DAY_CELL_ID,
+  trackId: trackTask.id,
+  weekId: DAY_WEEK,
+  dayIndex: DAY_INDEX,
+  status: "done",
+  completedAt: 1,
+  items: [
+    { id: "a", text: "Bench press", done: true },
+    { id: "b", text: "Squats", done: false },
+  ],
+};
 
 const bossVictory: BossResultData = { weekId: WEEK_ID, pct: 100, tier: "victory", doneCells: 24, totalTarget: 24 };
 const bossWounded: BossResultData = { weekId: WEEK_ID, pct: 75, tier: "wounded", doneCells: 18, totalTarget: 24 };
@@ -148,6 +160,7 @@ export default function PreviewPage() {
   const { openActivityModal, openTrackTasksModal, openBossResultModal } = useUIStore();
   // Seeded once the mock tracks are in the store (read back from it, not mirrored in local state).
   const seeded = useTrackStore((s) => s.tracks === TRACKS);
+  const cells = useGridStore((s) => s.cells);
 
   useEffect(() => {
     useTrackStore.setState({ tracks: TRACKS, status: "ready", loaded: true, error: null });
@@ -218,9 +231,8 @@ export default function PreviewPage() {
       <ModalController />
       {showDay && (
         <DayModal
-          dateKey="2026-07-03"
-          dayTasks={dayTasks}
-          dayStatuses={dayStatuses}
+          dateKey={DAY_KEY}
+          cells={cells}
           onClose={() => setShowDay(false)}
         />
       )}

@@ -13,8 +13,8 @@ export interface MonthStatus {
   /** The month in view failed to load. Stays true while a retry is in flight. */
   failed: boolean;
   /** The month's cells are known. Until then its days look empty because they are
-   *  unknown, not because they are: don't open them. DayModal saves the whole list of
-   *  a track's day, so a task added from an unknown day would replace the stored ones. */
+   *  unknown, not because they are: don't open them. DayModal changes the day it is
+   *  shown, so a task added to a day that only looks empty would replace the stored ones. */
   ready: boolean;
 }
 

@@ -55,8 +55,8 @@ export async function dayNow(cell: Cell): Promise<Cell | null> {
   const { readStoredCells } = await import("@/app/features/scanner/storedCells");
   const rows = await readStoredCells([cell.weekId]);
   // A change of that day made while it was being read isn't in the rows, and the store shows
-  // none of a day it hasn't loaded until it is stored (the calendar's day window saves such
-  // days). Whoever writes the day from these rows would undo it: it is laid over them.
+  // none of a day it hasn't loaded until it is stored (the scanner saves such days).
+  // Whoever writes the day from these rows would undo it: it is laid over them.
   const changed = getUnsavedCells([...rows.values()], new Set([cell.weekId])).find((day) => day.id === cell.id);
   return changed ?? rows.get(cell.id) ?? null;
 }

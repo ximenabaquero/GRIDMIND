@@ -64,8 +64,7 @@ const views = {
     renderToStaticMarkup(
       <DayModal
         dateKey={DAY}
-        dayTasks={cell.items!.map((task) => ({ task, cell, track }))}
-        dayStatuses={[]}
+        cells={{ [cell.id]: cell }}
         onClose={() => {}}
       />
     ),

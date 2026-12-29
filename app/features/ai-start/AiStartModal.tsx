@@ -25,7 +25,7 @@ import { describeDays } from "@/app/features/tasks/repeatLabels";
 import { smallButtonClass } from "@/app/features/today-panel/panelStyles";
 import { useAiStart, type AiStartTask } from "./aiStartStore";
 import { copyText } from "./copyText";
-import { SAVE_NOTES_ERROR, createNotesSaver, notesSaveOf, type SaveState } from "./saveNotes";
+import { SAVE_NOTES_ERROR, createNotesSaver, saveAiNotes, type SaveState } from "./saveNotes";
 import { ASSISTANTS, assistantUrl, buildStartPrompt, type AssistantId, type StartPromptTask } from "./startPrompt";
 
 const labelClass = "text-xs font-bold text-text-secondary";
@@ -136,8 +136,8 @@ export function AiStartPanel({ task }: { task: AiStartTask }) {
   const notes = JSON.stringify(notesToKeep(task, { outcome, context, approach, minutes, manual }));
   const [saver] = useState(() =>
     createNotesSaver(
-      (kept, before) =>
-        notesSaveOf(task)(kept, before).catch((err: unknown) => {
+      (kept) =>
+        saveAiNotes(task.cell, task.item.id, kept).catch((err: unknown) => {
           toast.error(SAVE_NOTES_ERROR);
           throw err;
         }),
