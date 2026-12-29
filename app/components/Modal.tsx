@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useId, useRef } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, steps, useDragControls } from "framer-motion";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 
@@ -13,6 +14,32 @@ interface ModalProps {
   /** From `sm` up, half as wide again (672px, not 448): for a form that lays its fields in
    *  two columns to fit a short window. On a phone every modal is as wide as the screen. */
   wide?: boolean;
+  /** It opens over another modal ("Empezar con IA" over the window of a track): drawn above
+   *  the ones that don't say so, and still under the toasts. */
+  above?: boolean;
+}
+
+// Where the modal around draws its footer. `undefined`: there is no modal around (a panel
+// shown by itself); null: there is one, and its footer isn't on the page yet.
+const FooterSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/** The actions of a modal that stay in sight while its content scrolls. They are drawn under
+ *  the scrolling part, not over it: nothing passes behind them, and a field that takes the
+ *  focus is never left hidden under them. Used inside the modal's content, wherever the
+ *  state they need lives. Without a modal around, they come right where they are written. */
+export function ModalFooter({ children }: { children: React.ReactNode }) {
+  const slot = useContext(FooterSlot);
+  if (slot === undefined) return <>{children}</>;
+  return slot ? createPortal(children, slot) : null;
+}
+
+/** The modals that are open, the oldest first. With one over another, the keys (Escape, Tab)
+ *  are for the newest alone: the one under it waits as it was. */
+const openModals: string[] = [];
+
+/** Whether the modal `id` is the one on top. */
+export function isTopModal(id: string, open: readonly string[] = openModals): boolean {
+  return open[open.length - 1] === id;
 }
 
 /** Whether `field` is a text field with something typed that closing the modal would lose:
@@ -38,10 +65,22 @@ function getFocusables(panel: HTMLElement): HTMLElement[] {
   );
 }
 
-export function Modal({ open, onClose, children, title, titleIcon, wide = false }: ModalProps) {
+export function Modal({ open, onClose, children, title, titleIcon, wide = false, above = false }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
   const titleId = useId();
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+
+  // Its place among the open ones. Only `open` moves it: a new onClose must not put a modal
+  // that is under another back on top.
+  useEffect(() => {
+    if (!open) return;
+    openModals.push(titleId);
+    return () => {
+      const at = openModals.lastIndexOf(titleId);
+      if (at !== -1) openModals.splice(at, 1);
+    };
+  }, [open, titleId]);
 
   // Focus the first focusable element when the modal opens. Only then: a new onClose (an
   // inline function of the parent) must not take the focus from what the user is typing.
@@ -66,6 +105,7 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false 
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
+      if (!isTopModal(titleId)) return;
       if (e.key === "Escape") {
         if (e.isComposing) return; // it cancels the input method's text, nothing else
         // With unsaved text, the first Escape only leaves the field (the text stays) and
@@ -103,7 +143,7 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false 
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [open, onClose, titleId]);
 
   return (
     <AnimatePresence>
@@ -117,7 +157,7 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false 
             exit={{ opacity: 0 }}
             transition={RETRO}
             onClick={onClose}
-            className="pixel-dither fixed inset-0 z-40"
+            className={`pixel-dither fixed inset-0 ${above ? "z-[52]" : "z-40"}`}
           />
 
           {/* Panel */}
@@ -139,7 +179,9 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false 
             dragSnapToOrigin
             dragMomentum={false}
             onDragEnd={(_, info) => { if (info.offset.y > 80) onClose(); }}
-            className={`fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 z-50 flex flex-col max-h-[90dvh] ${
+            className={`fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 flex flex-col max-h-[90dvh] ${
+              above ? "z-[54]" : "z-50"
+            } ${
               // The wide one keeps the phone's 16px from the edges of a window narrower than it.
               wide ? "sm:w-[calc(100%-2rem)] sm:max-w-2xl" : "sm:w-full sm:max-w-md"
             }`}
@@ -173,8 +215,10 @@ export function Modal({ open, onClose, children, title, titleIcon, wide = false 
                 </div>
               )}
               <div className={`min-h-0 overflow-x-hidden overflow-y-auto px-3 pb-3 ${title ? "" : "pt-3"}`}>
-                {children}
+                <FooterSlot.Provider value={footer}>{children}</FooterSlot.Provider>
               </div>
+              {/* What the content puts in <ModalFooter>; nothing of it shows while it is empty. */}
+              <div ref={setFooter} data-modal-footer className="shrink-0 border-t-2 border-border px-3 pt-3 pb-3 empty:hidden" />
             </div>
           </motion.div>
         </>
