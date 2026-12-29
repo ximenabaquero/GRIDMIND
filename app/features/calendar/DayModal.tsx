@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useMemo, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { Modal } from "@/app/components/Modal";
 import { useTrackStore } from "@/app/store/trackStore";
 import { SAVE_TASKS_ERROR, useGridStore } from "@/app/store/gridStore";
@@ -10,6 +11,8 @@ import type { CellStatus, Task } from "@/app/lib/types";
 import { keepsFiles } from "@/app/features/task-files/fileActions";
 import { onTaskRestored, taskDeleted } from "@/app/features/task-trash/trashStore";
 import { restoreInto } from "@/app/lib/taskTrash";
+import { AiStartButton } from "@/app/features/ai-start/AiStartButton";
+import { withAiNotes } from "@/app/lib/aiAssist";
 import { formatFullDate, parseDateKey } from "./dateLabels";
 import type { DayTask, DayStatus } from "./useCalendarCells";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
@@ -205,6 +208,30 @@ export function DayModal({ dateKey, dayTasks, dayStatuses, onClose }: DayModalPr
                       >
                         {task.text}
                       </span>
+                      <AiStartButton
+                        track={track}
+                        item={task}
+                        dateKey={dateKey}
+                        dayItems={tasksByTrack[track.id] ?? []}
+                        cell={{
+                          id: `${track.id}_${weekId}_${dayIndex}`,
+                          trackId: track.id,
+                          weekId,
+                          dayIndex,
+                          status: statusByTrack[track.id] ?? "empty",
+                          items: tasksByTrack[track.id] ?? [],
+                        }}
+                        // This window sends its own copy of the day with every change: it has
+                        // to carry what the task keeps from the moment its save is on its way,
+                        // or a change made here before it is stored would send the list
+                        // without it. At once (flushSync): the next click reads this list.
+                        onKeep={(itemId, notes) =>
+                          flushSync(() =>
+                            setTasksByTrack((prev) => ({ ...prev, [track.id]: withAiNotes(prev[track.id] ?? [], itemId, notes) }))
+                          )
+                        }
+                        className="shrink-0 w-7 h-7 pointer-coarse:w-10 pointer-coarse:h-10 flex items-center justify-center"
+                      />
                       {/* Always visible: a touch screen has no hover to reveal it with. */}
                       <button
                         onClick={() => deleteTask(track.id, task.id)}

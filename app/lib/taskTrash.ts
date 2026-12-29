@@ -1,4 +1,5 @@
 import type { Item } from "./types";
+import { aiNotesOf } from "./aiAssist";
 
 // The tasks the user deleted, for a while: a deleted task can be put back where it was
 // during TRASH_HOURS. They are kept on the device (app/features/task-trash/trashStore.ts),
@@ -102,6 +103,8 @@ function readItem(value: unknown): Item | null {
   if (typeof done !== "boolean") return null;
   const item: Item = { id, text, done };
   if (typeof completedAt === "number" && Number.isFinite(completedAt)) item.completedAt = completedAt;
+  const ai = aiNotesOf(value);
+  if (ai) item.ai = ai;
   return item;
 }
 
@@ -138,5 +141,9 @@ export function readTrash(saved: unknown, now: number): TrashedTask[] {
 export function trashedItem(item: Item): Item {
   const kept: Item = { id: item.id, text: item.text, done: item.done };
   if (item.completedAt !== undefined) kept.completedAt = item.completedAt;
+  // What the user wrote in its "Empezar con IA" comes back with it (its files don't: they
+  // are deleted with the task).
+  const ai = aiNotesOf(item);
+  if (ai) kept.ai = ai;
   return kept;
 }

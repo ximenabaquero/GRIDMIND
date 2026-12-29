@@ -1,13 +1,17 @@
 "use client";
 import { useRef, useState } from "react";
-import type { Item } from "@/app/lib/types";
+import type { Cell, Item, Track } from "@/app/lib/types";
 import type { TaskDayActions } from "./taskDay";
 import type { UnsavedTask } from "./unsavedStore";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
+import { AiStartButton } from "@/app/features/ai-start/AiStartButton";
 
 interface TaskCaptureProps {
   items: Item[];
+  /** The track and the day of the list ("YYYY-MM-DD", and as the app holds it), for
+   *  "Empezar con IA": it shows on the tasks of a track that asked for it. */
+  day?: { track: Track; dateKey: string; cell: Cell };
   /** The track's color, for checked items. */
   color: string;
   /** Tasks that couldn't be saved. The first one goes back to the field, once it is free. */
@@ -31,7 +35,7 @@ function quoteAll(texts: string[]): string {
 
 /** The checklist of a task day: add, check, edit and delete tasks, all in one view.
  *  Each action is stored right away (taskDay.ts) and none waits for the previous one. */
-export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: TaskCaptureProps) {
+export function TaskCapture({ items, day, color, unsaved, onTakeUnsaved, actions }: TaskCaptureProps) {
   // What the user typed in the new task field; null while they haven't: then it shows the
   // first task that couldn't be saved, if any.
   const [typed, setTyped] = useState<string | null>(null);
@@ -160,6 +164,16 @@ export function TaskCapture({ items, color, unsaved, onTakeUnsaved, actions }: T
                   >
                     {item.text}
                   </span>
+                  {day && (
+                    <AiStartButton
+                      track={day.track}
+                      item={item}
+                      dateKey={day.dateKey}
+                      dayItems={items}
+                      cell={day.cell}
+                      className={iconButtonClass}
+                    />
+                  )}
                   <button
                     onClick={() => setEdit({ id: item.id, text: item.text })}
                     aria-label={`Editar «${item.text}»`}

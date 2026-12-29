@@ -5,6 +5,7 @@ import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { TrackIcon } from "@/app/components/pixel/TrackIcon";
 import { formatDayAndMonth } from "@/app/features/calendar/dateLabels";
 import { FilesButton, TaskFiles } from "@/app/features/task-files/TaskFiles";
+import { AiStartButton } from "@/app/features/ai-start/AiStartButton";
 import { removeTask, renameTask, toggleTask, useTaskMoves } from "./panelActions";
 import { mayToggle } from "./toggleGuard";
 import { addDays, formatOverdueDay } from "./panelTasks";
@@ -109,14 +110,27 @@ export function TaskRow({ task, todayKey, onMove, order }: TaskRowProps) {
             <TrackIcon track={track} />
           </span>
           <span className="sr-only">{track.name}:</span>
-          <span
-            onClick={() => setDraft({ text: item.text })}
-            className={`col-start-3 row-start-1 min-w-0 cursor-text self-center break-words text-sm leading-5 ${
-              item.done ? "pixel-strike text-text-muted line-through" : "text-text-primary"
-            }`}
-          >
-            {item.text}
-          </span>
+          {/* The text and, in a track that asked for it, "Empezar con IA" at the end of its
+              first line: the line of actions under it has no room for one more button. */}
+          <div className="col-start-3 row-start-1 flex min-w-0 items-start gap-1 self-center">
+            <span
+              onClick={() => setDraft({ text: item.text })}
+              className={`min-w-0 flex-1 cursor-text break-words text-sm leading-5 ${
+                item.done ? "pixel-strike text-text-muted line-through" : "text-text-primary"
+              }`}
+            >
+              {item.text}
+            </span>
+            <AiStartButton
+              track={track}
+              item={item}
+              dateKey={task.dateKey}
+              dayItems={task.cell.items ?? []}
+              cell={task.cell}
+              // As tall as a line of the text, so the task is no taller for having it.
+              className={`${iconButtonClass} -my-0.5`}
+            />
+          </div>
 
           {order?.reason && (
             <p

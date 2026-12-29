@@ -30,10 +30,21 @@ export interface RepeatRule {
   was?: string[];    // texts it had before: a task still called that takes the new one
 }
 
+/** Help with AI for the tasks of a track: each one offers "Empezar con IA", which writes a
+ *  prompt to take to an assistant (app/features/ai-start). Nothing is sent from the app. */
+export interface AiAssistConfig {
+  on: boolean;
+  goal?: string;          // what the track is for, in the user's words: it goes in the prompts
+  context?: string;       // what is always true of its work ("a project in production")
+  instructions?: string;  // how the assistant should help in this track, always
+  approach?: string;      // the kind of help its tasks start with (AI_APPROACHES, app/lib/aiAssist.ts)
+}
+
 export interface TrackConfig {
   kind: "task-based" | "session-based";
   reflectionLevel: ReflectionLevel;  // "none", "optional", or "required"
   reflectionFields: ReflectionFields;
+  aiAssist?: AiAssistConfig;         // task-based tracks only (app/lib/aiAssist.ts)
   taskMode?: TaskModeConfig;
   sessionMode?: SessionModeConfig;
   repeats?: RepeatRule[];            // task-based tracks only
@@ -82,6 +93,18 @@ export interface Item {
   completedAt?: number;
   /** The files attached to it, if any. */
   files?: TaskFile[];
+  /** What the user left in its "Empezar con IA", if anything (app/lib/aiAssist.ts). */
+  ai?: TaskAiNotes;
+}
+
+/** What the user chose and wrote in "Empezar con IA" for a task. It travels inside the task,
+ *  as its files do: it moves with it and is gone with it. Every field is optional. */
+export interface TaskAiNotes {
+  outcome?: string;   // what they want to have when the task is done
+  context?: string;   // context and resources, in their words
+  approach?: string;  // the kind of help, when it isn't the track's own (AI_APPROACHES)
+  minutes?: number;   // the time they have; none = no limit said
+  prompt?: string;    // the prompt as they rewrote it by hand; none = the one the app writes
 }
 
 /** Back-compat alias: older code refers to checklist items as "Task". */

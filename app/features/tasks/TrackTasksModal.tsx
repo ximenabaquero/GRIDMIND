@@ -12,6 +12,7 @@ import { nanoid } from "@/app/lib/nanoid";
 import { PixelCheck } from "@/app/components/pixel/PixelCheck";
 import { PixelIcon } from "@/app/components/pixel/PixelIcon";
 import { FilesButton, TaskFiles } from "@/app/features/task-files/TaskFiles";
+import { AiStartButton } from "@/app/features/ai-start/AiStartButton";
 import { keepsFiles } from "@/app/features/task-files/fileActions";
 import { taskDeleted } from "@/app/features/task-trash/trashStore";
 import { RepeatForm } from "./RepeatForm";
@@ -334,6 +335,16 @@ export function TrackTasksModal({ track: opened, weekId }: TrackTasksModalProps)
                             >
                               <PixelIcon name="repeat" />
                             </button>
+                          )}
+                          {cell && (
+                            <AiStartButton
+                              track={track}
+                              item={task}
+                              dateKey={dateKeys[dayIndex]}
+                              dayItems={tasks}
+                              cell={cell}
+                              className={iconButtonClass}
+                            />
                           )}
                           {cell && (
                             <FilesButton
