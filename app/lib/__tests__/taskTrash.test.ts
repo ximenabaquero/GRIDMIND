@@ -131,6 +131,24 @@ describe("what the trash keeps of a task", () => {
     expect(trashedItem(withFile)).toEqual({ id: "t", text: "Entregar informe", done: true, completedAt: 77 });
     expect(trashedItem(item("a"))).toEqual({ id: "a", text: "Tarea a", done: false });
   });
+
+  it("and what it keeps of its «Empezar con IA», so a recovered task comes back with it", () => {
+    const withNotes: Item = {
+      id: "t",
+      text: "Entregar informe",
+      done: false,
+      ai: { outcome: "Dos páginas", approach: "plan", minutes: 30, prompt: "Mi prompt" },
+    };
+    expect(trashedItem(withNotes)).toEqual(withNotes);
+    // Read back from the device, it is tidied like anything else that was stored.
+    const stored = [entry("a", { item: { ...item("a"), ai: { minutes: 15, approach: "nope", prompt: " Mi prompt " } as never } })];
+    expect(readTrash(JSON.parse(JSON.stringify(stored)), NOW)[0].item).toEqual({
+      ...item("a"),
+      ai: { minutes: 15, prompt: "Mi prompt" },
+    });
+    // One that kept nothing has no trace of it.
+    expect("ai" in readTrash(JSON.parse(JSON.stringify([entry("b")])), NOW)[0].item).toBe(false);
+  });
 });
 
 describe("reading the list a device has stored", () => {
